@@ -9,6 +9,8 @@ type RaceSummary = {
   bestLapTimeSeconds: number | null;
   driftScore: number;
   damage: number;
+  position: number;
+  participantCount: number;
 };
 
 type RaceOverlaysProps = {
@@ -118,6 +120,10 @@ export function RaceOverlays({
               <SummaryItem label="EN İYİ TUR" value={formatRaceTime(summary.bestLapTimeSeconds)} />
               <SummaryItem label="DRIFT PUANI" value={Math.floor(summary.driftScore).toLocaleString("tr-TR")} />
               <SummaryItem label="HASAR" value={`${Math.round(summary.damage)}%`} />
+              <SummaryItem
+                label="YARIŞ SIRASI"
+                value={`${summary.position} / ${summary.participantCount}`}
+              />
             </View>
             <View style={styles.actions}>
               <ActionButton label="YENİDEN YARIŞ" onPress={onRestart} primary />

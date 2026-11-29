@@ -9,9 +9,28 @@ type TrackMinimapProps = {
   x: number;
   z: number;
   heading: number;
+  racers: Array<{
+    id: string;
+    color: string;
+    distance: number;
+    lateralOffset: number;
+  }>;
+  traffic: Array<{
+    id: string;
+    color: string;
+    distance: number;
+    lateralOffset: number;
+  }>;
 };
 
-export function TrackMinimap({ track, x, z, heading }: TrackMinimapProps) {
+export function TrackMinimap({
+  track,
+  x,
+  z,
+  heading,
+  racers,
+  traffic,
+}: TrackMinimapProps) {
   const routePath = useMemo(
     () =>
       `${track.samples.map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.z}`).join(" ")} Z`,
@@ -88,6 +107,34 @@ export function TrackMinimap({ track, x, z, heading }: TrackMinimapProps) {
               fill="#E4B950"
               stroke="#111925"
               strokeWidth={1.1}
+            />
+          );
+        })}
+        {traffic.map((vehicle) => {
+          const point = sampleTrackAtDistance(track, vehicle.distance);
+          return (
+            <Circle
+              key={vehicle.id}
+              cx={point.x + point.normalX * vehicle.lateralOffset}
+              cy={point.z + point.normalZ * vehicle.lateralOffset}
+              r={track.roadWidth * 0.12}
+              fill={vehicle.color}
+              stroke="#101925"
+              strokeWidth={0.7}
+            />
+          );
+        })}
+        {racers.map((racer) => {
+          const point = sampleTrackAtDistance(track, racer.distance);
+          return (
+            <Circle
+              key={racer.id}
+              cx={point.x + point.normalX * racer.lateralOffset}
+              cy={point.z + point.normalZ * racer.lateralOffset}
+              r={track.roadWidth * 0.14}
+              fill={racer.color}
+              stroke="#FFF1D5"
+              strokeWidth={0.75}
             />
           );
         })}

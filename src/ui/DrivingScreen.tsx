@@ -56,6 +56,7 @@ type DrivingTelemetry = {
   heading: number;
   position: number;
   participantCount: number;
+  nearMissSeconds: number;
 };
 
 const TUTORIAL_STORAGE_KEY = "tulpar:first-drive-tutorial:v1";
@@ -103,6 +104,7 @@ function readDrivingTelemetry(
     heading: motion.heading,
     position: getPlayerRacePosition(motion, raceField),
     participantCount: raceField.racers.length + 1,
+    nearMissSeconds: raceField.nearMissPulseSeconds,
   };
 }
 
@@ -171,6 +173,8 @@ export function DrivingScreen() {
     controlsRef.current.handbrake = false;
     controlsRef.current.nitro = false;
     controlsRef.current.tilt = 0;
+    controlsRef.current.slipstream = 0;
+    controlsRef.current.nearMissBoost = 0;
   }, [racePhase]);
 
   useEffect(() => {
@@ -493,6 +497,13 @@ export function DrivingScreen() {
           </View>
         )}
 
+        {telemetry.nearMissSeconds > 0 && (
+          <View style={styles.nearMissBadge}>
+            <Text style={styles.nearMissTitle}>YAKIN GEÇİŞ</Text>
+            <Text style={styles.nearMissText}>NİTRO DOLDU</Text>
+          </View>
+        )}
+
         <View style={styles.utilityGroup}>
           <ControlButton
             label="EL FRENİ"
@@ -541,6 +552,8 @@ export function DrivingScreen() {
           bestLapTimeSeconds: telemetry.bestLapTimeSeconds,
           driftScore: telemetry.driftScore,
           damage: telemetry.damage,
+          position: telemetry.position,
+          participantCount: telemetry.participantCount,
         }}
         onTutorialNext={advanceTutorial}
         onTutorialSkip={completeTutorial}
@@ -985,6 +998,30 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 20,
     top: "47%",
+  },
+  nearMissBadge: {
+    alignItems: "flex-end",
+    backgroundColor: "rgba(8, 13, 24, 0.82)",
+    borderColor: "rgba(255, 181, 71, 0.62)",
+    borderRadius: 11,
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    position: "absolute",
+    right: 20,
+    top: "58%",
+  },
+  nearMissTitle: {
+    color: "#FFB547",
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+  },
+  nearMissText: {
+    color: palette.cream,
+    fontSize: 8,
+    fontWeight: "800",
+    marginTop: 2,
   },
   driftTitle: {
     color: palette.gold,

@@ -2,7 +2,7 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Aşama 5/14 tamamlandı. İstanbul – Boğaz Gecesi yarışında üç tur, ilk sürüş öğreticisi, geri sayım, duraklatma ve sonuç ekranı çalışıyor. AI rakipler, trafik ve kariyer özellikleri sonraki aşamalarda eklenecek.
+> **Geliştirme durumu:** Aşama 6/14 tamamlandı. İstanbul – Boğaz Gecesi yarışında yedi AI rakip, sivil trafik, slipstream/yakın geçiş bonusları ve 8 kişilik sıralama çalışıyor. Araç seçimi ve sonraki kariyer özellikleri sırada.
 
 ## Geliştirme ortamı
 
@@ -91,8 +91,7 @@ etkileşimli 2B fallback kullanır.
 - Nitro kullanımı; aerodinamik direnç/downforce ve yay-sönümleme gövde tepkisi
 - Bariyer hasarı, ortak araç çarpışma tepkisi ve test pistinde atlayış rampaları
 
-Slipstream ve yakın geçiş bonusları fizik motorunun girişleri olarak hazırdır;
-oyun içi rakip/trafik bağlantısı AI ve trafik aşamasında eklenecektir.
+Slipstream ve yakın geçiş bonusları, Aşama 6'da AI ve trafik araçlarının göreli konumlarına bağlanmıştır.
 
 ## Aşama 4 İstanbul – Boğaz Gecesi pisti
 
@@ -110,6 +109,16 @@ oyun içi rakip/trafik bağlantısı AI ve trafik aşamasında eklenecektir.
 - Native HUD'da analog ve dijital hız, pist minimap'i, tur, süre, en iyi tur, kontrol noktası ve sıra bilgisi.
 - Web fallback'te tam pist görünümü; klavye ve dokunmatik sürüş kontrolleri.
 - Yarış duraklatma/devam, yarış baştan başlatma ve toplam süre/en iyi tur/drift/hasar sonuç ekranı.
+
+## Aşama 6 AI rakipler ve trafik
+
+- Yedi kurgusal AI yarışçı; kolay, orta, zor ve efsane zorlukları ile agresif, temkinli ve dengeli kişilik profilleri.
+- Viraja yaklaşırken hız azaltma, pist şeridini koruma, güvenli geçiş boşluğunda sollama ve ayarlanabilir rubber-banding.
+- Üç sivil araç: farklı hızlarda giden dolmuş, kamyonet ve sedan; oyuncuyla çarpışmada hız/hasar tepkisi.
+- Rakip veya trafik aracının arkasında hizalanınca slipstream hızı ve nitro dolumu; yakın geçişte tek seferlik nitro bonusu ve HUD bildirimi.
+- Sekiz yarışmacılı sıra göstergesi HUD, minimap ve sonuç ekranında yer alır.
+
+Web önizlemesi aynı yarışı etkileşimli 2B pist haritası olarak gösterir; native sürüş sahnesi prosedürel 3B araçları kullanır.
 
 ## Kontroller ve ayarlar
 

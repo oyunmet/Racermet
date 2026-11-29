@@ -193,7 +193,13 @@ function TulparPrototype(props: DriveSceneProps) {
       while (remaining > 0) {
         const step = Math.min(remaining, VEHICLE_FIXED_STEP_SECONDS);
         stepVehicleMotion(motionRef.current, controlsRef.current, step, track);
-        stepRaceField(raceFieldRef.current, track, motionRef.current, step);
+        stepRaceField(
+          raceFieldRef.current,
+          track,
+          motionRef.current,
+          step,
+          controlsRef.current,
+        );
         remaining -= step;
       }
     }

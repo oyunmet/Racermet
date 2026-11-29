@@ -2,11 +2,12 @@ import { AI_RACERS, type AiRacerProfile } from "../../data/aiRacers";
 import { VEHICLE_PHYSICS } from "../../constants/vehiclePhysics";
 import { resolveVehicleCollision } from "../physics/arcadePhysics";
 import { sampleTrackAtDistance, type SplineTrack } from "../track/splineTrack";
-import { clamp, type VehicleMotionState } from "../vehicleMotion";
+import { clamp, type DriveControls, type VehicleMotionState } from "../vehicleMotion";
 
 export type AiRacerState = AiRacerProfile & {
   distance: number;
   speedMps: number;
+  preferredLane: -1 | 1;
   lateralOffset: number;
   targetLateralOffset: number;
   finished: boolean;
@@ -32,7 +33,15 @@ export type RaceFieldState = {
   racers: AiRacerState[];
   traffic: TrafficVehicleState[];
   elapsedSeconds: number;
+  nearMissCooldownSeconds: number;
+  nearMissPulseSeconds: number;
 };
+
+const AI_LANE_OFFSET_M = 2.35;
+const AI_PASS_OFFSET_M = 3.4;
+const PLAYER_DRAFT_MAX_DISTANCE_M = 20;
+const PLAYER_NEAR_MISS_COOLDOWN_S = 1.35;
+const PLAYER_NEAR_MISS_PULSE_S = 1.1;
 
 const TRAFFIC_SEEDS: Omit<TrafficVehicleState, "collisionCooldownSeconds">[] = [
   {
@@ -79,6 +88,7 @@ export function createRaceField(profiles: readonly AiRacerProfile[] = AI_RACERS)
         ...profile,
         distance: -8 - row * 8,
         speedMps: 0,
+        preferredLane: side,
         lateralOffset: side * 2.8,
         targetLateralOffset: side * 2.8,
         finished: false,
@@ -90,6 +100,8 @@ export function createRaceField(profiles: readonly AiRacerProfile[] = AI_RACERS)
       collisionCooldownSeconds: 0,
     })),
     elapsedSeconds: 0,
+    nearMissCooldownSeconds: 0,
+    nearMissPulseSeconds: 0,
   };
 }
 
@@ -128,10 +140,13 @@ export function stepRaceField(
   track: SplineTrack,
   player: VehicleMotionState,
   deltaSeconds: number,
+  controls?: DriveControls,
 ): void {
   const delta = clamp(deltaSeconds, 0, 1 / 30);
   if (delta === 0) return;
   field.elapsedSeconds += delta;
+  field.nearMissCooldownSeconds = Math.max(0, field.nearMissCooldownSeconds - delta);
+  field.nearMissPulseSeconds = Math.max(0, field.nearMissPulseSeconds - delta);
 
   for (const vehicle of field.traffic) {
     vehicle.collisionCooldownSeconds = Math.max(0, vehicle.collisionCooldownSeconds - delta);
@@ -164,25 +179,45 @@ export function stepRaceField(
     const playerGap = player.distanceAlongTrack - racer.distance;
     const rubberBand = clamp(playerGap / 150, -1, 1) * racer.rubberBandStrength;
     let targetSpeed = racer.maxSpeedMps * (1 - cornerPenalty + rubberBand);
-    let targetOffset = 0;
+    let targetOffset = racer.preferredLane * AI_LANE_OFFSET_M;
 
     const obstacleAhead = obstacles
       .filter(
         (obstacle) =>
           obstacle.id !== racer.id &&
           obstacle.distance > racer.distance &&
-          obstacle.distance - racer.distance < 25,
+          obstacle.distance - racer.distance < 25 &&
+          Math.abs(obstacle.lateralOffset - targetOffset) < AI_PASS_OFFSET_M,
       )
       .sort((first, second) => first.distance - second.distance)[0];
 
     if (obstacleAhead) {
       const gap = obstacleAhead.distance - racer.distance;
-      const sameLane = Math.abs(obstacleAhead.lateralOffset - racer.lateralOffset) < 3.4;
+      const sameLane = Math.abs(obstacleAhead.lateralOffset - targetOffset) < 2.6;
       if (sameLane && racer.aggression >= 0.5 && gap > 5) {
-        const passOffset = obstacleAhead.lateralOffset + racer.passSide * 3.4;
-        targetOffset = clamp(passOffset, -roadLimit, roadLimit);
+        const passOffset = clamp(
+          obstacleAhead.lateralOffset + racer.passSide * AI_PASS_OFFSET_M,
+          -roadLimit,
+          roadLimit,
+        );
+        const passLaneBlocked = obstacles.some(
+          (obstacle) =>
+            obstacle.id !== racer.id &&
+            obstacle.id !== obstacleAhead.id &&
+            Math.abs(obstacle.distance - racer.distance) < 8 &&
+            Math.abs(obstacle.lateralOffset - passOffset) < 2.3,
+        );
+        if (!passLaneBlocked) {
+          targetOffset = passOffset;
+        } else {
+          targetSpeed = Math.min(targetSpeed, obstacleAhead.speedMps - 2.2);
+        }
       } else if (sameLane) {
-        targetOffset = clamp(obstacleAhead.lateralOffset + racer.passSide * 3.6, -roadLimit, roadLimit);
+        targetOffset = clamp(
+          obstacleAhead.lateralOffset + racer.passSide * AI_PASS_OFFSET_M,
+          -roadLimit,
+          roadLimit,
+        );
         targetSpeed = Math.min(targetSpeed, obstacleAhead.speedMps - 2.2);
       }
     }
@@ -208,13 +243,63 @@ export function stepRaceField(
     racer.finished = racer.distance >= finishDistance;
   }
 
-  resolvePlayerContacts(field, track, player);
+  if (controls) {
+    updatePlayerRaceBonuses(field, player, controls);
+  }
+  resolvePlayerContacts(field, track, player, controls);
+}
+
+function updatePlayerRaceBonuses(
+  field: RaceFieldState,
+  player: VehicleMotionState,
+  controls: DriveControls,
+): void {
+  let strongestDraft = 0;
+  let nearMissDetected = false;
+
+  for (const other of [...field.racers, ...field.traffic]) {
+    const longitudinalGap = other.distance - player.distanceAlongTrack;
+    const lateralGap = Math.abs(other.lateralOffset - player.lateralOffset);
+
+    if (
+      longitudinalGap > 3 &&
+      longitudinalGap < PLAYER_DRAFT_MAX_DISTANCE_M &&
+      lateralGap < 3.4
+    ) {
+      const distanceFactor =
+        (PLAYER_DRAFT_MAX_DISTANCE_M - longitudinalGap) / (PLAYER_DRAFT_MAX_DISTANCE_M - 3);
+      const alignmentFactor = 1 - lateralGap / 3.4;
+      strongestDraft = Math.max(
+        strongestDraft,
+        clamp(distanceFactor * alignmentFactor, 0, 1),
+      );
+    }
+
+    if (
+      !nearMissDetected &&
+      field.nearMissCooldownSeconds === 0 &&
+      player.speedMps > 14 &&
+      Math.abs(player.speedMps - other.speedMps) > 2 &&
+      Math.abs(longitudinalGap) >= 3.8 &&
+      Math.abs(longitudinalGap) < 6.8 &&
+      lateralGap >= 1.9 &&
+      lateralGap < 4
+    ) {
+      controls.nearMissBoost = Math.max(controls.nearMissBoost, 1);
+      field.nearMissCooldownSeconds = PLAYER_NEAR_MISS_COOLDOWN_S;
+      field.nearMissPulseSeconds = PLAYER_NEAR_MISS_PULSE_S;
+      nearMissDetected = true;
+    }
+  }
+
+  controls.slipstream = strongestDraft;
 }
 
 function resolvePlayerContacts(
   field: RaceFieldState,
   track: SplineTrack,
   player: VehicleMotionState,
+  controls?: DriveControls,
 ): void {
   const others = [...field.racers, ...field.traffic];
   for (const other of others) {
@@ -222,6 +307,9 @@ function resolvePlayerContacts(
     const lateralGap = Math.abs(other.lateralOffset - player.lateralOffset);
     if (longitudinalGap >= 3.8 || lateralGap >= 1.9 || player.collisionCooldown > 0) continue;
 
+    if (controls) {
+      controls.slipstream = 0;
+    }
     resolveVehicleCollision(player, {
       impactSpeedMps: Math.max(3, Math.abs(player.speedMps - other.speedMps)),
       lateralImpulse: Math.sign(player.lateralOffset - other.lateralOffset || 1) * 2.2,

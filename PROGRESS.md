@@ -1,5 +1,5 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-29 23:48 Europe/Istanbul
+Son güncelleme: 2026-11-30 00:06 Europe/Istanbul
 Genel durum: Aşama 6/14 – %43
 
 ## Aşama Durumu
@@ -10,7 +10,7 @@ Genel durum: Aşama 6/14 – %43
 | 3 | Arcade-sim fizik motoru | Tamamlandı | Motor/vites, yüzey tutuşu, drift/nitro, çarpışma/hasar, süspansiyon ve atlayış doğrulandı |
 | 4 | Spline pist, İstanbul rotası ve tur sayacı | Tamamlandı | 1.164 m kapalı spline, 3 tur, kontrol noktaları, bariyerler ve HUD doğrulandı; kullanıcı tarafından GitHub'a gönderildi |
 | 5 | HUD, yarış akışı, sonuç ekranı ve öğretici | Tamamlandı | İlk açılış öğreticisi, 3-2-1 geri sayım, minimap, duraklatma ve sonuç ekranı doğrulandı; push kullanıcıda |
-| 6 | AI rakipler ve sivil trafik | Devam Ediyor | Yedi rakip profili, pist çizgisi takibi, sollama ve trafik davranışı ekleniyor |
+| 6 | AI rakipler ve sivil trafik | Tamamlandı | Yedi AI yarışçı, üç sivil trafik aracı, güvenli sollama, slipstream/yakın geçiş ve sıra göstergesi doğrulandı |
 | 7 | 14 araç ve özelleştirme altyapısı | Bekliyor | — |
 | 8 | 8 bölge/pist, hava ve gün-gece döngüsü | Bekliyor | — |
 | 9 | 12 yarış modu ve kuralları | Bekliyor | — |
@@ -21,13 +21,14 @@ Genel durum: Aşama 6/14 – %43
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Bekliyor | — |
 
 ## Şu An Yapılan
-Aşama 6 – yedi kurgusal AI yarışçı ve sivil trafik davranışı ekleniyor. Aşama 5 yerelde tamamlandı ve commit edildi; GitHub push'unu kullanıcı yapar.
+Aşama 6 tamamlandı. Sıradaki iş Aşama 7: 14 kurgusal araç profili ve araç seçimi/özelleştirme altyapısı. GitHub push'unu kullanıcı yapar.
 
 ## Sıradaki Adım
-1. AI rakiplerini zorluk ve kişilik profilleriyle pistte hareket ettir.
-2. Şerit takibi, viraj hızı, sollama/savunma ve ayarlanabilir rubber-banding ekle.
-3. Minibüs/kamyonet trafiğini, yakın geçiş ve çarpışma tepkilerini bağla.
-4. Sıralamayı HUD ve sonuç ekranına bağlayıp web/Android paketlerini doğrula.
+1. 14 Türkçe isimli kurgusal aracın sınıf, istatistik ve kilit/açılma verilerini tanımla.
+2. Araç seçimini ana menüden erişilebilir yap ve seçimi cihazda sakla.
+3. Prosedürel araç görünümünü seçilen araca göre renk ve gövde ayrıntılarıyla çeşitlendir.
+4. Temel araç özelleştirme seçeneklerini ve görsel önizlemeyi ekle.
+5. Web ve Android paketlerini doğrula; ilerlemeyi kaydet.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -56,13 +57,17 @@ Aşama 6 – yedi kurgusal AI yarışçı ve sivil trafik davranışı ekleniyor
 - Native sürüş HUD'unda pist minimap'i ve analog/dijital hız göstergesi; web fallback'te tam pist haritası.
 - Duraklat/devam/yeniden başlat akışı ve bitiş sonuçları: toplam süre, en iyi tur, drift puanı ve hasar.
 - Tur, yarış toplam süresi, yarış bitişi ve bitiş sonrası frenleme için sabit adımlı fizik senaryosu doğrulandı.
+- Yedi AI yarışçı zorluk/kişilik profilleriyle çalışır; pist eğrisinde hız ayarlar, şerit tercihini korur ve önündeki araca göre sollar veya hızını düşürür.
+- Üç sivil trafik aracı (dolmuş, kamyonet ve sedan) pistte farklı hızlarda ilerler; AI ve trafik oyuncuyla çarpışma tepkisine girer.
+- Rakip/trafik arkasında hizalanma fizik motoruna slipstream girdisi verir; yakın geçiş nitro doldurur ve kısa HUD bildirimi gösterir.
+- Yarış sırası 8 katılımcı üzerinden hesaplanır; HUD, minimap ve sonuç kartında gösterilir.
+- Aşama 6 AI, trafik, sıra hesabı, slipstream ve yakın geçiş senaryoları çalıştırıldı; web ve Android paketleri üretildi.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
 - Native 3B görünüm Expo Go ile gerçek cihazda henüz doğrulanmadı.
-- AI rakipler, trafik ve gerçek sıralama Aşama 6'da eklenecek; mevcut tek araçlı denemede sıra 1/1 gösterilir.
 - Web önizlemesi 3B yerine etkileşimli 2B sürüş fallback'i gösterir.
-- Slipstream ve yakın geçiş bonusları fizik girdisi olarak hazır; rakip/trafik kaynağı Aşama 6'da bağlanacak.
+- AI yarışçı ve trafik davranışı temel pistte çalışıyor; kişiliklere özel patron davranışları, çoklu pist adaptasyonu ve yarış modları sonraki aşamalarda yapılacak.
 
 ## Mimari Kararlar
 - Expo SDK 58.1.0, React Native 0.88.1 ve React 19.3.0: güncel Expo 58 uyumlu temel.
@@ -73,6 +78,8 @@ Aşama 6 – yedi kurgusal AI yarışçı ve sivil trafik davranışı ekleniyor
 - React Native 0.88.1'in motor gereksinimini karşılamak için Node.js 24 kullanılır.
 - Fizik ayarları `src/constants/vehiclePhysics.ts` içinde; oyun döngüsü 60 Hz sabit adımlı arcade-sim integrasyonuyla çalışır.
 - Araç çarpışma tepkisi fizik modülünde bağımsızdır; AI/trafik gövdeleri eklendiğinde ortak kullanılabilir.
+- Yarışçı ve trafik durumu oyun döngüsünde mutable ref'te tutulur; HUD telemetrisi 10 Hz'de okunur.
+- Oyuncu slipstream ve yakın geçiş girdileri yarış alanındaki göreli mesafe/şerit hizasından hesaplanıp mevcut nitro fiziğine bağlanır.
 - Kapalı spline mesafesi tek yarış ilerleme kaynağıdır; fizik, yüzey seçimi, kontrol noktaları ve tur hesabı aynı kümülatif mesafeyi kullanır.
 - AsyncStorage'ın Expo SDK 58 uyumlu 2.2.0 sürümü ilk sürüş öğreticisinin tamamlanma bilgisini kalıcı tutar.
 
@@ -86,6 +93,8 @@ Aşama 6 – yedi kurgusal AI yarışçı ve sivil trafik davranışı ekleniyor
 | `src/game/DriveScene.web.tsx` | Etkileşimli web sürüş fallback'i |
 | `src/game/track/splineTrack.ts` | Kapalı spline, pist örnekleme, yüzey ve bariyer sınırları |
 | `src/game/track/istanbulBogazGecesi.ts` | İstanbul rotası, kontrol noktaları ve yüzey/rampa tanımı |
+| `src/game/ai/raceField.ts` | AI yarışçıları, sivil trafik, slipstream, yakın geçiş ve oyuncu sıralaması |
+| `src/data/aiRacers.ts` | Yedi AI yarışçı için hız, zorluk ve kişilik profilleri |
 | `src/ui/TrackMinimap.tsx` | Native HUD pist haritası |
 | `src/ui/RaceOverlays.tsx` | Öğretici, geri sayım, duraklatma ve sonuç ekranı |
 | `src/ui/AnalogSpeedometer.tsx` | HUD analog hız göstergesi |
@@ -113,3 +122,4 @@ Aşama 6 – yedi kurgusal AI yarışçı ve sivil trafik davranışı ekleniyor
 - 2026-11-29 – Aşama 3 tamamlandı; otomatik şanzıman, yüzey fiziği, drift/nitro, çarpışma/hasar, süspansiyon ve atlayış doğrulandı.
 - 2026-11-29 – Aşama 4 tamamlandı; İstanbul spline pisti, bariyer/kerb çarpışması, 3 tur ve tur süreleri uygulandı, TypeScript ve fizik senaryoları geçti.
 - 2026-11-29 – Aşama 5 tamamlandı; ilk sürüş öğreticisi, geri sayım, minimap, duraklatma, yeniden başlatma ve yarış sonuçları doğrulandı.
+- 2026-11-30 – Aşama 6 tamamlandı; AI şerit/sollama, sivil trafik, slipstream/yakın geçiş, minimap ve sonuç sırası doğrulandı; web ve Android paketleri üretildi. Push kullanıcıda.

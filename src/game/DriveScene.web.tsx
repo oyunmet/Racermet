@@ -44,6 +44,8 @@ export function DriveScene({
     slipAngle: 0,
     nitroActive: false,
     surface: "asphalt",
+    racers: [],
+    traffic: [],
   });
   const path = useMemo(
     () =>
@@ -73,6 +75,7 @@ export function DriveScene({
             track,
             motionRef.current,
             VEHICLE_FIXED_STEP_SECONDS,
+            controlsRef.current,
           );
           accumulator -= VEHICLE_FIXED_STEP_SECONDS;
         }
