@@ -1,11 +1,14 @@
 import { StatusBar } from "expo-status-bar";
-import { StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { FpsCounter } from "../components/FpsCounter";
 import { TulparMark } from "../components/TulparMark";
 import { palette } from "../constants/palette";
 import { GameScene } from "../game/GameScene";
 
 export function LandingScreen() {
+  const router = useRouter();
+
   return (
     <View style={styles.screen}>
       <StatusBar hidden />
@@ -34,17 +37,25 @@ export function LandingScreen() {
         </Text>
         <View style={styles.stageCard}>
           <View style={styles.stageNumber}>
-            <Text style={styles.stageNumberText}>01</Text>
+            <Text style={styles.stageNumberText}>02</Text>
           </View>
           <View style={styles.stageCopy}>
-            <Text style={styles.stageTitle}>MOTORLAR ISINIYOR</Text>
-            <Text style={styles.stageDescription}>Oyun motoru ve sahne kurulumu</Text>
+            <Text style={styles.stageTitle}>TULPAR PROTOTİP</Text>
+            <Text style={styles.stageDescription}>Prosedürel araç · sürüş alanı hazır</Text>
           </View>
           <View style={styles.stageStatus}>
             <View style={styles.statusDot} />
-            <Text style={styles.statusText}>HAZIRLIK</Text>
+            <Text style={styles.statusText}>TEST SÜRÜŞÜ</Text>
           </View>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/drive")}
+          style={({ pressed }) => [styles.driveButton, pressed && styles.driveButtonPressed]}
+        >
+          <Text style={styles.driveButtonText}>SÜRÜŞÜ BAŞLAT</Text>
+          <Text style={styles.driveButtonArrow}>→</Text>
+        </Pressable>
       </View>
 
       <View style={styles.bottomBar}>
@@ -53,8 +64,8 @@ export function LandingScreen() {
           <Text style={styles.footerText}>Bir yarış daha. Bir hikâye daha.</Text>
         </View>
         <View style={styles.previewNote}>
-          <Text style={styles.previewTitle}>WEB ÖNİZLEMESİ</Text>
-          <Text style={styles.previewText}>3B sahne Expo Go'da açılır</Text>
+          <Text style={styles.previewTitle}>İNTERAKTİF TEST ALANI</Text>
+          <Text style={styles.previewText}>Dokunmatik ve klavye kontrolleri</Text>
         </View>
         <FpsCounter />
       </View>
@@ -206,6 +217,36 @@ const styles = StyleSheet.create({
     fontSize: 8,
     fontWeight: "800",
     letterSpacing: 1,
+  },
+  driveButton: {
+    alignItems: "center",
+    alignSelf: "flex-start",
+    backgroundColor: palette.red,
+    borderColor: "#E25A50",
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 18,
+    justifyContent: "center",
+    marginTop: 14,
+    minHeight: 46,
+    paddingHorizontal: 18,
+  },
+  driveButtonText: {
+    color: "#FFF3DC",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.7,
+  },
+  driveButtonArrow: {
+    color: palette.goldLight,
+    fontSize: 19,
+    fontWeight: "700",
+    marginTop: -2,
+  },
+  driveButtonPressed: {
+    opacity: 0.76,
+    transform: [{ scale: 0.98 }],
   },
   bottomBar: {
     alignItems: "flex-end",

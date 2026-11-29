@@ -2,7 +2,7 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Aşama 1/14. Şu an proje iskeleti, marka başlangıç ekranı, native 3B test sahnesi ve web önizleme fallback'i hazırlanıyor. Yarış, araç ve kariyer özellikleri henüz eklenmedi.
+> **Geliştirme durumu:** Aşama 2/14 tamamlandı. Tulpar Prototip ile temel sürüş deneme alanı hazır. Gelişmiş fizik, pist, yarış akışı ve kariyer özellikleri sonraki aşamalarda eklenecek.
 
 ## Geliştirme ortamı
 
@@ -68,9 +68,22 @@ assets/        Kodla üretilen marka görselleri
 - Kare hızı göstergesi
 - Yatay ekran, splash ve uygulama ikonu yapılandırması
 
+## Aşama 2 sürüş deneme alanı
+
+Ana ekrandaki **Sürüşü Başlat** düğmesi, Tulpar Prototip'in test alanını açar.
+Native uygulama kodla üretilen 3B araç ve pisti gösterir; Replit web önizlemesi
+etkileşimli 2B fallback kullanır.
+
+- Native: ekrandaki yön, gaz ve fren düğmeleri; isteğe bağlı eğim direksiyonu
+- Web: ekrandaki düğmeler veya `W`/`↑` gaz, `A`/`D` yön, `S`/`↓`/boşluk fren
+- Kamera: takip, uzak takip ve kaput açıları arasında geçiş
+- Hız, FPS ve araç adı sürüş ekranında görünür
+
 ## Kontroller ve ayarlar
 
-Henüz sürüş kontrolleri veya oyun ayarları yok. Bunlar ilgili aşamalarda eklenecek. Fizik sabitleri ve erişilebilirlik ayarları da henüz tanımlanmadı.
+Gelişmiş fizik sabitleri, ayarlanabilir kontroller ve erişilebilirlik seçenekleri
+henüz eklenmedi; bunlar sonraki aşamalarda geliştirilecek. Eğim sensörü gerçek
+cihazda ayrıca doğrulanmalıdır.
 
 ## Planlanan oyun içeriği
 
