@@ -1,0 +1,279 @@
+import {
+  SURFACE_PROFILES,
+  TEST_TRACK_SURFACE_ZONES,
+  VEHICLE_PHYSICS,
+  type SurfaceType,
+} from "../../constants/vehiclePhysics";
+import {
+  clamp,
+  RAMP_Z_POSITIONS,
+  ROAD_HALF_WIDTH,
+  VEHICLE_MAX_SPEED_MPS,
+  type DriveControls,
+  type VehicleMotionState,
+  getSteeringInput,
+} from "../vehicleMotion";
+
+export type VehicleImpact = {
+  impactSpeedMps: number;
+  lateralImpulse: number;
+};
+
+export function getTestTrackSurface(z: number): SurfaceType {
+  const zone = TEST_TRACK_SURFACE_ZONES.find(
+    ({ startZ, endZ }) => z <= startZ && z >= endZ,
+  );
+  return zone?.surface ?? "asphalt";
+}
+
+export function calculateEngineTorque(rpm: number): number {
+  const normalizedDistance = (rpm - 4_250) / 2_450;
+  const torqueShape = 0.53 + 0.47 * Math.exp(-0.5 * normalizedDistance ** 2);
+  return VEHICLE_PHYSICS.peakTorqueNm * torqueShape;
+}
+
+export function resolveVehicleCollision(
+  motion: VehicleMotionState,
+  impact: VehicleImpact,
+): void {
+  const severity = clamp(impact.impactSpeedMps / 22, 0, 1);
+  motion.damage = clamp(motion.damage + 4 + severity * 24, 0, 100);
+  motion.speedMps *= 1 - 0.12 - severity * 0.28;
+  motion.lateralSpeedMps += impact.lateralImpulse;
+  motion.suspensionVelocity += severity * 1.4;
+  motion.collisionCooldown = 0.55;
+}
+
+function calculateEngineRpm(speedMps: number, gear: number): number {
+  const ratio = VEHICLE_PHYSICS.gearRatios[gear - 1] ?? VEHICLE_PHYSICS.gearRatios[5];
+  const wheelRevolutionsPerMinute =
+    (speedMps / (2 * Math.PI * VEHICLE_PHYSICS.wheelRadiusM)) * 60;
+  return clamp(
+    VEHICLE_PHYSICS.idleRpm +
+      wheelRevolutionsPerMinute * ratio * VEHICLE_PHYSICS.finalDriveRatio,
+    VEHICLE_PHYSICS.idleRpm,
+    VEHICLE_PHYSICS.redlineRpm,
+  );
+}
+
+function updateTransmission(motion: VehicleMotionState, delta: number): void {
+  motion.shiftCooldown = Math.max(0, motion.shiftCooldown - delta);
+  let rpm = calculateEngineRpm(motion.speedMps, motion.gear);
+
+  if (motion.shiftCooldown === 0) {
+    if (rpm >= VEHICLE_PHYSICS.shiftUpRpm && motion.gear < 6) {
+      motion.gear += 1;
+      motion.shiftCooldown = 0.22;
+    } else if (
+      motion.gear > 1 &&
+      rpm < VEHICLE_PHYSICS.shiftDownRpm &&
+      motion.speedMps > 2
+    ) {
+      motion.gear -= 1;
+      motion.shiftCooldown = 0.2;
+    }
+  }
+
+  rpm = calculateEngineRpm(motion.speedMps, motion.gear);
+  motion.rpm = rpm;
+}
+
+function applyRampAndAirborneMotion(
+  motion: VehicleMotionState,
+  previousZ: number,
+  nextZ: number,
+  delta: number,
+): void {
+  motion.rampCooldown = Math.max(0, motion.rampCooldown - delta);
+  const crossedRamp = RAMP_Z_POSITIONS.some((rampZ) => previousZ > rampZ && nextZ <= rampZ);
+
+  if (crossedRamp && motion.rampCooldown === 0 && motion.speedMps > 12) {
+    motion.verticalSpeed = Math.min(11, 6.4 + motion.speedMps * 0.075);
+    motion.rampCooldown = 2.4;
+  }
+
+  if (motion.height > 0 || motion.verticalSpeed > 0) {
+    const previousHeight = motion.height;
+    motion.verticalSpeed -= VEHICLE_PHYSICS.gravityMps2 * delta;
+    motion.height += motion.verticalSpeed * delta;
+
+    if (motion.height <= 0) {
+      const landingSpeed = Math.abs(motion.verticalSpeed);
+      motion.height = 0;
+      motion.verticalSpeed = 0;
+      if (previousHeight > 0 && landingSpeed > 8.5) {
+        motion.damage = clamp(motion.damage + (landingSpeed - 8.5) * 1.3, 0, 100);
+        motion.speedMps *= 0.88;
+        motion.suspensionVelocity += landingSpeed * 0.035;
+      }
+    }
+  }
+
+  motion.airborne = motion.height > 0.02;
+}
+
+export function stepVehicleMotion(
+  motion: VehicleMotionState,
+  controls: DriveControls,
+  deltaSeconds: number,
+): void {
+  const delta = clamp(deltaSeconds, 0, 1 / 30);
+  if (delta === 0) return;
+
+  const previousZ = motion.z;
+  motion.surface = getTestTrackSurface(motion.z);
+  motion.collisionCooldown = Math.max(0, motion.collisionCooldown - delta);
+  updateTransmission(motion, delta);
+
+  const surface = SURFACE_PROFILES[motion.surface];
+  const steering = getSteeringInput(controls);
+  const speedRatio = clamp(motion.speedMps / VEHICLE_MAX_SPEED_MPS, 0, 1);
+  const downforceGrip = 1 + clamp(motion.speedMps ** 2 * 0.00011, 0, 0.28);
+  const damageFactor = 1 - (motion.damage / 100) * 0.42;
+  const gearRatio =
+    VEHICLE_PHYSICS.gearRatios[motion.gear - 1] ?? VEHICLE_PHYSICS.gearRatios[5];
+  const torque = calculateEngineTorque(motion.rpm);
+  const drivetrainForce =
+    (torque *
+      gearRatio *
+      VEHICLE_PHYSICS.finalDriveRatio *
+      VEHICLE_PHYSICS.transmissionEfficiency) /
+    VEHICLE_PHYSICS.wheelRadiusM;
+  const engineAcceleration =
+    controls.throttle && !controls.brake
+      ? (drivetrainForce / VEHICLE_PHYSICS.massKg) *
+        clamp(surface.grip * 1.18, 0.42, 1) *
+        damageFactor
+      : 0;
+
+  const slipstream = clamp(controls.slipstream, 0, 1);
+  const controlsBoost =
+    controls.nitro && motion.nitroCharge > 0 && motion.speedMps > 4;
+  motion.nitroActive = controlsBoost;
+  const nitroAcceleration = controlsBoost ? VEHICLE_PHYSICS.nitroAccelerationMps2 : 0;
+  const aerodynamicDrag =
+    (0.5 *
+      VEHICLE_PHYSICS.airDensityKgM3 *
+      VEHICLE_PHYSICS.dragAreaM2 *
+      motion.speedMps ** 2) /
+    VEHICLE_PHYSICS.massKg;
+  const slipstreamAcceleration = slipstream * (0.5 + speedRatio * 1.35);
+  const rollingResistance = surface.rollingResistance * (motion.speedMps > 0.1 ? 1 : 0);
+
+  let longitudinalAcceleration =
+    engineAcceleration +
+    nitroAcceleration +
+    slipstreamAcceleration -
+    aerodynamicDrag -
+    rollingResistance;
+  if (controls.brake) {
+    longitudinalAcceleration -= VEHICLE_PHYSICS.brakeDecelerationMps2;
+  }
+
+  const suspensionTarget = clamp(-longitudinalAcceleration * 0.004, -0.09, 0.09);
+  const suspensionAcceleration =
+    (suspensionTarget - motion.suspensionOffset) * 42 - motion.suspensionVelocity * 9;
+  motion.suspensionVelocity += suspensionAcceleration * delta;
+  motion.suspensionOffset = clamp(
+    motion.suspensionOffset + motion.suspensionVelocity * delta,
+    -0.12,
+    0.12,
+  );
+  const pitchTarget = clamp(-longitudinalAcceleration * 0.0025, -0.06, 0.08);
+  motion.bodyPitch += (pitchTarget - motion.bodyPitch) * clamp(delta * 8, 0, 1);
+
+  motion.speedMps = clamp(
+    motion.speedMps + longitudinalAcceleration * delta,
+    0,
+    VEHICLE_MAX_SPEED_MPS,
+  );
+
+  if (controlsBoost) {
+    motion.nitroCharge = Math.max(
+      0,
+      motion.nitroCharge - VEHICLE_PHYSICS.nitroDrainPerSecond * delta,
+    );
+  } else {
+    const driftRefill = motion.drifting
+      ? VEHICLE_PHYSICS.nitroDriftRefillPerSecond * motion.driftCombo
+      : 0;
+    const slipstreamRefill = slipstream * VEHICLE_PHYSICS.nitroSlipstreamRefillPerSecond;
+    motion.nitroCharge = clamp(
+      motion.nitroCharge + (driftRefill + slipstreamRefill) * delta,
+      0,
+      1,
+    );
+  }
+
+  if (controls.nearMissBoost > 0) {
+    motion.nitroCharge = clamp(
+      motion.nitroCharge + VEHICLE_PHYSICS.nitroNearMissRefill * controls.nearMissBoost,
+      0,
+      1,
+    );
+    controls.nearMissBoost = 0;
+  }
+
+  const handbrakeGrip = controls.handbrake ? 0.28 : 1;
+  const tireGrip = surface.grip * handbrakeGrip * downforceGrip;
+  const yawRate =
+    steering *
+    (0.18 + speedRatio * 1.52) *
+    (controls.handbrake ? 1.28 : 1) *
+    (motion.airborne ? 0.38 : clamp(tireGrip, 0.3, 1.2));
+  motion.heading += yawRate * delta;
+
+  const lateralAcceleration =
+    steering * motion.speedMps * (controls.handbrake ? 0.68 : 0.17) -
+    motion.lateralSpeedMps *
+      VEHICLE_PHYSICS.lateralGripAcceleration *
+      (motion.airborne ? 0.08 : tireGrip);
+  motion.lateralSpeedMps = clamp(
+    motion.lateralSpeedMps + lateralAcceleration * delta,
+    -15,
+    15,
+  );
+  const rollTarget = clamp(lateralAcceleration * 0.004, -0.08, 0.08);
+  motion.bodyRoll += (rollTarget - motion.bodyRoll) * clamp(delta * 6, 0, 1);
+  motion.slipAngle = Math.atan2(motion.lateralSpeedMps, Math.max(motion.speedMps, 0.5));
+  motion.drifting =
+    motion.speedMps > 9 &&
+    Math.abs(motion.slipAngle) > 0.12 &&
+    (controls.handbrake || Math.abs(steering) > 0.46);
+
+  if (motion.drifting) {
+    motion.driftCombo = clamp(motion.driftCombo + delta * 0.32, 1, 4);
+    motion.driftScore +=
+      motion.speedMps * Math.abs(motion.slipAngle) * 12 * motion.driftCombo * delta;
+  } else {
+    motion.driftCombo = Math.max(1, motion.driftCombo - delta * 1.5);
+  }
+
+  const forwardX = Math.sin(motion.heading) * motion.speedMps;
+  const forwardZ = -Math.cos(motion.heading) * motion.speedMps;
+  const sidewaysX = Math.cos(motion.heading) * motion.lateralSpeedMps;
+  const sidewaysZ = Math.sin(motion.heading) * motion.lateralSpeedMps;
+  const nextX = motion.x + (forwardX + sidewaysX) * delta;
+  const nextZ = motion.z + (forwardZ + sidewaysZ) * delta;
+  const roadLimit = ROAD_HALF_WIDTH - 1.1;
+
+  if (nextX < -roadLimit || nextX > roadLimit) {
+    const side = Math.sign(nextX);
+    if (motion.collisionCooldown === 0) {
+      const impactSpeed = Math.abs(motion.lateralSpeedMps) + Math.abs(forwardX) * 0.55;
+      resolveVehicleCollision(motion, {
+        impactSpeedMps: impactSpeed,
+        lateralImpulse: -side * Math.max(1.5, Math.abs(motion.lateralSpeedMps) * 0.75),
+      });
+    }
+    motion.x = clamp(nextX, -roadLimit, roadLimit);
+    motion.lateralSpeedMps *= -0.22;
+  } else {
+    motion.x = nextX;
+  }
+  motion.z = nextZ;
+
+  applyRampAndAirborneMotion(motion, previousZ, nextZ, delta);
+  motion.surface = getTestTrackSurface(motion.z);
+  motion.rpm = calculateEngineRpm(motion.speedMps, motion.gear);
+}

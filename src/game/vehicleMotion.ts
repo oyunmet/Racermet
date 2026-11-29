@@ -1,3 +1,5 @@
+import { VEHICLE_PHYSICS, type SurfaceType } from "../constants/vehiclePhysics";
+
 export type DriveCameraMode = "chase" | "wide" | "hood";
 
 export type VehicleMotionState = {
@@ -5,6 +7,27 @@ export type VehicleMotionState = {
   z: number;
   heading: number;
   speedMps: number;
+  lateralSpeedMps: number;
+  rpm: number;
+  gear: number;
+  nitroCharge: number;
+  nitroActive: boolean;
+  driftScore: number;
+  driftCombo: number;
+  drifting: boolean;
+  slipAngle: number;
+  damage: number;
+  surface: SurfaceType;
+  height: number;
+  verticalSpeed: number;
+  airborne: boolean;
+  suspensionOffset: number;
+  suspensionVelocity: number;
+  bodyPitch: number;
+  bodyRoll: number;
+  shiftCooldown: number;
+  collisionCooldown: number;
+  rampCooldown: number;
 };
 
 export type DriveControls = {
@@ -12,55 +35,67 @@ export type DriveControls = {
   right: boolean;
   throttle: boolean;
   brake: boolean;
+  handbrake: boolean;
+  nitro: boolean;
   tilt: number;
+  slipstream: number;
+  nearMissBoost: number;
 };
 
-export const VEHICLE_MAX_SPEED_MPS = 44;
-export const VEHICLE_FIXED_STEP_SECONDS = 1 / 60;
-export const ROAD_HALF_WIDTH = 7.5;
+export const VEHICLE_MAX_SPEED_MPS = VEHICLE_PHYSICS.maxSpeedMps;
+export const VEHICLE_FIXED_STEP_SECONDS = VEHICLE_PHYSICS.fixedStepSeconds;
+export const ROAD_HALF_WIDTH = VEHICLE_PHYSICS.roadHalfWidthM;
+export const RAMP_Z_POSITIONS = VEHICLE_PHYSICS.rampZPositions;
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
 export function createVehicleMotion(): VehicleMotionState {
-  return { x: 0, z: 0, heading: 0, speedMps: 0 };
+  return {
+    x: 0,
+    z: 0,
+    heading: 0,
+    speedMps: 0,
+    lateralSpeedMps: 0,
+    rpm: 900,
+    gear: 1,
+    nitroCharge: 1,
+    nitroActive: false,
+    driftScore: 0,
+    driftCombo: 1,
+    drifting: false,
+    slipAngle: 0,
+    damage: 0,
+    surface: "asphalt",
+    height: 0,
+    verticalSpeed: 0,
+    airborne: false,
+    suspensionOffset: 0,
+    suspensionVelocity: 0,
+    bodyPitch: 0,
+    bodyRoll: 0,
+    shiftCooldown: 0,
+    collisionCooldown: 0,
+    rampCooldown: 0,
+  };
 }
 
 export function createDriveControls(): DriveControls {
-  return { left: false, right: false, throttle: false, brake: false, tilt: 0 };
+  return {
+    left: false,
+    right: false,
+    throttle: false,
+    brake: false,
+    handbrake: false,
+    nitro: false,
+    tilt: 0,
+    slipstream: 0,
+    nearMissBoost: 0,
+  };
 }
 
 export function getSteeringInput(controls: DriveControls): number {
   const buttonSteering = Number(controls.right) - Number(controls.left);
   return clamp(buttonSteering + controls.tilt, -1, 1);
-}
-
-/** Lightweight stage-two driving feel; the full handling model belongs to stage three. */
-export function stepVehicleMotion(
-  motion: VehicleMotionState,
-  controls: DriveControls,
-  deltaSeconds: number,
-): void {
-  const delta = clamp(deltaSeconds, 0, 1 / 30);
-  const steering = getSteeringInput(controls);
-
-  if (controls.brake) {
-    motion.speedMps = Math.max(0, motion.speedMps - 30 * delta);
-  } else if (controls.throttle) {
-    motion.speedMps = Math.min(VEHICLE_MAX_SPEED_MPS, motion.speedMps + 13 * delta);
-  } else {
-    motion.speedMps = Math.max(0, motion.speedMps - 2.6 * delta);
-  }
-
-  const speedRatio = motion.speedMps / VEHICLE_MAX_SPEED_MPS;
-  motion.heading += steering * (0.2 + speedRatio * 1.05) * delta;
-  motion.x += Math.sin(motion.heading) * motion.speedMps * delta;
-  motion.z -= Math.cos(motion.heading) * motion.speedMps * delta;
-
-  const boundedX = clamp(motion.x, -ROAD_HALF_WIDTH + 1.1, ROAD_HALF_WIDTH - 1.1);
-  if (boundedX !== motion.x) {
-    motion.heading *= 0.72;
-  }
-  motion.x = boundedX;
 }

@@ -2,7 +2,7 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Aşama 2/14 tamamlandı. Tulpar Prototip ile temel sürüş deneme alanı hazır. Gelişmiş fizik, pist, yarış akışı ve kariyer özellikleri sonraki aşamalarda eklenecek.
+> **Geliştirme durumu:** Aşama 3/14 tamamlandı. Tulpar Prototip test alanında temel arcade-sim fiziği çalışıyor. Pist turu, rakipler, yarış ve kariyer özellikleri sonraki aşamalarda eklenecek.
 
 ## Geliştirme ortamı
 
@@ -76,12 +76,25 @@ etkileşimli 2B fallback kullanır.
 
 - Native: ekrandaki yön, gaz ve fren düğmeleri; isteğe bağlı eğim direksiyonu
 - Web: ekrandaki düğmeler veya `W`/`↑` gaz, `A`/`D` yön, `S`/`↓`/boşluk fren
+- El freni: ekrandaki düğme veya web'de `Shift`
+- Nitro: ekrandaki düğme veya web'de `N`
 - Kamera: takip, uzak takip ve kaput açıları arasında geçiş
-- Hız, FPS ve araç adı sürüş ekranında görünür
+- Hız, vites, RPM, nitro, drift, hasar, zemin ve FPS sürüş ekranında görünür
+
+## Aşama 3 arcade-sim fiziği
+
+- Tork eğrisi ve 6 vitesli otomatik şanzıman
+- Kuru/ıslak asfalt, çakıl, kar-buz, kum, çim ve traverten zeminlerinde değişen tutuş
+- Slip angle, el freni drifti, drift puanı ve nitro dolumu
+- Nitro kullanımı; aerodinamik direnç/downforce ve yay-sönümleme gövde tepkisi
+- Bariyer hasarı, ortak araç çarpışma tepkisi ve test pistinde atlayış rampaları
+
+Slipstream ve yakın geçiş bonusları fizik motorunun girişleri olarak hazırdır;
+oyun içi rakip/trafik bağlantısı AI ve trafik aşamasında eklenecektir.
 
 ## Kontroller ve ayarlar
 
-Gelişmiş fizik sabitleri, ayarlanabilir kontroller ve erişilebilirlik seçenekleri
+Kontrol hassasiyeti, ayarlanabilir fizik profilleri ve erişilebilirlik seçenekleri
 henüz eklenmedi; bunlar sonraki aşamalarda geliştirilecek. Eğim sensörü gerçek
 cihazda ayrıca doğrulanmalıdır.
 

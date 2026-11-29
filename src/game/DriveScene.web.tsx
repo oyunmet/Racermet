@@ -1,16 +1,28 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import type { DriveSceneProps } from "./driveSceneTypes";
-import { stepVehicleMotion, VEHICLE_FIXED_STEP_SECONDS } from "./vehicleMotion";
+import { stepVehicleMotion } from "./physics/arcadePhysics";
+import { VEHICLE_FIXED_STEP_SECONDS } from "./vehicleMotion";
 
 type SceneSnapshot = {
   x: number;
   z: number;
   heading: number;
+  slipAngle: number;
+  nitroActive: boolean;
+  surface: keyof typeof SURFACE_PROFILES;
 };
 
 export function DriveScene({ motionRef, controlsRef, cameraMode }: DriveSceneProps) {
-  const [snapshot, setSnapshot] = useState<SceneSnapshot>({ x: 0, z: 0, heading: 0 });
+  const [snapshot, setSnapshot] = useState<SceneSnapshot>({
+    x: 0,
+    z: 0,
+    heading: 0,
+    slipAngle: 0,
+    nitroActive: false,
+    surface: "asphalt",
+  });
 
   useEffect(() => {
     let frame = 0;
@@ -26,8 +38,8 @@ export function DriveScene({ motionRef, controlsRef, cameraMode }: DriveScenePro
           accumulator -= VEHICLE_FIXED_STEP_SECONDS;
         }
         if (time - lastPaint >= 50) {
-          const { x, z, heading } = motionRef.current;
-          setSnapshot({ x, z, heading });
+          const { x, z, heading, slipAngle, nitroActive, surface } = motionRef.current;
+          setSnapshot({ x, z, heading, slipAngle, nitroActive, surface });
           lastPaint = time;
         }
       }
@@ -50,7 +62,7 @@ export function DriveScene({ motionRef, controlsRef, cameraMode }: DriveScenePro
       <View style={styles.horizon} />
       <View style={styles.ground} />
       <View style={styles.roadShoulder} />
-      <View style={styles.road}>
+      <View style={[styles.road, { backgroundColor: SURFACE_PROFILES[snapshot.surface].color }]}>
         {Array.from({ length: 8 }, (_, index) => (
           <View
             key={index}
@@ -89,12 +101,13 @@ export function DriveScene({ motionRef, controlsRef, cameraMode }: DriveScenePro
               bottom: carBottom,
               transform: [
                 { translateX: (snapshot.x / 6.4) * 120 },
-                { rotate: `${-snapshot.heading * 16}deg` },
+                  { rotate: `${-snapshot.heading * 16 - snapshot.slipAngle * 24}deg` },
                 { scale: carScale },
               ],
             },
           ]}
         >
+            {snapshot.nitroActive && <View style={styles.nitroFlame} />}
           <View style={styles.carRoof} />
           <View style={styles.carWindow} />
           <View style={styles.carBody}>
@@ -270,6 +283,15 @@ const styles = StyleSheet.create({
     height: 5,
     position: "absolute",
     width: 55,
+  },
+  nitroFlame: {
+    backgroundColor: "#FFB547",
+    borderRadius: 8,
+    bottom: -4,
+    height: 18,
+    position: "absolute",
+    width: 22,
+    zIndex: -1,
   },
   hoodView: {
     backgroundColor: "#9E282D",

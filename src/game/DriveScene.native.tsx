@@ -2,10 +2,12 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber/native";
 import { Suspense, useMemo, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import * as THREE from "three";
+import { SURFACE_PROFILES, TEST_TRACK_SURFACE_ZONES } from "../constants/vehiclePhysics";
 import type { DriveSceneProps } from "./driveSceneTypes";
+import { getTestTrackSurface, stepVehicleMotion } from "./physics/arcadePhysics";
 import {
   getSteeringInput,
-  stepVehicleMotion,
+  RAMP_Z_POSITIONS,
   VEHICLE_FIXED_STEP_SECONDS,
 } from "./vehicleMotion";
 
@@ -116,9 +118,18 @@ function TulparPrototype({ motionRef, controlsRef }: DriveSceneProps) {
 
     const motion = motionRef.current;
     if (car.current) {
-      car.current.position.set(motion.x, 0, motion.z);
+      car.current.position.set(
+        motion.x,
+        motion.height + motion.suspensionOffset,
+        motion.z,
+      );
       car.current.rotation.y = motion.heading;
-      car.current.rotation.z = -getSteeringInput(controlsRef.current) * 0.055;
+      car.current.rotation.z =
+        -getSteeringInput(controlsRef.current) * 0.055 -
+        motion.lateralSpeedMps * 0.006 +
+        motion.bodyRoll;
+      car.current.rotation.x =
+        motion.bodyPitch + (motion.airborne ? -motion.verticalSpeed * 0.014 : 0);
     }
   });
 
@@ -213,6 +224,7 @@ function TestRoad({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
     if (road.current) {
       road.current.position.z = motionRef.current.z - ROAD_LENGTH / 2;
     }
+    motionRef.current.surface = getTestTrackSurface(motionRef.current.z);
   });
 
   return (
@@ -230,6 +242,29 @@ function TestRoad({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
         <planeGeometry args={[15, ROAD_LENGTH]} />
         <meshStandardMaterial color="#252C36" roughness={0.88} />
       </mesh>
+      {TEST_TRACK_SURFACE_ZONES.map((zone) => {
+        const profile = SURFACE_PROFILES[zone.surface];
+        return (
+          <mesh
+            key={`${zone.surface}-${zone.startZ}`}
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[0, -0.047, (zone.startZ + zone.endZ) / 2]}
+          >
+            <planeGeometry args={[14.8, Math.abs(zone.endZ - zone.startZ)]} />
+            <meshStandardMaterial
+              color={profile.color}
+              roughness={zone.surface.includes("wet") ? 0.24 : 0.84}
+              metalness={zone.surface.includes("wet") ? 0.22 : 0.03}
+            />
+          </mesh>
+        );
+      })}
+      {RAMP_Z_POSITIONS.map((z) => (
+        <mesh key={z} position={[0, 0.15, z]} rotation={[0.16, 0, 0]} castShadow>
+          <boxGeometry args={[8, 0.3, 7]} />
+          <meshStandardMaterial color="#46505B" metalness={0.25} roughness={0.48} />
+        </mesh>
+      ))}
       {[-7.2, 7.2].map((x) => (
         <mesh key={x} position={[x, 0.005, -ROAD_LENGTH / 2]}>
           <boxGeometry args={[0.18, 0.035, ROAD_LENGTH]} />

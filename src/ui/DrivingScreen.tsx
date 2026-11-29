@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { FpsCounter } from "../components/FpsCounter";
+import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import { palette } from "../constants/palette";
 import { DriveScene } from "../game/DriveScene";
 import type { DriveCameraMode } from "../game/vehicleMotion";
@@ -21,8 +22,21 @@ import {
   type VehicleMotionState,
 } from "../game/vehicleMotion";
 
-type DriveButton = "left" | "right" | "throttle" | "brake";
+type DriveButton = "left" | "right" | "throttle" | "brake" | "handbrake" | "nitro";
 type CameraOption = { mode: DriveCameraMode; label: string };
+type DrivingTelemetry = {
+  speedKmh: number;
+  rpm: number;
+  gear: number;
+  nitroCharge: number;
+  nitroActive: boolean;
+  driftScore: number;
+  driftCombo: number;
+  drifting: boolean;
+  damage: number;
+  surface: keyof typeof SURFACE_PROFILES;
+  airborne: boolean;
+};
 
 const CAMERA_OPTIONS: CameraOption[] = [
   { mode: "chase", label: "TAKİP" },
@@ -35,7 +49,19 @@ export function DrivingScreen() {
   const motionRef = useRef<VehicleMotionState>(createVehicleMotion());
   const controlsRef = useRef<DriveControls>(createDriveControls());
   const neutralTilt = useRef<number | null>(null);
-  const [speedKmh, setSpeedKmh] = useState(0);
+  const [telemetry, setTelemetry] = useState<DrivingTelemetry>({
+    speedKmh: 0,
+    rpm: 900,
+    gear: 1,
+    nitroCharge: 1,
+    nitroActive: false,
+    driftScore: 0,
+    driftCombo: 1,
+    drifting: false,
+    damage: 0,
+    surface: "asphalt",
+    airborne: false,
+  });
   const [tiltEnabled, setTiltEnabled] = useState(false);
   const [cameraIndex, setCameraIndex] = useState(0);
   const currentCamera = CAMERA_OPTIONS[cameraIndex] ?? { mode: "chase" as const, label: "TAKİP" };
@@ -43,7 +69,20 @@ export function DrivingScreen() {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setSpeedKmh(Math.round(motionRef.current.speedMps * 3.6));
+      const motion = motionRef.current;
+      setTelemetry({
+        speedKmh: Math.round(motion.speedMps * 3.6),
+        rpm: Math.round(motion.rpm),
+        gear: motion.gear,
+        nitroCharge: motion.nitroCharge,
+        nitroActive: motion.nitroActive,
+        driftScore: motion.driftScore,
+        driftCombo: motion.driftCombo,
+        drifting: motion.drifting,
+        damage: motion.damage,
+        surface: motion.surface,
+        airborne: motion.airborne,
+      });
     }, 100);
     return () => clearInterval(interval);
   }, []);
@@ -92,6 +131,8 @@ export function DrivingScreen() {
         arrowdown: "brake",
         s: "brake",
         " ": "brake",
+        shift: "handbrake",
+        n: "nitro",
       };
       const control = keyMap[key];
       if (!control) return;
@@ -105,6 +146,8 @@ export function DrivingScreen() {
       controlsRef.current.right = false;
       controlsRef.current.throttle = false;
       controlsRef.current.brake = false;
+      controlsRef.current.handbrake = false;
+      controlsRef.current.nitro = false;
     };
 
     document.addEventListener("keydown", down);
@@ -146,7 +189,9 @@ export function DrivingScreen() {
             <View style={styles.liveDot} />
             <View>
               <Text style={styles.trackTitle}>İSTANBUL · TEST PİSTİ</Text>
-              <Text style={styles.trackSubtitle}>TULPAR PROTOTİP</Text>
+              <Text style={styles.trackSubtitle}>
+                {telemetry.airborne ? "HAVADA" : SURFACE_PROFILES[telemetry.surface].label}
+              </Text>
             </View>
           </View>
 
@@ -164,18 +209,44 @@ export function DrivingScreen() {
         <View style={styles.speedPanel}>
           <Text style={styles.speedLabel}>HIZ</Text>
           <View style={styles.speedValueRow}>
-            <Text style={styles.speedValue}>{String(speedKmh).padStart(3, "0")}</Text>
+            <Text style={styles.speedValue}>{String(telemetry.speedKmh).padStart(3, "0")}</Text>
             <Text style={styles.speedUnit}>KM/S</Text>
           </View>
           <View style={styles.speedTrack}>
-            <View style={[styles.speedFill, { width: `${Math.min(speedKmh / 1.58, 100)}%` }]} />
+            <View
+              style={[
+                styles.speedFill,
+                { width: `${Math.min((telemetry.speedKmh / (52 * 3.6)) * 100, 100)}%` },
+              ]}
+            />
           </View>
+          <View style={styles.engineRow}>
+            <Text style={styles.engineText}>VİTES {telemetry.gear}</Text>
+            <Text style={styles.engineText}>{telemetry.rpm.toLocaleString("tr-TR")} RPM</Text>
+          </View>
+          <View style={styles.nitroHeader}>
+            <Text style={styles.nitroLabel}>{telemetry.nitroActive ? "NİTRO AKTİF" : "NİTRO"}</Text>
+            <Text style={styles.nitroPercent}>{Math.round(telemetry.nitroCharge * 100)}%</Text>
+          </View>
+          <View style={styles.nitroTrack}>
+            <View
+              style={[
+                styles.nitroFill,
+                {
+                  width: `${telemetry.nitroCharge * 100}%`,
+                  backgroundColor: telemetry.nitroActive ? "#FFB547" : palette.gold,
+                },
+              ]}
+            />
+          </View>
+          <Text style={styles.damageText}>HASAR {Math.round(telemetry.damage)}%</Text>
         </View>
 
         <View style={styles.rightInfo}>
           {Platform.OS === "web" ? (
             <View style={styles.helpChip}>
               <Text style={styles.helpText}>W / ↑ GAZ · A / D DÖN · S / ↓ FREN</Text>
+              <Text style={styles.helpText}>SHIFT EL FRENİ · N NİTRO</Text>
             </View>
           ) : (
             <Pressable
@@ -193,6 +264,33 @@ export function DrivingScreen() {
             </Pressable>
           )}
           <FpsCounter />
+        </View>
+
+        {telemetry.drifting && (
+          <View style={styles.driftBadge}>
+            <Text style={styles.driftTitle}>DRIFT</Text>
+            <Text style={styles.driftScore}>
+              {Math.floor(telemetry.driftScore).toLocaleString("tr-TR")} · x
+              {telemetry.driftCombo.toFixed(1)}
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.utilityGroup}>
+          <ControlButton
+            label="EL FRENİ"
+            accessibilityLabel="El frenini tut"
+            onChange={(pressed) => setButton("handbrake", pressed)}
+            compact
+            secondary
+          />
+          <ControlButton
+            label="NİTRO"
+            accessibilityLabel="Nitroyu kullan"
+            onChange={(pressed) => setButton("nitro", pressed)}
+            compact
+            primary
+          />
         </View>
 
         <View pointerEvents="box-none" style={styles.controlRow}>
@@ -226,12 +324,14 @@ function ControlButton({
   onChange,
   primary = false,
   secondary = false,
+  compact = false,
 }: {
   label: string;
   accessibilityLabel: string;
   onChange: (pressed: boolean) => void;
   primary?: boolean;
   secondary?: boolean;
+  compact?: boolean;
 }) {
   return (
     <Pressable
@@ -243,10 +343,18 @@ function ControlButton({
         styles.controlButton,
         primary && styles.gasButton,
         secondary && styles.brakeButton,
+        compact && styles.compactButton,
         pressed && styles.controlPressed,
       ]}
     >
-      <Text style={[styles.controlText, primary && styles.gasText, secondary && styles.brakeText]}>
+      <Text
+        style={[
+          styles.controlText,
+          primary && styles.gasText,
+          secondary && styles.brakeText,
+          compact && styles.compactText,
+        ]}
+      >
         {label}
       </Text>
     </Pressable>
@@ -360,7 +468,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     position: "absolute",
     top: 78,
-    width: 134,
+    width: 164,
   },
   speedLabel: {
     color: palette.muted,
@@ -399,6 +507,55 @@ const styles = StyleSheet.create({
     backgroundColor: palette.red,
     borderRadius: 3,
     height: "100%",
+  },
+  engineRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 7,
+  },
+  engineText: {
+    color: "#D2D9E2",
+    fontSize: 8,
+    fontVariant: ["tabular-nums"],
+    fontWeight: "800",
+    letterSpacing: 0.5,
+  },
+  nitroHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 8,
+  },
+  nitroLabel: {
+    color: palette.goldLight,
+    fontSize: 7,
+    fontWeight: "800",
+    letterSpacing: 1.1,
+  },
+  nitroPercent: {
+    color: palette.cream,
+    fontSize: 7,
+    fontVariant: ["tabular-nums"],
+    fontWeight: "800",
+  },
+  nitroTrack: {
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderRadius: 3,
+    height: 4,
+    marginTop: 4,
+    overflow: "hidden",
+  },
+  nitroFill: {
+    borderRadius: 3,
+    height: "100%",
+  },
+  damageText: {
+    color: "#D2D9E2",
+    fontSize: 7,
+    fontWeight: "800",
+    letterSpacing: 1,
+    marginTop: 7,
   },
   rightInfo: {
     alignItems: "flex-end",
@@ -451,6 +608,39 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
   },
+  utilityGroup: {
+    alignItems: "flex-end",
+    flexDirection: "row",
+    gap: 8,
+    position: "absolute",
+    right: 20,
+    bottom: 104,
+  },
+  driftBadge: {
+    alignItems: "flex-end",
+    backgroundColor: "rgba(8, 13, 24, 0.76)",
+    borderColor: "rgba(242, 210, 139, 0.35)",
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    position: "absolute",
+    right: 20,
+    top: "47%",
+  },
+  driftTitle: {
+    color: palette.gold,
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1.8,
+  },
+  driftScore: {
+    color: palette.cream,
+    fontSize: 11,
+    fontVariant: ["tabular-nums"],
+    fontWeight: "800",
+    marginTop: 2,
+  },
   steeringGroup: {
     flexDirection: "row",
     gap: 11,
@@ -481,6 +671,16 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(20, 30, 43, 0.88)",
     height: 62,
     minWidth: 76,
+  },
+  compactButton: {
+    borderRadius: 11,
+    height: 41,
+    minWidth: 68,
+    paddingHorizontal: 10,
+  },
+  compactText: {
+    fontSize: 8,
+    letterSpacing: 0.8,
   },
   controlPressed: {
     opacity: 0.68,
