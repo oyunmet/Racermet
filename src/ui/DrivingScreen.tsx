@@ -13,6 +13,8 @@ import { FpsCounter } from "../components/FpsCounter";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import { palette } from "../constants/palette";
 import { DriveScene } from "../game/DriveScene";
+import { ISTANBUL_BOGAZ_GECESI } from "../game/track/istanbulBogazGecesi";
+import { sampleTrackAtDistance } from "../game/track/splineTrack";
 import type { DriveCameraMode } from "../game/vehicleMotion";
 import {
   clamp,
@@ -36,6 +38,12 @@ type DrivingTelemetry = {
   damage: number;
   surface: keyof typeof SURFACE_PROFILES;
   airborne: boolean;
+  lapsCompleted: number;
+  lapTimeSeconds: number;
+  bestLapTimeSeconds: number | null;
+  checkpointIndex: number;
+  lapPulseSeconds: number;
+  finished: boolean;
 };
 
 const CAMERA_OPTIONS: CameraOption[] = [
@@ -44,9 +52,25 @@ const CAMERA_OPTIONS: CameraOption[] = [
   { mode: "hood", label: "KAPUT" },
 ];
 
+function createInitialTrackMotion(): VehicleMotionState {
+  const motion = createVehicleMotion();
+  const start = sampleTrackAtDistance(ISTANBUL_BOGAZ_GECESI, 0);
+  motion.x = start.x;
+  motion.z = start.z;
+  motion.heading = start.heading;
+  return motion;
+}
+
+function formatRaceTime(seconds: number | null): string {
+  if (seconds === null) return "--:--.--";
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds - minutes * 60;
+  return `${String(minutes).padStart(2, "0")}:${remainingSeconds.toFixed(2).padStart(5, "0")}`;
+}
+
 export function DrivingScreen() {
   const router = useRouter();
-  const motionRef = useRef<VehicleMotionState>(createVehicleMotion());
+  const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion());
   const controlsRef = useRef<DriveControls>(createDriveControls());
   const neutralTilt = useRef<number | null>(null);
   const [telemetry, setTelemetry] = useState<DrivingTelemetry>({
@@ -61,6 +85,12 @@ export function DrivingScreen() {
     damage: 0,
     surface: "asphalt",
     airborne: false,
+    lapsCompleted: 0,
+    lapTimeSeconds: 0,
+    bestLapTimeSeconds: null,
+    checkpointIndex: 0,
+    lapPulseSeconds: 0,
+    finished: false,
   });
   const [tiltEnabled, setTiltEnabled] = useState(false);
   const [cameraIndex, setCameraIndex] = useState(0);
@@ -82,6 +112,12 @@ export function DrivingScreen() {
         damage: motion.damage,
         surface: motion.surface,
         airborne: motion.airborne,
+        lapsCompleted: motion.lapsCompleted,
+        lapTimeSeconds: motion.lapTimeSeconds,
+        bestLapTimeSeconds: motion.bestLapTimeSeconds,
+        checkpointIndex: motion.checkpointIndex,
+        lapPulseSeconds: motion.lapPulseSeconds,
+        finished: motion.finished,
       });
     }, 100);
     return () => clearInterval(interval);
@@ -172,7 +208,12 @@ export function DrivingScreen() {
   return (
     <View style={styles.screen}>
       <StatusBar hidden />
-      <DriveScene motionRef={motionRef} controlsRef={controlsRef} cameraMode={cameraMode} />
+      <DriveScene
+        motionRef={motionRef}
+        controlsRef={controlsRef}
+        cameraMode={cameraMode}
+        track={ISTANBUL_BOGAZ_GECESI}
+      />
       <View pointerEvents="box-none" style={styles.overlay}>
         <View style={styles.topBar}>
           <Pressable
@@ -188,7 +229,7 @@ export function DrivingScreen() {
           <View style={styles.trackChip}>
             <View style={styles.liveDot} />
             <View>
-              <Text style={styles.trackTitle}>İSTANBUL · TEST PİSTİ</Text>
+              <Text style={styles.trackTitle}>{ISTANBUL_BOGAZ_GECESI.name}</Text>
               <Text style={styles.trackSubtitle}>
                 {telemetry.airborne ? "HAVADA" : SURFACE_PROFILES[telemetry.surface].label}
               </Text>
@@ -243,6 +284,37 @@ export function DrivingScreen() {
         </View>
 
         <View style={styles.rightInfo}>
+          <View style={styles.racePanel}>
+            <View style={styles.racePanelHeader}>
+              <Text style={styles.raceLabel}>
+                {telemetry.finished ? "YARIŞ BİTTİ" : "TUR"}
+              </Text>
+              <Text style={styles.raceLap}>
+                {String(
+                  telemetry.finished
+                    ? ISTANBUL_BOGAZ_GECESI.lapCount
+                    : Math.min(telemetry.lapsCompleted + 1, ISTANBUL_BOGAZ_GECESI.lapCount),
+                ).padStart(2, "0")}
+                <Text style={styles.raceLapTotal}> / {ISTANBUL_BOGAZ_GECESI.lapCount}</Text>
+              </Text>
+            </View>
+            <View style={styles.raceDivider} />
+            <View style={styles.raceTimeRow}>
+              <Text style={styles.raceMetaLabel}>GEÇEN SÜRE</Text>
+              <Text style={styles.raceTime}>{formatRaceTime(telemetry.lapTimeSeconds)}</Text>
+            </View>
+            <View style={styles.raceTimeRow}>
+              <Text style={styles.raceMetaLabel}>EN İYİ TUR</Text>
+              <Text style={styles.raceTime}>{formatRaceTime(telemetry.bestLapTimeSeconds)}</Text>
+            </View>
+            <Text style={styles.checkpointText}>
+              KONTROL{" "}
+              {telemetry.finished
+                ? ISTANBUL_BOGAZ_GECESI.checkpoints.length
+                : Math.min(telemetry.checkpointIndex, ISTANBUL_BOGAZ_GECESI.checkpoints.length)}
+              /{ISTANBUL_BOGAZ_GECESI.checkpoints.length}
+            </Text>
+          </View>
           {Platform.OS === "web" ? (
             <View style={styles.helpChip}>
               <Text style={styles.helpText}>W / ↑ GAZ · A / D DÖN · S / ↓ FREN</Text>
@@ -265,6 +337,19 @@ export function DrivingScreen() {
           )}
           <FpsCounter />
         </View>
+
+        {(telemetry.lapPulseSeconds > 0 || telemetry.finished) && (
+          <View style={styles.lapToast}>
+            <Text style={styles.lapToastTitle}>
+              {telemetry.finished ? "YARIŞ TAMAMLANDI" : `TUR ${telemetry.lapsCompleted} TAMAMLANDI`}
+            </Text>
+            <Text style={styles.lapToastSubtitle}>
+              {telemetry.finished
+                ? `EN İYİ TUR · ${formatRaceTime(telemetry.bestLapTimeSeconds)}`
+                : `SIRADAKİ · TUR ${telemetry.lapsCompleted + 1}`}
+            </Text>
+          </View>
+        )}
 
         {telemetry.drifting && (
           <View style={styles.driftBadge}>
@@ -559,10 +644,72 @@ const styles = StyleSheet.create({
   },
   rightInfo: {
     alignItems: "flex-end",
-    gap: 9,
+    gap: 8,
     position: "absolute",
     right: 20,
     top: 78,
+  },
+  racePanel: {
+    backgroundColor: "rgba(8, 13, 24, 0.82)",
+    borderColor: "rgba(242, 210, 139, 0.3)",
+    borderRadius: 13,
+    borderWidth: 1,
+    minWidth: 178,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  racePanelHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  raceLabel: {
+    color: palette.gold,
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1.5,
+  },
+  raceLap: {
+    color: palette.cream,
+    fontSize: 15,
+    fontVariant: ["tabular-nums"],
+    fontWeight: "900",
+  },
+  raceLapTotal: {
+    color: palette.muted,
+    fontSize: 9,
+    fontWeight: "700",
+  },
+  raceDivider: {
+    backgroundColor: "rgba(242, 210, 139, 0.18)",
+    height: 1,
+    marginVertical: 5,
+  },
+  raceTimeRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 2,
+  },
+  raceMetaLabel: {
+    color: palette.muted,
+    fontSize: 7,
+    fontWeight: "800",
+    letterSpacing: 1,
+  },
+  raceTime: {
+    color: palette.cream,
+    fontSize: 9,
+    fontVariant: ["tabular-nums"],
+    fontWeight: "800",
+  },
+  checkpointText: {
+    color: palette.goldLight,
+    fontSize: 7,
+    fontWeight: "800",
+    letterSpacing: 1.1,
+    marginTop: 5,
+    textAlign: "right",
   },
   helpChip: {
     backgroundColor: "rgba(8, 13, 24, 0.72)",
@@ -602,6 +749,31 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 1,
     marginTop: 3,
+  },
+  lapToast: {
+    alignItems: "center",
+    alignSelf: "center",
+    backgroundColor: "rgba(8, 13, 24, 0.88)",
+    borderColor: "rgba(242, 210, 139, 0.62)",
+    borderRadius: 15,
+    borderWidth: 1,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    position: "absolute",
+    top: "38%",
+  },
+  lapToastTitle: {
+    color: palette.goldLight,
+    fontSize: 14,
+    fontWeight: "900",
+    letterSpacing: 1.6,
+  },
+  lapToastSubtitle: {
+    color: palette.cream,
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 1,
+    marginTop: 4,
   },
   controlRow: {
     alignItems: "flex-end",

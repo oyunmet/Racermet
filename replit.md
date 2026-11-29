@@ -11,6 +11,7 @@
 - `npm start`: Expo geliştirme sunucusu ve Expo Go QR kodu.
 - `npm run start:expo-go`: Replit dışındaki telefondan test etmek için Expo tüneli.
 - `npm run typecheck`: strict TypeScript kontrolü.
+- `.replit` dosyasındaki Node.js 24 sürümünü koru; Expo 58 ve React Native 0.88 bu sürümü gerektirir.
 
 ## Proje kuralları
 - Mevcut Expo / React Native yapısını koru; başka yığına taşıma.

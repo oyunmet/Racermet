@@ -2,12 +2,13 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Aşama 3/14 tamamlandı. Tulpar Prototip test alanında temel arcade-sim fiziği çalışıyor. Pist turu, rakipler, yarış ve kariyer özellikleri sonraki aşamalarda eklenecek.
+> **Geliştirme durumu:** Aşama 4/14 tamamlandı. İstanbul – Boğaz Gecesi pistinde spline tabanlı sürüş, bariyerler ve üç turluk yarış sayacı çalışıyor. Yarış akışı, öğretici, rakipler ve kariyer özellikleri sonraki aşamalarda eklenecek.
 
 ## Geliştirme ortamı
 
 - Expo SDK 58
 - React Native 0.88
+- Node.js 24 (Expo/React Native çalışma zamanı gereksinimi)
 - TypeScript (strict)
 - Native 3B: Three.js, React Three Fiber ve Expo GL
 - Ekran yönü: yatay
@@ -91,6 +92,15 @@ etkileşimli 2B fallback kullanır.
 
 Slipstream ve yakın geçiş bonusları fizik motorunun girişleri olarak hazırdır;
 oyun içi rakip/trafik bağlantısı AI ve trafik aşamasında eklenecektir.
+
+## Aşama 4 İstanbul – Boğaz Gecesi pisti
+
+- Kapalı Catmull–Rom spline rotası: 1.164 m, 392 pist örneği, 3 tur
+- Native pistte yol, kırmızı-krem kerbler, bariyerler, başlangıç çizgisi, kontrol kapıları ve köprü
+- Web fallback'te aynı rota, yol sınırları, kontrol noktaları ve yüzey durumu
+- Pist mesafesine bağlı sürüş fiziği, ıslak asfalt bölümü ve bariyer çarpışma/hasarı
+- HUD'da tur, geçen tur süresi, en iyi tur, kontrol noktası ve yarış bitişi
+- Kontroller: Aşama 2'de listelenen gaz, fren, yön, el freni, nitro ve kamera seçenekleri
 
 ## Kontroller ve ayarlar
 

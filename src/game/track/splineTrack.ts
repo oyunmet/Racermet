@@ -82,10 +82,39 @@ export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
   if (options.controlPoints.length < 4) {
     throw new Error("A closed spline track needs at least four control points.");
   }
+  if (!Number.isFinite(options.roadWidth) || options.roadWidth < 4) {
+    throw new Error("Track road width must be a finite value of at least four meters.");
+  }
+  if (!Number.isInteger(options.lapCount) || options.lapCount < 1) {
+    throw new Error("Track lap count must be a positive integer.");
+  }
+  if (
+    options.controlPoints.some(
+      (point) => !Number.isFinite(point.x) || !Number.isFinite(point.z),
+    )
+  ) {
+    throw new Error("Track control points must contain finite coordinates.");
+  }
 
   const samplesPerSegment = options.samplesPerSegment ?? 24;
   if (!Number.isInteger(samplesPerSegment) || samplesPerSegment < 1) {
     throw new Error("Spline sample density must be a positive integer.");
+  }
+  for (const section of options.wetSurfaceSections ?? []) {
+    if (
+      !Number.isFinite(section.startFraction) ||
+      !Number.isFinite(section.endFraction) ||
+      section.startFraction < 0 ||
+      section.endFraction > 1 ||
+      section.startFraction >= section.endFraction
+    ) {
+      throw new Error("Surface sections must use an increasing fraction within [0, 1].");
+    }
+  }
+  for (const fraction of options.rampFractions ?? []) {
+    if (!Number.isFinite(fraction) || fraction < 0 || fraction >= 1) {
+      throw new Error("Ramp fractions must be within [0, 1).");
+    }
   }
   const positions: Position[] = [];
   for (let segment = 0; segment < options.controlPoints.length; segment += 1) {
@@ -110,6 +139,9 @@ export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
     const current = itemAt(positions, index);
     const next = itemAt(positions, (index + 1) % positions.length);
     length += Math.hypot(next.x - current.x, next.z - current.z);
+  }
+  if (!Number.isFinite(length) || length <= 0) {
+    throw new Error("Track controls must produce a non-zero finite route.");
   }
 
   const samples = positions.map((position, index): TrackPoint => {

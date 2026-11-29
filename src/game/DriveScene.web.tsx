@@ -14,8 +14,6 @@ type SceneSnapshot = {
   slipAngle: number;
   nitroActive: boolean;
   surface: keyof typeof SURFACE_PROFILES;
-  lapsCompleted: number;
-  trackDistance: number;
 };
 
 export function DriveScene({ motionRef, controlsRef, cameraMode, track }: DriveSceneProps) {
@@ -26,8 +24,6 @@ export function DriveScene({ motionRef, controlsRef, cameraMode, track }: DriveS
     slipAngle: 0,
     nitroActive: false,
     surface: "asphalt",
-    lapsCompleted: 0,
-    trackDistance: 0,
   });
   const path = useMemo(
     () =>
@@ -55,8 +51,7 @@ export function DriveScene({ motionRef, controlsRef, cameraMode, track }: DriveS
           accumulator -= VEHICLE_FIXED_STEP_SECONDS;
         }
         if (time - lastPaint >= 50) {
-          const { x, z, heading, slipAngle, nitroActive, surface, lapsCompleted, distanceAlongTrack } =
-            motionRef.current;
+          const { x, z, heading, slipAngle, nitroActive, surface } = motionRef.current;
           setSnapshot({
             x,
             z,
@@ -64,8 +59,6 @@ export function DriveScene({ motionRef, controlsRef, cameraMode, track }: DriveS
             slipAngle,
             nitroActive,
             surface,
-            lapsCompleted,
-            trackDistance: distanceAlongTrack,
           });
           lastPaint = time;
         }
@@ -86,6 +79,14 @@ export function DriveScene({ motionRef, controlsRef, cameraMode, track }: DriveS
       <View style={styles.waterGlow} />
       <View style={styles.cityLights} />
       <Svg style={styles.trackMap} viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
+        <Path
+          d={path}
+          fill="none"
+          stroke="#59636D"
+          strokeWidth={track.roadWidth + 16}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
         <Path
           d={path}
           fill="none"
@@ -143,18 +144,6 @@ export function DriveScene({ motionRef, controlsRef, cameraMode, track }: DriveS
           fill="#FFF1D5"
         />
       </Svg>
-      <View style={styles.mapLabel}>
-        <View style={styles.mapDot} />
-        <View>
-          <View style={styles.mapName}>
-            <Text style={styles.mapTitle}>{track.name}</Text>
-            <Text style={styles.mapSubtitle}>
-              TUR {Math.min(snapshot.lapsCompleted + 1, track.lapCount)} / {track.lapCount}
-            </Text>
-          </View>
-          <Text style={styles.mapSurface}>{SURFACE_PROFILES[snapshot.surface].label}</Text>
-        </View>
-      </View>
     </View>
   );
 }
@@ -187,49 +176,5 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     height: "100%",
     width: "100%",
-  },
-  mapLabel: {
-    alignItems: "center",
-    alignSelf: "center",
-    backgroundColor: "rgba(7, 13, 22, 0.74)",
-    borderColor: "rgba(242, 210, 139, 0.22)",
-    borderRadius: 12,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: 9,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    position: "absolute",
-    top: "17%",
-  },
-  mapDot: {
-    backgroundColor: "#C93235",
-    borderRadius: 5,
-    height: 8,
-    width: 8,
-  },
-  mapName: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: 10,
-  },
-  mapTitle: {
-    color: "#F4EBD7",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 1.2,
-  },
-  mapSubtitle: {
-    color: "#E1B75F",
-    fontSize: 8,
-    fontWeight: "800",
-    letterSpacing: 0.9,
-  },
-  mapSurface: {
-    color: "#B8C2CB",
-    fontSize: 7,
-    fontWeight: "700",
-    letterSpacing: 1.2,
-    marginTop: 3,
   },
 });

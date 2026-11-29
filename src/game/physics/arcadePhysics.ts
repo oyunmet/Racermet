@@ -190,7 +190,7 @@ export function stepVehicleMotion(
   updateTransmission(motion, delta);
 
   const surface = SURFACE_PROFILES[motion.surface];
-  const steering = getSteeringInput(controls);
+  const steering = track && motion.finished ? 0 : getSteeringInput(controls);
   const speedRatio = clamp(motion.speedMps / VEHICLE_MAX_SPEED_MPS, 0, 1);
   const downforceGrip = 1 + clamp(motion.speedMps ** 2 * 0.00011, 0, 0.28);
   const damageFactor = 1 - (motion.damage / 100) * 0.42;
@@ -204,7 +204,7 @@ export function stepVehicleMotion(
       VEHICLE_PHYSICS.transmissionEfficiency) /
     VEHICLE_PHYSICS.wheelRadiusM;
   const engineAcceleration =
-    controls.throttle && !controls.brake
+    controls.throttle && !controls.brake && !(track && motion.finished)
       ? (drivetrainForce / VEHICLE_PHYSICS.massKg) *
         clamp(surface.grip * 1.18, 0.42, 1) *
         damageFactor
@@ -212,7 +212,7 @@ export function stepVehicleMotion(
 
   const slipstream = clamp(controls.slipstream, 0, 1);
   const controlsBoost =
-    controls.nitro && motion.nitroCharge > 0 && motion.speedMps > 4;
+    controls.nitro && motion.nitroCharge > 0 && motion.speedMps > 4 && !(track && motion.finished);
   motion.nitroActive = controlsBoost;
   const nitroAcceleration = controlsBoost ? VEHICLE_PHYSICS.nitroAccelerationMps2 : 0;
   const aerodynamicDrag =
@@ -232,6 +232,9 @@ export function stepVehicleMotion(
     rollingResistance;
   if (controls.brake) {
     longitudinalAcceleration -= VEHICLE_PHYSICS.brakeDecelerationMps2;
+  }
+  if (track && motion.finished) {
+    longitudinalAcceleration = -VEHICLE_PHYSICS.brakeDecelerationMps2;
   }
 
   const suspensionTarget = clamp(-longitudinalAcceleration * 0.004, -0.09, 0.09);

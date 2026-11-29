@@ -25,6 +25,9 @@ function createRoadRibbonGeometry(
 
   for (let index = 0; index < track.samples.length; index += 1) {
     const point = track.samples[index];
+    if (point === undefined) {
+      throw new Error(`Track sample ${index} is missing while building road geometry.`);
+    }
     for (const offset of [innerOffset, outerOffset]) {
       positions.push(point.x + point.normalX * offset, y, point.z + point.normalZ * offset);
       if (striped) {
