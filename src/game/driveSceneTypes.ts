@@ -3,6 +3,7 @@ import type { SplineTrack } from "./track/splineTrack";
 import type { RaceFieldState } from "./ai/raceField";
 import type { DriveControls, DriveCameraMode, VehicleMotionState } from "./vehicleMotion";
 import type { VehicleProfile } from "../data/vehicles";
+import type { RegionEnvironmentProfile, TrackConditions } from "./track/environment";
 
 export type DriveSceneProps = {
   motionRef: MutableRefObject<VehicleMotionState>;
@@ -12,4 +13,6 @@ export type DriveSceneProps = {
   track: SplineTrack;
   raceActive: boolean;
   vehicle: VehicleProfile;
+  region: RegionEnvironmentProfile;
+  conditions: TrackConditions;
 };

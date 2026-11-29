@@ -18,6 +18,7 @@ import {
   sampleTrackAtDistance,
   type SplineTrack,
 } from "../track/splineTrack";
+import { getWeather, type WeatherCondition } from "../track/environment";
 
 export type VehicleImpact = {
   impactSpeedMps: number;
@@ -177,6 +178,7 @@ export function stepVehicleMotion(
   controls: DriveControls,
   deltaSeconds: number,
   track?: SplineTrack,
+  weatherCondition: WeatherCondition = "clear",
 ): void {
   const delta = clamp(deltaSeconds, 0, 1 / 30);
   if (delta === 0) return;
@@ -190,6 +192,7 @@ export function stepVehicleMotion(
   updateTransmission(motion, delta);
 
   const surface = SURFACE_PROFILES[motion.surface];
+  const weather = getWeather(weatherCondition);
   const steering = track && motion.finished ? 0 : getSteeringInput(controls);
   const speedRatio = clamp(motion.speedMps / motion.tuning.maxSpeedMps, 0, 1);
   const downforceGrip = 1 + clamp(motion.speedMps ** 2 * 0.00011, 0, 0.28);
@@ -206,7 +209,11 @@ export function stepVehicleMotion(
   const engineAcceleration =
     controls.throttle && !controls.brake && !(track && motion.finished)
       ? (drivetrainForce / motion.tuning.massKg) *
-        clamp(surface.grip * motion.tuning.gripMultiplier * 1.18, 0.42, 1.2) *
+        clamp(
+          surface.grip * weather.gripMultiplier * motion.tuning.gripMultiplier * 1.18,
+          0.38,
+          1.2,
+        ) *
         motion.tuning.accelerationMultiplier *
         damageFactor
       : 0;
@@ -288,7 +295,11 @@ export function stepVehicleMotion(
 
   const handbrakeGrip = controls.handbrake ? 0.28 : 1;
   const tireGrip =
-    surface.grip * motion.tuning.gripMultiplier * handbrakeGrip * downforceGrip;
+    surface.grip *
+    weather.gripMultiplier *
+    motion.tuning.gripMultiplier *
+    handbrakeGrip *
+    downforceGrip;
   const yawRate =
     steering *
     (0.18 + speedRatio * 1.52) *
@@ -302,7 +313,11 @@ export function stepVehicleMotion(
       VEHICLE_PHYSICS.lateralGripAcceleration *
       (motion.airborne ? 0.08 : tireGrip);
   motion.lateralSpeedMps = clamp(
-    motion.lateralSpeedMps + lateralAcceleration * delta,
+    motion.lateralSpeedMps +
+      (lateralAcceleration +
+        Math.sin(motion.distanceAlongTrack * 0.013 + motion.raceTimeSeconds * 1.7) *
+          weather.lateralGustMps2) *
+        delta,
     -15,
     15,
   );

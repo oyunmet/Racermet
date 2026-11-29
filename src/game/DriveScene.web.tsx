@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Path, Polygon, Rect } from "react-native-svg";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
+import { getRegionSky, getWeather } from "./track/environment";
 import { stepRaceField } from "./ai/raceField";
 import type { DriveSceneProps } from "./driveSceneTypes";
 import { stepVehicleMotion } from "./physics/arcadePhysics";
@@ -37,6 +38,8 @@ export function DriveScene({
   track,
   raceActive,
   vehicle,
+  region,
+  conditions,
 }: DriveSceneProps) {
   const [snapshot, setSnapshot] = useState<SceneSnapshot>({
     x: 0,
@@ -54,6 +57,8 @@ export function DriveScene({
     [track],
   );
   const startLine = useMemo(() => sampleTrackAtDistance(track, 0), [track]);
+  const weather = getWeather(conditions.weather);
+  const skyColor = getRegionSky(region, conditions.timeOfDay, conditions.weather);
 
   useEffect(() => {
     let frame = 0;
@@ -70,6 +75,7 @@ export function DriveScene({
             controlsRef.current,
             VEHICLE_FIXED_STEP_SECONDS,
             track,
+            conditions.weather,
           );
           stepRaceField(
             raceFieldRef.current,
@@ -113,15 +119,34 @@ export function DriveScene({
 
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [controlsRef, motionRef, raceActive, raceFieldRef, track]);
+  }, [conditions.weather, controlsRef, motionRef, raceActive, raceFieldRef, track]);
 
   const mapSpan = cameraMode === "hood" ? 360 : cameraMode === "wide" ? 860 : 640;
   const viewBox = `${snapshot.x - mapSpan / 2} ${snapshot.z - mapSpan / 2} ${mapSpan} ${mapSpan}`;
 
   return (
-    <View pointerEvents="none" style={styles.scene}>
-      <View style={styles.waterGlow} />
-      <View style={styles.cityLights} />
+    <View pointerEvents="none" style={[styles.scene, { backgroundColor: skyColor }]}>
+        <View
+          style={[
+            styles.waterGlow,
+            { backgroundColor: region.waterColor, opacity: region.hasWater ? 0.48 : 0.08 },
+          ]}
+        />
+        <View
+          style={[
+            styles.cityLights,
+            {
+              backgroundColor: region.accentColor,
+              opacity: conditions.timeOfDay === "night" ? 0.2 : 0.1,
+            },
+          ]}
+        />
+        <View
+          style={[
+            styles.weatherWash,
+            { backgroundColor: weather.skyTint, opacity: weather.fogDensity * 0.24 },
+          ]}
+        />
       <Svg style={styles.trackMap} viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
         <Path
           d={path}
@@ -142,7 +167,11 @@ export function DriveScene({
         <Path
           d={path}
           fill="none"
-          stroke={SURFACE_PROFILES[snapshot.surface].color}
+          stroke={
+            conditions.weather === "clear"
+              ? SURFACE_PROFILES[snapshot.surface].color
+              : weather.roadColor
+          }
           strokeWidth={track.roadWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -235,6 +264,9 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: "#101A28",
     overflow: "hidden",
+  },
+  weatherWash: {
+    ...StyleSheet.absoluteFill,
   },
   waterGlow: {
     backgroundColor: "rgba(19, 65, 83, 0.52)",

@@ -6,6 +6,7 @@ import type { VehicleBodyStyle } from "../data/vehicles";
 import type { DriveSceneProps } from "./driveSceneTypes";
 import { stepRaceField, type AiRacerState, type TrafficVehicleState } from "./ai/raceField";
 import { stepVehicleMotion } from "./physics/arcadePhysics";
+import { getRegionSky, getWeather } from "./track/environment";
 import { sampleTrackAtDistance, type SplineTrack } from "./track/splineTrack";
 import {
   getSteeringInput,
@@ -210,7 +211,13 @@ function TulparPrototype(props: DriveSceneProps) {
       let remaining = Math.min(delta, 0.12);
       while (remaining > 0) {
         const step = Math.min(remaining, VEHICLE_FIXED_STEP_SECONDS);
-        stepVehicleMotion(motionRef.current, controlsRef.current, step, track);
+        stepVehicleMotion(
+          motionRef.current,
+          controlsRef.current,
+          step,
+          track,
+          props.conditions.weather,
+        );
         stepRaceField(
           raceFieldRef.current,
           track,
@@ -415,7 +422,118 @@ function RaceFieldScene({
   );
 }
 
-function TrackCourse({ motionRef, track }: Pick<DriveSceneProps, "motionRef" | "track">) {
+function RegionalScenery({
+  track,
+  region,
+}: Pick<DriveSceneProps, "track" | "region">) {
+  const landmarks = useMemo(
+    () =>
+      Array.from({ length: 16 }, (_, index) => {
+        const point = sampleTrackAtDistance(
+          track,
+          (track.length * (index + 0.5)) / 16,
+        );
+        const side = index % 2 === 0 ? -1 : 1;
+        const offset = side * (track.roadWidth / 2 + 14 + (index % 3) * 8);
+        return {
+          id: `${track.id}-landmark-${index}`,
+          x: point.x + point.normalX * offset,
+          z: point.z + point.normalZ * offset,
+          scale: 0.8 + (index % 4) * 0.16,
+          variant: index % 3,
+        };
+      }),
+    [track],
+  );
+
+  return (
+    <group>
+      {landmarks.map((landmark) => (
+        <group
+          key={landmark.id}
+          position={[landmark.x, 0, landmark.z]}
+          scale={landmark.scale}
+        >
+          {region.theme === "cappadocia" ? (
+            <>
+              <mesh position={[0, 5, 0]} castShadow>
+                <coneGeometry args={[3.4 + landmark.variant, 10 + landmark.variant, 5]} />
+                <meshStandardMaterial color="#A86D4A" roughness={0.94} />
+              </mesh>
+              <mesh position={[0.7, 0.8, 0.4]}>
+                <boxGeometry args={[1.6, 1.6, 1.5]} />
+                <meshStandardMaterial color="#D0A174" roughness={0.94} />
+              </mesh>
+            </>
+          ) : region.theme === "black-sea" || region.theme === "aegean" ? (
+            <>
+              <mesh position={[0, 1.7, 0]}>
+                <cylinderGeometry args={[0.22, 0.38, 3.4, 7]} />
+                <meshStandardMaterial color="#5C4936" roughness={1} />
+              </mesh>
+              <mesh position={[0, 4.2, 0]}>
+                <coneGeometry args={[2.3 + landmark.variant * 0.3, 5.8, 7]} />
+                <meshStandardMaterial
+                  color={region.theme === "aegean" ? "#63724A" : "#315C47"}
+                  roughness={0.96}
+                />
+              </mesh>
+            </>
+          ) : region.theme === "pamukkale" ? (
+            <>
+              {[0, 1, 2].map((step) => (
+                <mesh key={step} position={[0, 0.45 + step * 0.52, 0]}>
+                  <boxGeometry args={[5.4 - step * 0.8, 0.42, 3.4 - step * 0.4]} />
+                  <meshStandardMaterial color="#E2E0D3" roughness={0.82} />
+                </mesh>
+              ))}
+            </>
+          ) : region.theme === "eastern-mountains" ? (
+            <mesh position={[0, 6, 0]} castShadow>
+              <coneGeometry args={[5 + landmark.variant, 13, 6]} />
+              <meshStandardMaterial color="#D1DADD" roughness={0.94} />
+            </mesh>
+          ) : (
+            <group>
+              <mesh position={[0, 2.8, 0]} castShadow>
+                <boxGeometry
+                  args={[
+                    5 + landmark.variant * 1.2,
+                    5.6 + landmark.variant * 1.5,
+                    4.2 + landmark.variant,
+                  ]}
+                />
+                <meshStandardMaterial
+                  color={
+                    region.theme === "southeast"
+                      ? "#9B7955"
+                      : region.theme === "ankara"
+                        ? "#59616A"
+                        : "#524D51"
+                  }
+                  roughness={0.9}
+                />
+              </mesh>
+              {region.theme === "southeast" && (
+                <mesh position={[0, 6.1, 0]}>
+                  <coneGeometry args={[2.2, 1.3, 4]} />
+                  <meshStandardMaterial color="#B69066" roughness={0.9} />
+                </mesh>
+              )}
+            </group>
+          )}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function TrackCourse({
+  motionRef,
+  track,
+  region,
+  conditions,
+}: Pick<DriveSceneProps, "motionRef" | "track" | "region" | "conditions">) {
   const roadGeometry = useMemo(
     () => createRoadRibbonGeometry(track, -track.roadWidth / 2, track.roadWidth / 2, 0.008),
     [track],
@@ -436,18 +554,32 @@ function TrackCourse({ motionRef, track }: Pick<DriveSceneProps, "motionRef" | "
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.26, -75]}>
         <planeGeometry args={[820, 820]} />
-        <meshStandardMaterial color="#131F24" roughness={1} />
+        <meshStandardMaterial color={region.groundColor} roughness={1} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-185, -0.22, -100]}>
-        <planeGeometry args={[210, 420]} />
-        <meshStandardMaterial color="#0E2B3B" metalness={0.25} roughness={0.2} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[350, -0.22, -135]}>
-        <planeGeometry args={[180, 390]} />
-        <meshStandardMaterial color="#102E3C" metalness={0.24} roughness={0.22} />
-      </mesh>
+      {region.hasWater && (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-185, -0.22, -100]}>
+            <planeGeometry args={[210, 420]} />
+            <meshStandardMaterial color={region.waterColor} metalness={0.25} roughness={0.2} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[350, -0.22, -135]}>
+            <planeGeometry args={[180, 390]} />
+            <meshStandardMaterial color={region.waterColor} metalness={0.24} roughness={0.22} />
+          </mesh>
+        </>
+      )}
+      <RegionalScenery track={track} region={region} />
       <mesh geometry={roadGeometry} receiveShadow>
-        <meshStandardMaterial color="#242B34" roughness={0.88} side={THREE.DoubleSide} />
+        <meshStandardMaterial
+          color={
+            conditions.weather === "clear"
+              ? "#242B34"
+              : getWeather(conditions.weather).roadColor
+          }
+          roughness={conditions.weather === "rain" ? 0.32 : 0.88}
+          metalness={conditions.weather === "rain" ? 0.35 : 0.02}
+          side={THREE.DoubleSide}
+        />
       </mesh>
       <mesh geometry={leftKerb}>
         <meshStandardMaterial vertexColors roughness={0.7} side={THREE.DoubleSide} />
@@ -480,15 +612,15 @@ function TrackCourse({ motionRef, track }: Pick<DriveSceneProps, "motionRef" | "
               <mesh key={side} position={[side * (track.roadWidth / 2 - 0.45), 1.8, 0]}>
                 <boxGeometry args={[0.18, 3.6, 0.18]} />
                 <meshStandardMaterial
-                  color="#D8AA55"
-                  emissive="#6B4A16"
+                   color={region.accentColor}
+                   emissive="#6B4A16"
                   emissiveIntensity={0.42}
                 />
               </mesh>
             ))}
             <mesh position={[0, 3.55, 0]}>
               <boxGeometry args={[track.roadWidth - 0.5, 0.16, 0.18]} />
-              <meshStandardMaterial color="#D8AA55" metalness={0.72} roughness={0.3} />
+              <meshStandardMaterial color={region.accentColor} metalness={0.72} roughness={0.3} />
             </mesh>
           </group>
         );
@@ -507,43 +639,47 @@ function TrackCourse({ motionRef, track }: Pick<DriveSceneProps, "motionRef" | "
           </mesh>
         );
       })}
-      <group position={[0, 0, -43]}>
-        {[-1, 1].map((side) => (
-          <group key={side} position={[side * 10.2, 0, 0]}>
-            <mesh position={[0, 7, 0]} castShadow>
-              <boxGeometry args={[0.9, 14, 1.2]} />
-              <meshStandardMaterial color="#56616D" metalness={0.38} roughness={0.5} />
-            </mesh>
-            <mesh position={[0, 13.2, 0.04]}>
-              <boxGeometry args={[1.1, 0.32, 1.4]} />
-              <meshStandardMaterial color="#E3BC6C" emissive="#C38325" emissiveIntensity={0.7} />
+      {region.theme === "istanbul" && (
+        <>
+          <group position={[0, 0, -43]}>
+            {[-1, 1].map((side) => (
+              <group key={side} position={[side * 10.2, 0, 0]}>
+                <mesh position={[0, 7, 0]} castShadow>
+                  <boxGeometry args={[0.9, 14, 1.2]} />
+                  <meshStandardMaterial color="#56616D" metalness={0.38} roughness={0.5} />
+                </mesh>
+                <mesh position={[0, 13.2, 0.04]}>
+                  <boxGeometry args={[1.1, 0.32, 1.4]} />
+                  <meshStandardMaterial color="#E3BC6C" emissive="#C38325" emissiveIntensity={0.7} />
+                </mesh>
+              </group>
+            ))}
+            <mesh position={[0, 12.2, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.045, 0.045, 20, 8]} />
+              <meshStandardMaterial color="#D7C18F" />
             </mesh>
           </group>
-        ))}
-        <mesh position={[0, 12.2, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.045, 0.045, 20, 8]} />
-          <meshStandardMaterial color="#D7C18F" />
-        </mesh>
-      </group>
-      {[
-        { x: -112, z: -205, width: 18, height: 32, depth: 22 },
-        { x: -136, z: -82, width: 25, height: 22, depth: 34 },
-        { x: 310, z: -216, width: 30, height: 38, depth: 24 },
-        { x: 316, z: -86, width: 22, height: 26, depth: 28 },
-        { x: 116, z: 126, width: 28, height: 34, depth: 24 },
-        { x: -122, z: 76, width: 23, height: 28, depth: 20 },
-      ].map((building, index) => (
-        <group key={index} position={[building.x, 0, building.z]}>
-          <mesh position={[0, building.height / 2, 0]} castShadow>
-            <boxGeometry args={[building.width, building.height, building.depth]} />
-            <meshStandardMaterial color={index % 2 ? "#263343" : "#302D32"} roughness={0.88} />
-          </mesh>
-          <mesh position={[0, building.height + 0.22, 0]}>
-            <boxGeometry args={[building.width * 0.8, 0.35, building.depth * 0.82]} />
-            <meshStandardMaterial color="#B28A4D" emissive="#65451C" emissiveIntensity={0.22} />
-          </mesh>
-        </group>
-      ))}
+          {[
+            { x: -112, z: -205, width: 18, height: 32, depth: 22 },
+            { x: -136, z: -82, width: 25, height: 22, depth: 34 },
+            { x: 310, z: -216, width: 30, height: 38, depth: 24 },
+            { x: 316, z: -86, width: 22, height: 26, depth: 28 },
+            { x: 116, z: 126, width: 28, height: 34, depth: 24 },
+            { x: -122, z: 76, width: 23, height: 28, depth: 20 },
+          ].map((building, index) => (
+            <group key={index} position={[building.x, 0, building.z]}>
+              <mesh position={[0, building.height / 2, 0]} castShadow>
+                <boxGeometry args={[building.width, building.height, building.depth]} />
+                <meshStandardMaterial color={index % 2 ? "#263343" : "#302D32"} roughness={0.88} />
+              </mesh>
+              <mesh position={[0, building.height + 0.22, 0]}>
+                <boxGeometry args={[building.width * 0.8, 0.35, building.depth * 0.82]} />
+                <meshStandardMaterial color="#B28A4D" emissive="#65451C" emissiveIntensity={0.22} />
+              </mesh>
+            </group>
+          ))}
+        </>
+      )}
     </group>
   );
 }
@@ -576,14 +712,44 @@ function FollowCamera({ motionRef, cameraMode }: Pick<DriveSceneProps, "motionRe
 }
 
 function SceneContents(props: DriveSceneProps) {
+  const skyColor = getRegionSky(
+    props.region,
+    props.conditions.timeOfDay,
+    props.conditions.weather,
+  );
+  const weather = getWeather(props.conditions.weather);
+  const night = props.conditions.timeOfDay === "night";
+  const sunset = props.conditions.timeOfDay === "sunset";
   return (
     <>
-      <color attach="background" args={["#111B2B"]} />
-      <fog attach="fog" args={["#111B2B", 70, 260]} />
-      <ambientLight intensity={1.05} />
-      <hemisphereLight args={["#A7C4E2", "#20261F", 1.1]} />
-      <directionalLight color="#F5D7A1" intensity={2.1} position={[-8, 14, 7]} />
-      <TrackCourse motionRef={props.motionRef} track={props.track} />
+      <color attach="background" args={[skyColor]} />
+      <fog
+        attach="fog"
+        args={[
+          weather.fogDensity > 0.1 ? weather.skyTint : skyColor,
+          weather.fogDensity > 0.5 ? 22 : 70,
+          weather.fogDensity > 0.5 ? 115 : 260,
+        ]}
+      />
+      <ambientLight intensity={night ? 0.64 : sunset ? 0.88 : 1.05} />
+      <hemisphereLight
+        args={[
+          night ? "#526C89" : sunset ? "#F0B486" : "#A7C4E2",
+          props.region.groundColor,
+          night ? 0.56 : 1.1,
+        ]}
+      />
+      <directionalLight
+        color={night ? "#9EB5D0" : sunset ? "#F3B76A" : "#F5D7A1"}
+        intensity={night ? 0.8 : sunset ? 1.45 : 2.1}
+        position={[-8, 14, 7]}
+      />
+      <TrackCourse
+        motionRef={props.motionRef}
+        track={props.track}
+        region={props.region}
+        conditions={props.conditions}
+      />
       <RaceFieldScene raceFieldRef={props.raceFieldRef} track={props.track} />
       <TulparPrototype {...props} />
       <FollowCamera motionRef={props.motionRef} cameraMode={props.cameraMode} />
