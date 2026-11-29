@@ -13,6 +13,12 @@ import {
   type VehicleMotionState,
   getSteeringInput,
 } from "../vehicleMotion";
+import {
+  getTrackBarrierLimit,
+  getTrackSurfaceAtDistance,
+  sampleTrackAtDistance,
+  type SplineTrack,
+} from "../track/splineTrack";
 
 export type VehicleImpact = {
   impactSpeedMps: number;
@@ -80,12 +86,18 @@ function updateTransmission(motion: VehicleMotionState, delta: number): void {
 
 function applyRampAndAirborneMotion(
   motion: VehicleMotionState,
-  previousZ: number,
-  nextZ: number,
+  previousPosition: number,
+  nextPosition: number,
   delta: number,
+  rampPositions: readonly number[],
+  increasingPosition: boolean,
 ): void {
   motion.rampCooldown = Math.max(0, motion.rampCooldown - delta);
-  const crossedRamp = RAMP_Z_POSITIONS.some((rampZ) => previousZ > rampZ && nextZ <= rampZ);
+  const crossedRamp = rampPositions.some((rampPosition) =>
+    increasingPosition
+      ? previousPosition < rampPosition && nextPosition >= rampPosition
+      : previousPosition > rampPosition && nextPosition <= rampPosition,
+  );
 
   if (crossedRamp && motion.rampCooldown === 0 && motion.speedMps > 12) {
     motion.verticalSpeed = Math.min(11, 6.4 + motion.speedMps * 0.075);
@@ -112,16 +124,68 @@ function applyRampAndAirborneMotion(
   motion.airborne = motion.height > 0.02;
 }
 
+function wrapHeading(angle: number): number {
+  return ((angle + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+}
+
+function updateTrackRace(
+  motion: VehicleMotionState,
+  track: SplineTrack,
+  previousDistance: number,
+  nextDistance: number,
+  delta: number,
+): void {
+  motion.lapPulseSeconds = Math.max(0, motion.lapPulseSeconds - delta);
+  motion.raceStarted ||= motion.speedMps > 1;
+  if (motion.raceStarted && !motion.finished) {
+    motion.lapTimeSeconds += delta;
+  }
+
+  const previousLapStart = Math.floor(previousDistance / track.length) * track.length;
+  for (let index = 0; index < track.checkpoints.length; index += 1) {
+    const checkpoint = track.checkpoints[index];
+    if (checkpoint) {
+      const checkpointDistance = previousLapStart + checkpoint.distance;
+      if (previousDistance < checkpointDistance && nextDistance >= checkpointDistance) {
+        motion.checkpointIndex = index + 1;
+      }
+    }
+  }
+
+  const oldLapNumber = Math.floor(previousDistance / track.length);
+  const newLapNumber = Math.floor(nextDistance / track.length);
+  if (newLapNumber > oldLapNumber && !motion.finished) {
+    motion.lapsCompleted = Math.min(track.lapCount, motion.lapsCompleted + (newLapNumber - oldLapNumber));
+    if (motion.lapTimeSeconds > 0) {
+      motion.bestLapTimeSeconds =
+        motion.bestLapTimeSeconds === null
+          ? motion.lapTimeSeconds
+          : Math.min(motion.bestLapTimeSeconds, motion.lapTimeSeconds);
+    }
+    motion.lapTimeSeconds = 0;
+    motion.checkpointIndex = 0;
+    motion.lapPulseSeconds = 2.2;
+    motion.finished = motion.lapsCompleted >= track.lapCount;
+  }
+
+  motion.distanceAlongTrack = nextDistance;
+  motion.trackProgress = (nextDistance % track.length) / track.length;
+}
+
 export function stepVehicleMotion(
   motion: VehicleMotionState,
   controls: DriveControls,
   deltaSeconds: number,
+  track?: SplineTrack,
 ): void {
   const delta = clamp(deltaSeconds, 0, 1 / 30);
   if (delta === 0) return;
 
   const previousZ = motion.z;
-  motion.surface = getTestTrackSurface(motion.z);
+  const previousTrackDistance = motion.distanceAlongTrack;
+  motion.surface = track
+    ? getTrackSurfaceAtDistance(track, previousTrackDistance)
+    : getTestTrackSurface(motion.z);
   motion.collisionCooldown = Math.max(0, motion.collisionCooldown - delta);
   updateTransmission(motion, delta);
 
@@ -253,27 +317,71 @@ export function stepVehicleMotion(
   const forwardZ = -Math.cos(motion.heading) * motion.speedMps;
   const sidewaysX = Math.cos(motion.heading) * motion.lateralSpeedMps;
   const sidewaysZ = Math.sin(motion.heading) * motion.lateralSpeedMps;
-  const nextX = motion.x + (forwardX + sidewaysX) * delta;
-  const nextZ = motion.z + (forwardZ + sidewaysZ) * delta;
-  const roadLimit = ROAD_HALF_WIDTH - 1.1;
+  if (track) {
+    const nextDistance = motion.finished
+      ? previousTrackDistance
+      : previousTrackDistance + motion.speedMps * delta;
+    const nextOffset = motion.lateralOffset + motion.lateralSpeedMps * delta;
+    const roadLimit = getTrackBarrierLimit(track);
 
-  if (nextX < -roadLimit || nextX > roadLimit) {
-    const side = Math.sign(nextX);
-    if (motion.collisionCooldown === 0) {
-      const impactSpeed = Math.abs(motion.lateralSpeedMps) + Math.abs(forwardX) * 0.55;
-      resolveVehicleCollision(motion, {
-        impactSpeedMps: impactSpeed,
-        lateralImpulse: -side * Math.max(1.5, Math.abs(motion.lateralSpeedMps) * 0.75),
-      });
+    if (nextOffset < -roadLimit || nextOffset > roadLimit) {
+      const side = Math.sign(nextOffset);
+      if (motion.collisionCooldown === 0) {
+        resolveVehicleCollision(motion, {
+          impactSpeedMps: Math.abs(motion.lateralSpeedMps) + Math.abs(forwardX) * 0.55,
+          lateralImpulse: -side * Math.max(1.5, Math.abs(motion.lateralSpeedMps) * 0.75),
+        });
+      }
+      motion.lateralOffset = clamp(nextOffset, -roadLimit, roadLimit);
+      motion.lateralSpeedMps *= -0.22;
+    } else {
+      motion.lateralOffset = nextOffset;
     }
-    motion.x = clamp(nextX, -roadLimit, roadLimit);
-    motion.lateralSpeedMps *= -0.22;
-  } else {
-    motion.x = nextX;
-  }
-  motion.z = nextZ;
 
-  applyRampAndAirborneMotion(motion, previousZ, nextZ, delta);
-  motion.surface = getTestTrackSurface(motion.z);
+    updateTrackRace(motion, track, previousTrackDistance, nextDistance, delta);
+    const point = sampleTrackAtDistance(track, nextDistance);
+    motion.x = point.x + point.normalX * motion.lateralOffset;
+    motion.z = point.z + point.normalZ * motion.lateralOffset;
+    const targetHeading = point.heading + clamp(motion.slipAngle * 0.55 + steering * 0.08, -0.48, 0.48);
+    motion.heading += wrapHeading(targetHeading - motion.heading) * clamp(delta * 9, 0, 1);
+    applyRampAndAirborneMotion(
+      motion,
+      previousTrackDistance,
+      nextDistance,
+      delta,
+      track.rampDistances,
+      true,
+    );
+    motion.surface = getTrackSurfaceAtDistance(track, nextDistance);
+  } else {
+    const nextX = motion.x + (forwardX + sidewaysX) * delta;
+    const nextZ = motion.z + (forwardZ + sidewaysZ) * delta;
+    const roadLimit = ROAD_HALF_WIDTH - 1.1;
+
+    if (nextX < -roadLimit || nextX > roadLimit) {
+      const side = Math.sign(nextX);
+      if (motion.collisionCooldown === 0) {
+        const impactSpeed = Math.abs(motion.lateralSpeedMps) + Math.abs(forwardX) * 0.55;
+        resolveVehicleCollision(motion, {
+          impactSpeedMps: impactSpeed,
+          lateralImpulse: -side * Math.max(1.5, Math.abs(motion.lateralSpeedMps) * 0.75),
+        });
+      }
+      motion.x = clamp(nextX, -roadLimit, roadLimit);
+      motion.lateralSpeedMps *= -0.22;
+    } else {
+      motion.x = nextX;
+    }
+    motion.z = nextZ;
+    applyRampAndAirborneMotion(
+      motion,
+      previousZ,
+      nextZ,
+      delta,
+      RAMP_Z_POSITIONS,
+      false,
+    );
+    motion.surface = getTestTrackSurface(motion.z);
+  }
   motion.rpm = calculateEngineRpm(motion.speedMps, motion.gear);
 }

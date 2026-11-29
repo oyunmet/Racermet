@@ -2,16 +2,90 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber/native";
 import { Suspense, useMemo, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import * as THREE from "three";
-import { SURFACE_PROFILES, TEST_TRACK_SURFACE_ZONES } from "../constants/vehiclePhysics";
 import type { DriveSceneProps } from "./driveSceneTypes";
-import { getTestTrackSurface, stepVehicleMotion } from "./physics/arcadePhysics";
+import { stepVehicleMotion } from "./physics/arcadePhysics";
+import { sampleTrackAtDistance, type SplineTrack } from "./track/splineTrack";
 import {
   getSteeringInput,
-  RAMP_Z_POSITIONS,
   VEHICLE_FIXED_STEP_SECONDS,
 } from "./vehicleMotion";
 
-const ROAD_LENGTH = 12_000;
+function createRoadRibbonGeometry(
+  track: SplineTrack,
+  innerOffset: number,
+  outerOffset: number,
+  y: number,
+  striped = false,
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const red = new THREE.Color("#B93639");
+  const ivory = new THREE.Color("#E5D7B8");
+
+  for (let index = 0; index < track.samples.length; index += 1) {
+    const point = track.samples[index];
+    for (const offset of [innerOffset, outerOffset]) {
+      positions.push(point.x + point.normalX * offset, y, point.z + point.normalZ * offset);
+      if (striped) {
+        const color = Math.floor(index / 8) % 2 === 0 ? red : ivory;
+        colors.push(color.r, color.g, color.b);
+      }
+    }
+  }
+
+  for (let index = 0; index < track.samples.length; index += 1) {
+    const next = (index + 1) % track.samples.length;
+    const a = index * 2;
+    const b = a + 1;
+    const c = next * 2;
+    const d = c + 1;
+    indices.push(a, c, b, b, c, d);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  if (striped) geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createBarrierGeometry(track: SplineTrack, side: -1 | 1): THREE.BufferGeometry {
+  const roadHalfWidth = track.roadWidth / 2;
+  const innerOffset = side * (roadHalfWidth + 0.55);
+  const outerOffset = side * (roadHalfWidth + 1.05);
+  const bottomY = 0.02;
+  const topY = 1.05;
+  const positions: number[] = [];
+  const indices: number[] = [];
+
+  for (const point of track.samples) {
+    positions.push(
+      point.x + point.normalX * innerOffset, bottomY, point.z + point.normalZ * innerOffset,
+      point.x + point.normalX * outerOffset, bottomY, point.z + point.normalZ * outerOffset,
+      point.x + point.normalX * innerOffset, topY, point.z + point.normalZ * innerOffset,
+      point.x + point.normalX * outerOffset, topY, point.z + point.normalZ * outerOffset,
+    );
+  }
+
+  for (let index = 0; index < track.samples.length; index += 1) {
+    const next = (index + 1) % track.samples.length;
+    const a = index * 4;
+    const b = next * 4;
+    indices.push(
+      a, a + 2, b, a + 2, b + 2, b,
+      a + 1, b + 1, a + 3, a + 3, b + 1, b + 3,
+      a + 2, a + 3, b + 2, a + 3, b + 3, b + 2,
+    );
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
 
 function makeVehicleBody(): THREE.BufferGeometry {
   const sections = [
@@ -104,7 +178,7 @@ function Wheel({
   );
 }
 
-function TulparPrototype({ motionRef, controlsRef }: DriveSceneProps) {
+function TulparPrototype({ motionRef, controlsRef, track }: DriveSceneProps) {
   const car = useRef<THREE.Group>(null);
   const bodyGeometry = useMemo(makeVehicleBody, []);
 
@@ -112,7 +186,7 @@ function TulparPrototype({ motionRef, controlsRef }: DriveSceneProps) {
     let remaining = Math.min(delta, 0.12);
     while (remaining > 0) {
       const step = Math.min(remaining, VEHICLE_FIXED_STEP_SECONDS);
-      stepVehicleMotion(motionRef.current, controlsRef.current, step);
+      stepVehicleMotion(motionRef.current, controlsRef.current, step, track);
       remaining -= step;
     }
 
@@ -216,91 +290,135 @@ function TulparPrototype({ motionRef, controlsRef }: DriveSceneProps) {
   );
 }
 
-function TestRoad({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
-  const road = useRef<THREE.Mesh>(null);
-  const laneMarks = useMemo(() => Array.from({ length: 360 }, (_, index) => -18 - index * 32), []);
-
-  useFrame(() => {
-    if (road.current) {
-      road.current.position.z = motionRef.current.z - ROAD_LENGTH / 2;
-    }
-    motionRef.current.surface = getTestTrackSurface(motionRef.current.z);
-  });
+function TrackCourse({ motionRef, track }: Pick<DriveSceneProps, "motionRef" | "track">) {
+  const roadGeometry = useMemo(
+    () => createRoadRibbonGeometry(track, -track.roadWidth / 2, track.roadWidth / 2, 0.008),
+    [track],
+  );
+  const leftKerb = useMemo(
+    () => createRoadRibbonGeometry(track, -track.roadWidth / 2 - 1.25, -track.roadWidth / 2, 0.018, true),
+    [track],
+  );
+  const rightKerb = useMemo(
+    () => createRoadRibbonGeometry(track, track.roadWidth / 2, track.roadWidth / 2 + 1.25, 0.018, true),
+    [track],
+  );
+  const leftBarrier = useMemo(() => createBarrierGeometry(track, -1), [track]);
+  const rightBarrier = useMemo(() => createBarrierGeometry(track, 1), [track]);
+  const startLine = useMemo(() => sampleTrackAtDistance(track, 0), [track]);
 
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, -ROAD_LENGTH / 2]} receiveShadow>
-        <planeGeometry args={[220, ROAD_LENGTH]} />
-        <meshStandardMaterial color="#111B28" roughness={0.96} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.26, -75]}>
+        <planeGeometry args={[820, 820]} />
+        <meshStandardMaterial color="#131F24" roughness={1} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-185, -0.22, -100]}>
+        <planeGeometry args={[210, 420]} />
+        <meshStandardMaterial color="#0E2B3B" metalness={0.25} roughness={0.2} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[350, -0.22, -135]}>
+        <planeGeometry args={[180, 390]} />
+        <meshStandardMaterial color="#102E3C" metalness={0.24} roughness={0.22} />
+      </mesh>
+      <mesh geometry={roadGeometry} receiveShadow>
+        <meshStandardMaterial color="#242B34" roughness={0.88} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={leftKerb}>
+        <meshStandardMaterial vertexColors roughness={0.7} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={rightKerb}>
+        <meshStandardMaterial vertexColors roughness={0.7} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={leftBarrier} castShadow>
+        <meshStandardMaterial color="#37404A" metalness={0.28} roughness={0.58} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={rightBarrier} castShadow>
+        <meshStandardMaterial color="#37404A" metalness={0.28} roughness={0.58} side={THREE.DoubleSide} />
       </mesh>
       <mesh
-        ref={road}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, -0.055, -ROAD_LENGTH / 2]}
-        receiveShadow
+        position={[startLine.x, 0.035, startLine.z]}
+        rotation={[0, startLine.heading, 0]}
       >
-        <planeGeometry args={[15, ROAD_LENGTH]} />
-        <meshStandardMaterial color="#252C36" roughness={0.88} />
+        <boxGeometry args={[track.roadWidth, 0.04, 1.2]} />
+        <meshStandardMaterial color="#F0E5CC" emissive="#504B40" emissiveIntensity={0.22} />
       </mesh>
-      {TEST_TRACK_SURFACE_ZONES.map((zone) => {
-        const profile = SURFACE_PROFILES[zone.surface];
+      {track.checkpoints.map((checkpoint) => {
+        const point = sampleTrackAtDistance(track, checkpoint.distance);
         return (
-          <mesh
-            key={`${zone.surface}-${zone.startZ}`}
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[0, -0.047, (zone.startZ + zone.endZ) / 2]}
+          <group
+            key={checkpoint.label}
+            position={[point.x, 0, point.z]}
+            rotation={[0, point.heading, 0]}
           >
-            <planeGeometry args={[14.8, Math.abs(zone.endZ - zone.startZ)]} />
-            <meshStandardMaterial
-              color={profile.color}
-              roughness={zone.surface.includes("wet") ? 0.24 : 0.84}
-              metalness={zone.surface.includes("wet") ? 0.22 : 0.03}
-            />
-          </mesh>
-        );
-      })}
-      {RAMP_Z_POSITIONS.map((z) => (
-        <mesh key={z} position={[0, 0.15, z]} rotation={[0.16, 0, 0]} castShadow>
-          <boxGeometry args={[8, 0.3, 7]} />
-          <meshStandardMaterial color="#46505B" metalness={0.25} roughness={0.48} />
-        </mesh>
-      ))}
-      {[-7.2, 7.2].map((x) => (
-        <mesh key={x} position={[x, 0.005, -ROAD_LENGTH / 2]}>
-          <boxGeometry args={[0.18, 0.035, ROAD_LENGTH]} />
-          <meshStandardMaterial color="#D8AA55" emissive="#4E3E20" emissiveIntensity={0.18} />
-        </mesh>
-      ))}
-      {laneMarks.map((z) => (
-        <mesh key={z} position={[0, 0.012, z]}>
-          <boxGeometry args={[0.12, 0.026, 13]} />
-          <meshStandardMaterial color="#D5D6D0" emissive="#67635A" emissiveIntensity={0.12} />
-        </mesh>
-      ))}
-      {Array.from({ length: 70 }, (_, index) => {
-        const z = -35 - index * 165;
-        const height = 2.4 + (index % 4) * 0.45;
-        return (
-          <group key={index}>
             {[-1, 1].map((side) => (
-              <group key={side} position={[side * (11 + (index % 3) * 2), 0, z]}>
-                <mesh position={[0, height / 2, 0]} castShadow>
-                  <boxGeometry args={[0.28, height, 0.28]} />
-                  <meshStandardMaterial color={index % 2 ? "#243448" : "#342C27"} roughness={0.8} />
-                </mesh>
-                <mesh position={[0, height + 0.22, 0]}>
-                  <sphereGeometry args={[0.3, 8, 6]} />
-                  <meshStandardMaterial
-                    color={index % 3 ? "#274B43" : "#665333"}
-                    emissive={index % 3 ? "#163125" : "#2A2110"}
-                    emissiveIntensity={0.25}
-                  />
-                </mesh>
-              </group>
+              <mesh key={side} position={[side * (track.roadWidth / 2 - 0.45), 1.8, 0]}>
+                <boxGeometry args={[0.18, 3.6, 0.18]} />
+                <meshStandardMaterial
+                  color="#D8AA55"
+                  emissive="#6B4A16"
+                  emissiveIntensity={0.42}
+                />
+              </mesh>
             ))}
+            <mesh position={[0, 3.55, 0]}>
+              <boxGeometry args={[track.roadWidth - 0.5, 0.16, 0.18]} />
+              <meshStandardMaterial color="#D8AA55" metalness={0.72} roughness={0.3} />
+            </mesh>
           </group>
         );
       })}
+      {track.rampDistances.map((distance) => {
+        const point = sampleTrackAtDistance(track, distance);
+        return (
+          <mesh
+            key={distance}
+            position={[point.x, 0.16, point.z]}
+            rotation={[0.15, point.heading, 0]}
+            castShadow
+          >
+            <boxGeometry args={[8, 0.3, 7]} />
+            <meshStandardMaterial color="#46505B" metalness={0.25} roughness={0.48} />
+          </mesh>
+        );
+      })}
+      <group position={[0, 0, -43]}>
+        {[-1, 1].map((side) => (
+          <group key={side} position={[side * 10.2, 0, 0]}>
+            <mesh position={[0, 7, 0]} castShadow>
+              <boxGeometry args={[0.9, 14, 1.2]} />
+              <meshStandardMaterial color="#56616D" metalness={0.38} roughness={0.5} />
+            </mesh>
+            <mesh position={[0, 13.2, 0.04]}>
+              <boxGeometry args={[1.1, 0.32, 1.4]} />
+              <meshStandardMaterial color="#E3BC6C" emissive="#C38325" emissiveIntensity={0.7} />
+            </mesh>
+          </group>
+        ))}
+        <mesh position={[0, 12.2, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.045, 0.045, 20, 8]} />
+          <meshStandardMaterial color="#D7C18F" />
+        </mesh>
+      </group>
+      {[
+        { x: -112, z: -205, width: 18, height: 32, depth: 22 },
+        { x: -136, z: -82, width: 25, height: 22, depth: 34 },
+        { x: 310, z: -216, width: 30, height: 38, depth: 24 },
+        { x: 316, z: -86, width: 22, height: 26, depth: 28 },
+        { x: 116, z: 126, width: 28, height: 34, depth: 24 },
+        { x: -122, z: 76, width: 23, height: 28, depth: 20 },
+      ].map((building, index) => (
+        <group key={index} position={[building.x, 0, building.z]}>
+          <mesh position={[0, building.height / 2, 0]} castShadow>
+            <boxGeometry args={[building.width, building.height, building.depth]} />
+            <meshStandardMaterial color={index % 2 ? "#263343" : "#302D32"} roughness={0.88} />
+          </mesh>
+          <mesh position={[0, building.height + 0.22, 0]}>
+            <boxGeometry args={[building.width * 0.8, 0.35, building.depth * 0.82]} />
+            <meshStandardMaterial color="#B28A4D" emissive="#65451C" emissiveIntensity={0.22} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
@@ -340,7 +458,7 @@ function SceneContents(props: DriveSceneProps) {
       <ambientLight intensity={1.05} />
       <hemisphereLight args={["#A7C4E2", "#20261F", 1.1]} />
       <directionalLight color="#F5D7A1" intensity={2.1} position={[-8, 14, 7]} />
-      <TestRoad motionRef={props.motionRef} />
+      <TrackCourse motionRef={props.motionRef} track={props.track} />
       <TulparPrototype {...props} />
       <FollowCamera motionRef={props.motionRef} cameraMode={props.cameraMode} />
     </>

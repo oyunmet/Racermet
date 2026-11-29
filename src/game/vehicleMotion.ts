@@ -28,6 +28,16 @@ export type VehicleMotionState = {
   shiftCooldown: number;
   collisionCooldown: number;
   rampCooldown: number;
+  distanceAlongTrack: number;
+  lateralOffset: number;
+  lapTimeSeconds: number;
+  bestLapTimeSeconds: number | null;
+  lapsCompleted: number;
+  trackProgress: number;
+  checkpointIndex: number;
+  lapPulseSeconds: number;
+  raceStarted: boolean;
+  finished: boolean;
 };
 
 export type DriveControls = {
@@ -78,6 +88,16 @@ export function createVehicleMotion(): VehicleMotionState {
     shiftCooldown: 0,
     collisionCooldown: 0,
     rampCooldown: 0,
+    distanceAlongTrack: 0,
+    lateralOffset: 0,
+    lapTimeSeconds: 0,
+    bestLapTimeSeconds: null,
+    lapsCompleted: 0,
+    trackProgress: 0,
+    checkpointIndex: 0,
+    lapPulseSeconds: 0,
+    raceStarted: false,
+    finished: false,
   };
 }
 

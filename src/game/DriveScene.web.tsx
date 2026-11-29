@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import Svg, { Circle, Path, Polygon } from "react-native-svg";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import type { DriveSceneProps } from "./driveSceneTypes";
 import { stepVehicleMotion } from "./physics/arcadePhysics";
+import { sampleTrackAtDistance } from "./track/splineTrack";
 import { VEHICLE_FIXED_STEP_SECONDS } from "./vehicleMotion";
 
 type SceneSnapshot = {
@@ -12,9 +14,11 @@ type SceneSnapshot = {
   slipAngle: number;
   nitroActive: boolean;
   surface: keyof typeof SURFACE_PROFILES;
+  lapsCompleted: number;
+  trackDistance: number;
 };
 
-export function DriveScene({ motionRef, controlsRef, cameraMode }: DriveSceneProps) {
+export function DriveScene({ motionRef, controlsRef, cameraMode, track }: DriveSceneProps) {
   const [snapshot, setSnapshot] = useState<SceneSnapshot>({
     x: 0,
     z: 0,
@@ -22,7 +26,15 @@ export function DriveScene({ motionRef, controlsRef, cameraMode }: DriveScenePro
     slipAngle: 0,
     nitroActive: false,
     surface: "asphalt",
+    lapsCompleted: 0,
+    trackDistance: 0,
   });
+  const path = useMemo(
+    () =>
+      `${track.samples.map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.z}`).join(" ")} Z`,
+    [track],
+  );
+  const startLine = useMemo(() => sampleTrackAtDistance(track, 0), [track]);
 
   useEffect(() => {
     let frame = 0;
@@ -34,12 +46,27 @@ export function DriveScene({ motionRef, controlsRef, cameraMode }: DriveScenePro
       if (previousTime > 0) {
         accumulator += Math.min((time - previousTime) / 1000, 0.1);
         while (accumulator >= VEHICLE_FIXED_STEP_SECONDS) {
-          stepVehicleMotion(motionRef.current, controlsRef.current, VEHICLE_FIXED_STEP_SECONDS);
+          stepVehicleMotion(
+            motionRef.current,
+            controlsRef.current,
+            VEHICLE_FIXED_STEP_SECONDS,
+            track,
+          );
           accumulator -= VEHICLE_FIXED_STEP_SECONDS;
         }
         if (time - lastPaint >= 50) {
-          const { x, z, heading, slipAngle, nitroActive, surface } = motionRef.current;
-          setSnapshot({ x, z, heading, slipAngle, nitroActive, surface });
+          const { x, z, heading, slipAngle, nitroActive, surface, lapsCompleted, distanceAlongTrack } =
+            motionRef.current;
+          setSnapshot({
+            x,
+            z,
+            heading,
+            slipAngle,
+            nitroActive,
+            surface,
+            lapsCompleted,
+            trackDistance: distanceAlongTrack,
+          });
           lastPaint = time;
         }
       }
@@ -49,260 +76,160 @@ export function DriveScene({ motionRef, controlsRef, cameraMode }: DriveScenePro
 
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [controlsRef, motionRef]);
+  }, [controlsRef, motionRef, track]);
 
-  const dashOffset = ((-snapshot.z * 0.72) % 18 + 18) % 18;
-  const carBottom = cameraMode === "hood" ? "9%" : "13%";
-  const carScale = cameraMode === "wide" ? 0.86 : 1;
+  const mapSpan = cameraMode === "hood" ? 360 : cameraMode === "wide" ? 860 : 640;
+  const viewBox = `${snapshot.x - mapSpan / 2} ${snapshot.z - mapSpan / 2} ${mapSpan} ${mapSpan}`;
 
   return (
     <View pointerEvents="none" style={styles.scene}>
-      <View style={styles.sky} />
-      <View style={styles.sun} />
-      <View style={styles.horizon} />
-      <View style={styles.ground} />
-      <View style={styles.roadShoulder} />
-      <View style={[styles.road, { backgroundColor: SURFACE_PROFILES[snapshot.surface].color }]}>
-        {Array.from({ length: 8 }, (_, index) => (
-          <View
-            key={index}
-            style={[
-              styles.laneDash,
-              { top: `${index * 18 + dashOffset - 18}%` as `${number}%` },
-            ]}
-          />
-        ))}
-      </View>
-      {Array.from({ length: 10 }, (_, index) => {
-        const offset = ((index * 18 + dashOffset * 0.55) % 118) - 12;
-        const side = index % 2 === 0 ? "left" : "right";
-        return (
-          <View
-            key={index}
-            style={[
-              styles.tree,
-              {
-                [side]: `${index % 3 === 0 ? 7 : 13}%`,
-                bottom: `${offset}%` as `${number}%`,
-                transform: [{ scale: 0.65 + ((offset + 12) / 118) * 0.65 }],
-              },
-            ]}
-          >
-            <View style={styles.treeTop} />
-            <View style={styles.treeTrunk} />
+      <View style={styles.waterGlow} />
+      <View style={styles.cityLights} />
+      <Svg style={styles.trackMap} viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
+        <Path
+          d={path}
+          fill="none"
+          stroke="#B39A66"
+          strokeWidth={track.roadWidth + 10}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <Path
+          d={path}
+          fill="none"
+          stroke={SURFACE_PROFILES[snapshot.surface].color}
+          strokeWidth={track.roadWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <Path
+          d={path}
+          fill="none"
+          stroke="#E4DCC7"
+          strokeWidth={0.45}
+          strokeDasharray="4 10"
+          strokeLinecap="round"
+        />
+        <Path
+          d={`M${startLine.x - track.roadWidth / 2},${startLine.z} L${startLine.x + track.roadWidth / 2},${startLine.z}`}
+          stroke="#FFF1D5"
+          strokeWidth={2}
+        />
+        {track.checkpoints.map((checkpoint) => {
+          const point = sampleTrackAtDistance(track, checkpoint.distance);
+          return (
+            <Circle
+              key={checkpoint.label}
+              cx={point.x}
+              cy={point.z}
+              r={2.5}
+              fill="#E4B950"
+              stroke="#101927"
+              strokeWidth={1}
+            />
+          );
+        })}
+        <Circle
+          cx={snapshot.x}
+          cy={snapshot.z}
+          r={5}
+          fill={snapshot.nitroActive ? "#FFB547" : "#D64040"}
+          stroke="#FFF1D5"
+          strokeWidth={1.4}
+        />
+        <Polygon
+          points="0,-9 6,7 0,4 -6,7"
+          transform={`translate(${snapshot.x} ${snapshot.z}) rotate(${(snapshot.heading + snapshot.slipAngle * 0.45) * (180 / Math.PI)})`}
+          fill="#FFF1D5"
+        />
+      </Svg>
+      <View style={styles.mapLabel}>
+        <View style={styles.mapDot} />
+        <View>
+          <View style={styles.mapName}>
+            <Text style={styles.mapTitle}>{track.name}</Text>
+            <Text style={styles.mapSubtitle}>
+              TUR {Math.min(snapshot.lapsCompleted + 1, track.lapCount)} / {track.lapCount}
+            </Text>
           </View>
-        );
-      })}
-      {cameraMode !== "hood" && (
-        <View
-          style={[
-            styles.car,
-            {
-              bottom: carBottom,
-              transform: [
-                { translateX: (snapshot.x / 6.4) * 120 },
-                  { rotate: `${-snapshot.heading * 16 - snapshot.slipAngle * 24}deg` },
-                { scale: carScale },
-              ],
-            },
-          ]}
-        >
-            {snapshot.nitroActive && <View style={styles.nitroFlame} />}
-          <View style={styles.carRoof} />
-          <View style={styles.carWindow} />
-          <View style={styles.carBody}>
-            <View style={styles.headlightLeft} />
-            <View style={styles.headlightRight} />
-          </View>
-          <View style={styles.wheelLeft} />
-          <View style={styles.wheelRight} />
-          <View style={styles.carSpoiler} />
+          <Text style={styles.mapSurface}>{SURFACE_PROFILES[snapshot.surface].label}</Text>
         </View>
-      )}
-      {cameraMode === "hood" && <View style={styles.hoodView} />}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scene: { ...StyleSheet.absoluteFill, backgroundColor: "#111B2B", overflow: "hidden" },
-  sky: {
+  scene: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "#172A43",
-  },
-  sun: {
-    alignSelf: "center",
-    backgroundColor: "rgba(228, 172, 93, 0.34)",
-    borderColor: "rgba(255, 216, 150, 0.38)",
-    borderRadius: 160,
-    borderWidth: 1,
-    height: 220,
-    position: "absolute",
-    top: "6%",
-    width: 220,
-  },
-  horizon: {
-    backgroundColor: "#394A45",
-    height: "20%",
-    left: 0,
-    position: "absolute",
-    right: 0,
-    top: "44%",
-  },
-  ground: {
-    backgroundColor: "#18251F",
-    bottom: 0,
-    height: "40%",
-    left: 0,
-    position: "absolute",
-    right: 0,
-  },
-  roadShoulder: {
-    alignSelf: "center",
-    backgroundColor: "#6B6352",
-    bottom: 0,
-    height: "55%",
-    position: "absolute",
-    width: "74%",
-    transform: [{ perspective: 400 }, { rotateX: "12deg" }],
-  },
-  road: {
-    alignSelf: "center",
-    backgroundColor: "#272D35",
-    bottom: 0,
-    height: "53%",
+    backgroundColor: "#101A28",
     overflow: "hidden",
-    position: "absolute",
-    width: "68%",
   },
-  laneDash: {
+  waterGlow: {
+    backgroundColor: "rgba(19, 65, 83, 0.52)",
+    borderRadius: 500,
+    height: 520,
+    position: "absolute",
+    right: "-22%",
+    top: "-18%",
+    width: 520,
+  },
+  cityLights: {
+    backgroundColor: "rgba(198, 145, 63, 0.12)",
+    borderRadius: 320,
+    bottom: "-34%",
+    height: 470,
+    left: "-18%",
+    position: "absolute",
+    width: 470,
+  },
+  trackMap: {
+    ...StyleSheet.absoluteFill,
+    height: "100%",
+    width: "100%",
+  },
+  mapLabel: {
+    alignItems: "center",
     alignSelf: "center",
-    backgroundColor: "rgba(239, 231, 209, 0.84)",
-    height: "8%",
+    backgroundColor: "rgba(7, 13, 22, 0.74)",
+    borderColor: "rgba(242, 210, 139, 0.22)",
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     position: "absolute",
-    width: 5,
+    top: "17%",
   },
-  tree: {
-    alignItems: "center",
-    height: 92,
-    position: "absolute",
-    width: 58,
-  },
-  treeTop: {
-    backgroundColor: "#315344",
-    borderRadius: 26,
-    height: 56,
-    position: "absolute",
-    top: 0,
-    width: 56,
-  },
-  treeTrunk: {
-    backgroundColor: "#5E4836",
-    height: 42,
-    position: "absolute",
-    top: 40,
-    width: 10,
-  },
-  car: {
-    alignItems: "center",
-    height: 116,
-    left: "50%",
-    marginLeft: -46,
-    position: "absolute",
-    width: 92,
-  },
-  carBody: {
+  mapDot: {
     backgroundColor: "#C93235",
-    borderColor: "#E19A69",
-    borderRadius: 18,
-    borderWidth: 1,
-    bottom: 12,
-    height: 72,
-    position: "absolute",
-    width: 84,
+    borderRadius: 5,
+    height: 8,
+    width: 8,
   },
-  carRoof: {
-    backgroundColor: "#9E292D",
-    borderRadius: 15,
-    bottom: 44,
-    height: 48,
-    position: "absolute",
-    width: 56,
-    zIndex: 2,
+  mapName: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 10,
   },
-  carWindow: {
-    backgroundColor: "rgba(113, 171, 183, 0.9)",
-    borderRadius: 8,
-    bottom: 55,
-    height: 25,
-    position: "absolute",
-    width: 44,
-    zIndex: 3,
+  mapTitle: {
+    color: "#F4EBD7",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.2,
   },
-  headlightLeft: {
-    backgroundColor: "#FFE9AF",
-    borderRadius: 3,
-    height: 7,
-    left: 5,
-    position: "absolute",
-    top: 5,
-    width: 19,
+  mapSubtitle: {
+    color: "#E1B75F",
+    fontSize: 8,
+    fontWeight: "800",
+    letterSpacing: 0.9,
   },
-  headlightRight: {
-    backgroundColor: "#FFE9AF",
-    borderRadius: 3,
-    height: 7,
-    position: "absolute",
-    right: 5,
-    top: 5,
-    width: 19,
-  },
-  wheelLeft: {
-    backgroundColor: "#101419",
-    borderRadius: 6,
-    bottom: 24,
-    height: 32,
-    left: 1,
-    position: "absolute",
-    width: 12,
-    zIndex: 1,
-  },
-  wheelRight: {
-    backgroundColor: "#101419",
-    borderRadius: 6,
-    bottom: 24,
-    height: 32,
-    position: "absolute",
-    right: 1,
-    width: 12,
-    zIndex: 1,
-  },
-  carSpoiler: {
-    backgroundColor: "#D8AA55",
-    bottom: 7,
-    height: 5,
-    position: "absolute",
-    width: 55,
-  },
-  nitroFlame: {
-    backgroundColor: "#FFB547",
-    borderRadius: 8,
-    bottom: -4,
-    height: 18,
-    position: "absolute",
-    width: 22,
-    zIndex: -1,
-  },
-  hoodView: {
-    backgroundColor: "#9E282D",
-    borderColor: "#D8AA55",
-    borderTopLeftRadius: 50,
-    borderTopRightRadius: 50,
-    borderWidth: 1,
-    bottom: -70,
-    height: 160,
-    left: "15%",
-    position: "absolute",
-    right: "15%",
+  mapSurface: {
+    color: "#B8C2CB",
+    fontSize: 7,
+    fontWeight: "700",
+    letterSpacing: 1.2,
+    marginTop: 3,
   },
 });
