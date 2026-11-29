@@ -3,6 +3,7 @@ import { Suspense, useMemo, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import * as THREE from "three";
 import type { DriveSceneProps } from "./driveSceneTypes";
+import { stepRaceField, type AiRacerState, type TrafficVehicleState } from "./ai/raceField";
 import { stepVehicleMotion } from "./physics/arcadePhysics";
 import { sampleTrackAtDistance, type SplineTrack } from "./track/splineTrack";
 import {
@@ -182,7 +183,7 @@ function Wheel({
 }
 
 function TulparPrototype(props: DriveSceneProps) {
-  const { motionRef, controlsRef, track } = props;
+  const { motionRef, controlsRef, raceFieldRef, track } = props;
   const car = useRef<THREE.Group>(null);
   const bodyGeometry = useMemo(makeVehicleBody, []);
 
@@ -192,6 +193,7 @@ function TulparPrototype(props: DriveSceneProps) {
       while (remaining > 0) {
         const step = Math.min(remaining, VEHICLE_FIXED_STEP_SECONDS);
         stepVehicleMotion(motionRef.current, controlsRef.current, step, track);
+        stepRaceField(raceFieldRef.current, track, motionRef.current, step);
         remaining -= step;
       }
     }
@@ -292,6 +294,72 @@ function TulparPrototype(props: DriveSceneProps) {
         <boxGeometry args={[1.58, 0.09, 0.2]} />
         <meshStandardMaterial color="#C93235" metalness={0.56} roughness={0.28} />
       </mesh>
+    </group>
+  );
+}
+
+type MovingTrackVehicleProps = {
+  vehicle: Pick<AiRacerState | TrafficVehicleState, "distance" | "lateralOffset" | "color">;
+  track: DriveSceneProps["track"];
+  scale?: number;
+};
+
+function MovingTrackVehicle({ vehicle, track, scale = 1 }: MovingTrackVehicleProps) {
+  const group = useRef<THREE.Group>(null);
+
+  useFrame(() => {
+    if (!group.current) return;
+    const point = sampleTrackAtDistance(track, vehicle.distance);
+    group.current.position.set(
+      point.x + point.normalX * vehicle.lateralOffset,
+      0,
+      point.z + point.normalZ * vehicle.lateralOffset,
+    );
+    group.current.rotation.y = point.heading;
+  });
+
+  return (
+    <group ref={group} scale={scale}>
+      <mesh position={[0, 0.48, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.65, 0.55, 3.25]} />
+        <meshPhysicalMaterial color={vehicle.color} metalness={0.38} roughness={0.34} clearcoat={0.56} />
+      </mesh>
+      <mesh position={[0, 0.83, -0.18]}>
+        <boxGeometry args={[1.16, 0.42, 1.22]} />
+        <meshPhysicalMaterial color="#83AAB4" roughness={0.18} metalness={0.12} transparent opacity={0.84} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <mesh position={[side * 0.85, 0.36, -1.25]}>
+            <cylinderGeometry args={[0.3, 0.3, 0.2, 12]} />
+            <meshStandardMaterial color="#11151B" roughness={0.9} />
+          </mesh>
+          <mesh position={[side * 0.78, 0.45, -1.57]}>
+            <boxGeometry args={[0.27, 0.1, 0.06]} />
+            <meshStandardMaterial color="#F4E9CB" emissive="#F1CF8D" emissiveIntensity={0.55} />
+          </mesh>
+          <mesh position={[side * 0.78, 0.45, 1.57]}>
+            <boxGeometry args={[0.27, 0.1, 0.06]} />
+            <meshStandardMaterial color="#D23A3D" emissive="#B8232B" emissiveIntensity={0.35} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function RaceFieldScene({
+  raceFieldRef,
+  track,
+}: Pick<DriveSceneProps, "raceFieldRef" | "track">) {
+  return (
+    <group>
+      {raceFieldRef.current.racers.map((racer) => (
+        <MovingTrackVehicle key={racer.id} vehicle={racer} track={track} />
+      ))}
+      {raceFieldRef.current.traffic.map((vehicle) => (
+        <MovingTrackVehicle key={vehicle.id} vehicle={vehicle} track={track} scale={1.08} />
+      ))}
     </group>
   );
 }
@@ -465,6 +533,7 @@ function SceneContents(props: DriveSceneProps) {
       <hemisphereLight args={["#A7C4E2", "#20261F", 1.1]} />
       <directionalLight color="#F5D7A1" intensity={2.1} position={[-8, 14, 7]} />
       <TrackCourse motionRef={props.motionRef} track={props.track} />
+      <RaceFieldScene raceFieldRef={props.raceFieldRef} track={props.track} />
       <TulparPrototype {...props} />
       <FollowCamera motionRef={props.motionRef} cameraMode={props.cameraMode} />
     </>

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import Svg, { Circle, Path, Polygon } from "react-native-svg";
+import Svg, { Circle, Path, Polygon, Rect } from "react-native-svg";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
+import { stepRaceField } from "./ai/raceField";
 import type { DriveSceneProps } from "./driveSceneTypes";
 import { stepVehicleMotion } from "./physics/arcadePhysics";
 import { sampleTrackAtDistance } from "./track/splineTrack";
@@ -14,9 +15,28 @@ type SceneSnapshot = {
   slipAngle: number;
   nitroActive: boolean;
   surface: keyof typeof SURFACE_PROFILES;
+  racers: Array<{
+    id: string;
+    color: string;
+    distance: number;
+    lateralOffset: number;
+  }>;
+  traffic: Array<{
+    id: string;
+    color: string;
+    distance: number;
+    lateralOffset: number;
+  }>;
 };
 
-export function DriveScene({ motionRef, controlsRef, cameraMode, track, raceActive }: DriveSceneProps) {
+export function DriveScene({
+  motionRef,
+  controlsRef,
+  raceFieldRef,
+  cameraMode,
+  track,
+  raceActive,
+}: DriveSceneProps) {
   const [snapshot, setSnapshot] = useState<SceneSnapshot>({
     x: 0,
     z: 0,
@@ -48,6 +68,12 @@ export function DriveScene({ motionRef, controlsRef, cameraMode, track, raceActi
             VEHICLE_FIXED_STEP_SECONDS,
             track,
           );
+          stepRaceField(
+            raceFieldRef.current,
+            track,
+            motionRef.current,
+            VEHICLE_FIXED_STEP_SECONDS,
+          );
           accumulator -= VEHICLE_FIXED_STEP_SECONDS;
         }
         if (time - lastPaint >= 50) {
@@ -59,6 +85,18 @@ export function DriveScene({ motionRef, controlsRef, cameraMode, track, raceActi
             slipAngle,
             nitroActive,
             surface,
+            racers: raceFieldRef.current.racers.map(({ id, color, distance, lateralOffset }) => ({
+              id,
+              color,
+              distance,
+              lateralOffset,
+            })),
+            traffic: raceFieldRef.current.traffic.map(({ id, color, distance, lateralOffset }) => ({
+              id,
+              color,
+              distance,
+              lateralOffset,
+            })),
           });
           lastPaint = time;
         }
@@ -71,7 +109,7 @@ export function DriveScene({ motionRef, controlsRef, cameraMode, track, raceActi
 
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [controlsRef, motionRef, raceActive, track]);
+  }, [controlsRef, motionRef, raceActive, raceFieldRef, track]);
 
   const mapSpan = cameraMode === "hood" ? 360 : cameraMode === "wide" ? 860 : 640;
   const viewBox = `${snapshot.x - mapSpan / 2} ${snapshot.z - mapSpan / 2} ${mapSpan} ${mapSpan}`;
@@ -129,6 +167,44 @@ export function DriveScene({ motionRef, controlsRef, cameraMode, track, raceActi
               fill="#E4B950"
               stroke="#101927"
               strokeWidth={1}
+            />
+          );
+        })}
+        {snapshot.traffic.map((vehicle) => {
+          const point = sampleTrackAtDistance(track, vehicle.distance);
+          const x = point.x + point.normalX * vehicle.lateralOffset;
+          const z = point.z + point.normalZ * vehicle.lateralOffset;
+          return (
+            <Rect
+              key={vehicle.id}
+              x={x - 3}
+              y={z - 1.8}
+              width={6}
+              height={3.6}
+              rx={1}
+              fill={vehicle.color}
+              stroke="#101927"
+              strokeWidth={0.8}
+              transform={`rotate(${point.heading * (180 / Math.PI)} ${x} ${z})`}
+            />
+          );
+        })}
+        {snapshot.racers.map((racer) => {
+          const point = sampleTrackAtDistance(track, racer.distance);
+          const x = point.x + point.normalX * racer.lateralOffset;
+          const z = point.z + point.normalZ * racer.lateralOffset;
+          return (
+            <Rect
+              key={racer.id}
+              x={x - 2.7}
+              y={z - 1.7}
+              width={5.4}
+              height={3.4}
+              rx={1}
+              fill={racer.color}
+              stroke="#FFF1D5"
+              strokeWidth={0.9}
+              transform={`rotate(${point.heading * (180 / Math.PI)} ${x} ${z})`}
             />
           );
         })}

@@ -14,6 +14,7 @@ import { FpsCounter } from "../components/FpsCounter";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import { palette } from "../constants/palette";
 import { DriveScene } from "../game/DriveScene";
+import { createRaceField, getPlayerRacePosition, type RaceFieldState } from "../game/ai/raceField";
 import { ISTANBUL_BOGAZ_GECESI } from "../game/track/istanbulBogazGecesi";
 import { sampleTrackAtDistance } from "../game/track/splineTrack";
 import type { DriveCameraMode } from "../game/vehicleMotion";
@@ -53,6 +54,8 @@ type DrivingTelemetry = {
   x: number;
   z: number;
   heading: number;
+  position: number;
+  participantCount: number;
 };
 
 const TUTORIAL_STORAGE_KEY = "tulpar:first-drive-tutorial:v1";
@@ -72,7 +75,10 @@ function createInitialTrackMotion(): VehicleMotionState {
   return motion;
 }
 
-function readDrivingTelemetry(motion: VehicleMotionState): DrivingTelemetry {
+function readDrivingTelemetry(
+  motion: VehicleMotionState,
+  raceField: RaceFieldState,
+): DrivingTelemetry {
   return {
     speedKmh: Math.round(motion.speedMps * 3.6),
     rpm: Math.round(motion.rpm),
@@ -95,6 +101,8 @@ function readDrivingTelemetry(motion: VehicleMotionState): DrivingTelemetry {
     x: motion.x,
     z: motion.z,
     heading: motion.heading,
+    position: getPlayerRacePosition(motion, raceField),
+    participantCount: raceField.racers.length + 1,
   };
 }
 
@@ -102,9 +110,12 @@ export function DrivingScreen() {
   const router = useRouter();
   const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion());
   const controlsRef = useRef<DriveControls>(createDriveControls());
+  const raceFieldRef = useRef<RaceFieldState>(createRaceField());
   const neutralTilt = useRef<number | null>(null);
   const controlsActiveRef = useRef(false);
-  const [telemetry, setTelemetry] = useState(() => readDrivingTelemetry(motionRef.current));
+  const [telemetry, setTelemetry] = useState(() =>
+    readDrivingTelemetry(motionRef.current, raceFieldRef.current),
+  );
   const [racePhase, setRacePhase] = useState<RacePhase>("tutorial");
   const [countdownValue, setCountdownValue] = useState<number | null>(3);
   const [tutorialStep, setTutorialStep] = useState(0);
@@ -168,7 +179,7 @@ export function DrivingScreen() {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setTelemetry(readDrivingTelemetry(motionRef.current));
+      setTelemetry(readDrivingTelemetry(motionRef.current, raceFieldRef.current));
     }, 100);
     return () => clearInterval(interval);
   }, []);
@@ -255,7 +266,8 @@ export function DrivingScreen() {
   const startCountdown = () => {
     motionRef.current = createInitialTrackMotion();
     controlsRef.current = createDriveControls();
-    setTelemetry(readDrivingTelemetry(motionRef.current));
+    raceFieldRef.current = createRaceField();
+    setTelemetry(readDrivingTelemetry(motionRef.current, raceFieldRef.current));
     setCountdownValue(3);
     setRacePhase("countdown");
   };
@@ -295,6 +307,7 @@ export function DrivingScreen() {
       <DriveScene
         motionRef={motionRef}
         controlsRef={controlsRef}
+        raceFieldRef={raceFieldRef}
         cameraMode={cameraMode}
         track={ISTANBUL_BOGAZ_GECESI}
         raceActive={racePhase === "racing"}
@@ -350,6 +363,8 @@ export function DrivingScreen() {
             x={telemetry.x}
             z={telemetry.z}
             heading={telemetry.heading}
+            racers={raceFieldRef.current.racers}
+            traffic={raceFieldRef.current.traffic}
           />
         )}
 
@@ -427,7 +442,9 @@ export function DrivingScreen() {
             </Text>
             <View style={styles.positionRow}>
               <Text style={styles.raceMetaLabel}>SIRA</Text>
-              <Text style={styles.raceTime}>1 / 1</Text>
+              <Text style={styles.raceTime}>
+                {telemetry.position} / {telemetry.participantCount}
+              </Text>
             </View>
           </View>
           {Platform.OS === "web" ? (

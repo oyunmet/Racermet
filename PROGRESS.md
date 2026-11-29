@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-29 23:45 Europe/Istanbul
-Genel durum: Aşama 5/14 – %36
+Son güncelleme: 2026-11-29 23:48 Europe/Istanbul
+Genel durum: Aşama 6/14 – %43
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -9,8 +9,8 @@ Genel durum: Aşama 5/14 – %36
 | 2 | Tulpar Prototip aracı, kamera ve temel kontroller | Tamamlandı | Native 3B model, üç kamera, sürüş kontrolleri ve web deneme alanı doğrulandı |
 | 3 | Arcade-sim fizik motoru | Tamamlandı | Motor/vites, yüzey tutuşu, drift/nitro, çarpışma/hasar, süspansiyon ve atlayış doğrulandı |
 | 4 | Spline pist, İstanbul rotası ve tur sayacı | Tamamlandı | 1.164 m kapalı spline, 3 tur, kontrol noktaları, bariyerler ve HUD doğrulandı; kullanıcı tarafından GitHub'a gönderildi |
-| 5 | HUD, yarış akışı, sonuç ekranı ve öğretici | Tamamlandı | İlk açılış öğreticisi, 3-2-1 geri sayım, minimap, duraklatma ve sonuç ekranı doğrulandı |
-| 6 | AI rakipler ve sivil trafik | Bekliyor | — |
+| 5 | HUD, yarış akışı, sonuç ekranı ve öğretici | Tamamlandı | İlk açılış öğreticisi, 3-2-1 geri sayım, minimap, duraklatma ve sonuç ekranı doğrulandı; push kullanıcıda |
+| 6 | AI rakipler ve sivil trafik | Devam Ediyor | Yedi rakip profili, pist çizgisi takibi, sollama ve trafik davranışı ekleniyor |
 | 7 | 14 araç ve özelleştirme altyapısı | Bekliyor | — |
 | 8 | 8 bölge/pist, hava ve gün-gece döngüsü | Bekliyor | — |
 | 9 | 12 yarış modu ve kuralları | Bekliyor | — |
@@ -21,12 +21,13 @@ Genel durum: Aşama 5/14 – %36
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Bekliyor | — |
 
 ## Şu An Yapılan
-Aşama 5 yerelde tamamlandı. Öğretici tamamlanma bilgisi AsyncStorage'da saklanıyor; 3-2-1 geri sayımı, yarışta duraklatma/devam, yeniden başlatma, native minimap ve sonuç özeti çalışıyor. GitHub push'unu kullanıcı yapar.
+Aşama 6 – yedi kurgusal AI yarışçı ve sivil trafik davranışı ekleniyor. Aşama 5 yerelde tamamlandı ve commit edildi; GitHub push'unu kullanıcı yapar.
 
 ## Sıradaki Adım
-1. Aşama 5 commit'ini GitHub'a gönder.
-2. Sonra Aşama 6'da yedi AI rakip ve sivil trafik davranışlarını ekle.
-3. Yarış çizgisi takibi, sollama/savunma ve trafik çarpışmalarını pist fiziğine bağla.
+1. AI rakiplerini zorluk ve kişilik profilleriyle pistte hareket ettir.
+2. Şerit takibi, viraj hızı, sollama/savunma ve ayarlanabilir rubber-banding ekle.
+3. Minibüs/kamyonet trafiğini, yakın geçiş ve çarpışma tepkilerini bağla.
+4. Sıralamayı HUD ve sonuç ekranına bağlayıp web/Android paketlerini doğrula.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
