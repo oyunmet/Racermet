@@ -2,7 +2,7 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Aşama 7/14 tamamlandı. İstanbul – Boğaz Gecesi yarışında yedi AI rakip, sivil trafik, 8 kişilik sıra ve seçilebilir araç profilleri çalışıyor. Sekiz bölge ve sonraki kariyer özellikleri sırada.
+> **Geliştirme durumu:** Aşama 8/14 tamamlandı. Sekiz bölgede 16 rota seçilebilir; hava ve günün saati yarış sırasında değişebilir. İstanbul – Boğaz Gecesi yarışında yedi AI rakip, sivil trafik, 8 kişilik sıra ve seçilebilir araç profilleri çalışıyor.
 
 ## Geliştirme ortamı
 
@@ -127,6 +127,15 @@ Web önizlemesi aynı yarışı etkileşimli 2B pist haritası olarak gösterir;
 - Seçili araç ve altı renkli boya tercihi cihazda saklanır.
 - Coupe, muscle, rally ve hyper araç sınıfları farklı prosedürel gövde biçimi ve ayrıntı kullanır.
 - Seçilen aracın hız sınırı, ivme, fren, tutuş, nitro ve ağırlık değerleri sürüş fiziğine uygulanır.
+
+## Aşama 8 bölgeler, pistler ve çevre
+
+- Ana ekrandaki **Bölge Seç** düğmesi sekiz temalı bölgeyi ve her bölgedeki iki prosedürel rotayı açar (toplam 16 pist).
+- Rota kartında uzunluk ve tur sayısı görünür; seçilen pist, bölge teması ve başlangıç koşulları sürüş sahnesine aktarılır.
+- İstanbul, Kapadokya, Ege, Pamukkale, Karadeniz, Doğu Anadolu, Güneydoğu ve Ankara için ayrı zemin, gökyüzü, renk ve prosedürel çevre ayrıntıları kullanılır.
+- Yarış öncesi açık hava, yağmur, sis, kar, toz veya rüzgâr; gündüz, gün batımı veya gece seçilebilir. Hava araç tutuşunu etkiler; ışık, sis ve yol rengi sahneyi değiştirir.
+- **Hava ve zaman değişir** seçeneği yarışta hava durumunu 45 saniyede, günün saatini 60 saniyede ilerletir. Sabit koşullar seçilirse yarış boyunca başlangıç ayarları korunur; duraklatılmış yarışta süre ilerlemez.
+- Sürüş HUD'unda aktif bölge, hava ve günün saati gösterilir. Native uygulama prosedürel 3B sahneyi; Replit web önizlemesi etkileşimli 2B pist fallback'ini kullanır.
 
 ## Kontroller ve ayarlar
 

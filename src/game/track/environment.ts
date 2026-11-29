@@ -111,3 +111,31 @@ export function getRegionSky(
   const tint = getWeather(weather).skyTint;
   return timeOfDay === "day" && weather !== "clear" ? tint : base;
 }
+
+export const DYNAMIC_WEATHER_INTERVAL_SECONDS = 45;
+export const DYNAMIC_TIME_INTERVAL_SECONDS = 60;
+
+export function getRaceConditions(
+  initial: TrackConditions,
+  raceTimeSeconds: number,
+  dynamic: boolean,
+): TrackConditions {
+  if (!dynamic || !Number.isFinite(raceTimeSeconds) || raceTimeSeconds <= 0) {
+    return initial;
+  }
+
+  const weatherIndex = WEATHER_OPTIONS.findIndex(({ id }) => id === initial.weather);
+  const timeIndex = TIME_OPTIONS.findIndex(({ id }) => id === initial.timeOfDay);
+  if (weatherIndex < 0 || timeIndex < 0) {
+    throw new Error("Race conditions must use a supported weather and time of day.");
+  }
+
+  const elapsed = Math.max(0, raceTimeSeconds);
+  const weatherStep = Math.floor(elapsed / DYNAMIC_WEATHER_INTERVAL_SECONDS);
+  const timeStep = Math.floor(elapsed / DYNAMIC_TIME_INTERVAL_SECONDS);
+
+  return {
+    weather: WEATHER_OPTIONS[(weatherIndex + weatherStep) % WEATHER_OPTIONS.length]!.id,
+    timeOfDay: TIME_OPTIONS[(timeIndex + timeStep) % TIME_OPTIONS.length]!.id,
+  };
+}

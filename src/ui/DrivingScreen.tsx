@@ -14,10 +14,17 @@ import { FpsCounter } from "../components/FpsCounter";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import { palette } from "../constants/palette";
 import { GARAGE_PAINTS, getVehicleById } from "../data/vehicles";
+import { getRegionTrack } from "../data/regions";
 import { DriveScene } from "../game/DriveScene";
 import { createRaceField, getPlayerRacePosition, type RaceFieldState } from "../game/ai/raceField";
-import { ISTANBUL_BOGAZ_GECESI } from "../game/track/istanbulBogazGecesi";
+import {
+  getRaceConditions,
+  getWeather,
+  TIME_OPTIONS,
+  WEATHER_OPTIONS,
+} from "../game/track/environment";
 import { sampleTrackAtDistance } from "../game/track/splineTrack";
+import type { SplineTrack } from "../game/track/splineTrack";
 import type { DriveCameraMode } from "../game/vehicleMotion";
 import { AnalogSpeedometer } from "./AnalogSpeedometer";
 import { RaceOverlays, type RacePhase } from "./RaceOverlays";
@@ -70,9 +77,10 @@ const CAMERA_OPTIONS: CameraOption[] = [
 
 function createInitialTrackMotion(
   tuning: Parameters<typeof createVehicleMotion>[0],
+  track: SplineTrack,
 ): VehicleMotionState {
   const motion = createVehicleMotion(tuning);
-  const start = sampleTrackAtDistance(ISTANBUL_BOGAZ_GECESI, 0);
+  const start = sampleTrackAtDistance(track, 0);
   motion.x = start.x;
   motion.z = start.z;
   motion.heading = start.heading;
@@ -113,7 +121,19 @@ function readDrivingTelemetry(
 
 export function DrivingScreen() {
   const router = useRouter();
-  const routeParams = useLocalSearchParams<{ vehicleId?: string; vehicleColor?: string }>();
+  const routeParams = useLocalSearchParams<{
+    vehicleId?: string;
+    vehicleColor?: string;
+    trackId?: string;
+    weather?: string;
+    timeOfDay?: string;
+    dynamicWeather?: string;
+  }>();
+  const routeDefinition = useMemo(
+    () => getRegionTrack(routeParams.trackId),
+    [routeParams.trackId],
+  );
+  const { track, region } = routeDefinition;
   const vehicle = useMemo(() => {
     const profile = getVehicleById(routeParams.vehicleId);
     return GARAGE_PAINTS.includes(
@@ -122,7 +142,19 @@ export function DrivingScreen() {
       ? { ...profile, color: routeParams.vehicleColor! }
       : profile;
   }, [routeParams.vehicleColor, routeParams.vehicleId]);
-  const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion(vehicle));
+  const initialConditions = useMemo(
+    () => ({
+      weather:
+        WEATHER_OPTIONS.find((option) => option.id === routeParams.weather)?.id ??
+        routeDefinition.recommendedWeather,
+      timeOfDay:
+        TIME_OPTIONS.find((option) => option.id === routeParams.timeOfDay)?.id ??
+        routeDefinition.defaultTime,
+    }),
+    [routeDefinition, routeParams.timeOfDay, routeParams.weather],
+  );
+  const dynamicWeatherEnabled = routeParams.dynamicWeather !== "false";
+  const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion(vehicle, track));
   const controlsRef = useRef<DriveControls>(createDriveControls());
   const raceFieldRef = useRef<RaceFieldState>(createRaceField());
   const neutralTilt = useRef<number | null>(null);
@@ -136,6 +168,15 @@ export function DrivingScreen() {
   const [tutorialStorageWarning, setTutorialStorageWarning] = useState<string | null>(null);
   const [tiltEnabled, setTiltEnabled] = useState(false);
   const [cameraIndex, setCameraIndex] = useState(0);
+  const conditions = useMemo(
+    () =>
+      getRaceConditions(
+        initialConditions,
+        telemetry.raceTimeSeconds,
+        dynamicWeatherEnabled,
+      ),
+    [dynamicWeatherEnabled, initialConditions, telemetry.raceTimeSeconds],
+  );
   const currentCamera = CAMERA_OPTIONS[cameraIndex] ?? { mode: "chase" as const, label: "TAKİP" };
   const cameraMode = currentCamera.mode;
 
@@ -280,7 +321,7 @@ export function DrivingScreen() {
   };
 
   const startCountdown = () => {
-    motionRef.current = createInitialTrackMotion(vehicle);
+    motionRef.current = createInitialTrackMotion(vehicle, track);
     controlsRef.current = createDriveControls();
     raceFieldRef.current = createRaceField();
     setTelemetry(readDrivingTelemetry(motionRef.current, raceFieldRef.current));
@@ -325,9 +366,11 @@ export function DrivingScreen() {
         controlsRef={controlsRef}
         raceFieldRef={raceFieldRef}
         cameraMode={cameraMode}
-        track={ISTANBUL_BOGAZ_GECESI}
+        track={track}
         raceActive={racePhase === "racing"}
         vehicle={vehicle}
+        region={region}
+        conditions={conditions}
       />
       <View pointerEvents="box-none" style={styles.overlay}>
         <View style={styles.topBar}>
@@ -344,11 +387,17 @@ export function DrivingScreen() {
           <View style={styles.trackChip}>
             <View style={styles.liveDot} />
             <View>
-              <Text style={styles.trackTitle}>{ISTANBUL_BOGAZ_GECESI.name}</Text>
+              <Text style={styles.trackTitle}>{track.name}</Text>
               <Text style={styles.trackSubtitle}>
                 {`${vehicle.name} · ${
                   telemetry.airborne ? "HAVADA" : SURFACE_PROFILES[telemetry.surface].label
                 }`}
+              </Text>
+              <Text style={styles.trackConditions}>
+                {`${region.name} · ${getWeather(conditions.weather).label.toLocaleUpperCase("tr-TR")} · ${
+                  TIME_OPTIONS.find((option) => option.id === conditions.timeOfDay)?.label.toLocaleUpperCase("tr-TR") ??
+                  "GÜNDÜZ"
+                }${dynamicWeatherEnabled ? " · DEĞİŞKEN" : ""}`}
               </Text>
             </View>
           </View>
@@ -378,7 +427,7 @@ export function DrivingScreen() {
 
         {Platform.OS !== "web" && (
           <TrackMinimap
-            track={ISTANBUL_BOGAZ_GECESI}
+            track={track}
             x={telemetry.x}
             z={telemetry.z}
             heading={telemetry.heading}
@@ -440,10 +489,10 @@ export function DrivingScreen() {
               <Text style={styles.raceLap}>
                 {String(
                   telemetry.finished
-                    ? ISTANBUL_BOGAZ_GECESI.lapCount
-                    : Math.min(telemetry.lapsCompleted + 1, ISTANBUL_BOGAZ_GECESI.lapCount),
+                    ? track.lapCount
+                    : Math.min(telemetry.lapsCompleted + 1, track.lapCount),
                 ).padStart(2, "0")}
-                <Text style={styles.raceLapTotal}> / {ISTANBUL_BOGAZ_GECESI.lapCount}</Text>
+                <Text style={styles.raceLapTotal}> / {track.lapCount}</Text>
               </Text>
             </View>
             <View style={styles.raceDivider} />
@@ -458,9 +507,9 @@ export function DrivingScreen() {
             <Text style={styles.checkpointText}>
               KONTROL{" "}
               {telemetry.finished
-                ? ISTANBUL_BOGAZ_GECESI.checkpoints.length
-                : Math.min(telemetry.checkpointIndex, ISTANBUL_BOGAZ_GECESI.checkpoints.length)}
-              /{ISTANBUL_BOGAZ_GECESI.checkpoints.length}
+                ? track.checkpoints.length
+                : Math.min(telemetry.checkpointIndex, track.checkpoints.length)}
+              /{track.checkpoints.length}
             </Text>
             <View style={styles.positionRow}>
               <Text style={styles.raceMetaLabel}>SIRA</Text>
@@ -695,6 +744,14 @@ const styles = StyleSheet.create({
     fontSize: 8,
     fontWeight: "700",
     letterSpacing: 1.6,
+    marginTop: 3,
+    textAlign: "center",
+  },
+  trackConditions: {
+    color: palette.goldLight,
+    fontSize: 7,
+    fontWeight: "800",
+    letterSpacing: 0.8,
     marginTop: 3,
     textAlign: "center",
   },

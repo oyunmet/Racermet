@@ -1,29 +1,13 @@
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { FpsCounter } from "../components/FpsCounter";
 import { TulparMark } from "../components/TulparMark";
 import { palette } from "../constants/palette";
 import { GameScene } from "../game/GameScene";
-import { loadGarageSelection } from "../store/garage";
 
 export function LandingScreen() {
   const router = useRouter();
-  const [garageWarning, setGarageWarning] = useState<string | null>(null);
-
-  const startDrive = async () => {
-    try {
-      const selection = await loadGarageSelection();
-      router.push({
-        pathname: "/drive",
-        params: { vehicleId: selection.vehicleId, vehicleColor: selection.color },
-      });
-    } catch {
-      setGarageWarning("Garaj kaydı okunamadı; başlangıç aracıyla devam ediliyor.");
-      router.push("/drive");
-    }
-  };
 
   return (
     <View style={styles.screen}>
@@ -41,7 +25,7 @@ export function LandingScreen() {
         </View>
         <View style={styles.locationTag}>
           <View style={styles.locationDot} />
-          <Text style={styles.locationText}>İSTANBUL · BOĞAZ GECESİ</Text>
+          <Text style={styles.locationText}>8 BÖLGE · 16 PİST</Text>
         </View>
       </View>
 
@@ -53,23 +37,23 @@ export function LandingScreen() {
         </Text>
         <View style={styles.stageCard}>
           <View style={styles.stageNumber}>
-            <Text style={styles.stageNumberText}>02</Text>
+            <Text style={styles.stageNumberText}>08</Text>
           </View>
           <View style={styles.stageCopy}>
-            <Text style={styles.stageTitle}>TULPAR PROTOTİP</Text>
-            <Text style={styles.stageDescription}>Prosedürel araç · sürüş alanı hazır</Text>
+            <Text style={styles.stageTitle}>TULPAR KUPASI</Text>
+            <Text style={styles.stageDescription}>Bölgeler · pistler · değişen hava</Text>
           </View>
           <View style={styles.stageStatus}>
             <View style={styles.statusDot} />
-            <Text style={styles.statusText}>TEST SÜRÜŞÜ</Text>
+            <Text style={styles.statusText}>ROTA SEÇİMİ</Text>
           </View>
         </View>
         <Pressable
           accessibilityRole="button"
-          onPress={() => void startDrive()}
+          onPress={() => router.push("/regions")}
           style={({ pressed }) => [styles.driveButton, pressed && styles.driveButtonPressed]}
         >
-          <Text style={styles.driveButtonText}>SÜRÜŞÜ BAŞLAT</Text>
+          <Text style={styles.driveButtonText}>BÖLGE SEÇ</Text>
           <Text style={styles.driveButtonArrow}>→</Text>
         </Pressable>
         <Pressable
@@ -79,7 +63,6 @@ export function LandingScreen() {
         >
           <Text style={styles.garageButtonText}>GARAJ · 14 ARAÇ</Text>
         </Pressable>
-        {garageWarning && <Text style={styles.garageWarning}>{garageWarning}</Text>}
       </View>
 
       <View style={styles.bottomBar}>
@@ -88,8 +71,8 @@ export function LandingScreen() {
           <Text style={styles.footerText}>Bir yarış daha. Bir hikâye daha.</Text>
         </View>
         <View style={styles.previewNote}>
-          <Text style={styles.previewTitle}>İNTERAKTİF TEST ALANI</Text>
-          <Text style={styles.previewText}>Dokunmatik ve klavye kontrolleri</Text>
+          <Text style={styles.previewTitle}>BÖLGESEL YARIŞLAR</Text>
+          <Text style={styles.previewText}>Hava ve zaman pistte değişebilir</Text>
         </View>
         <FpsCounter />
       </View>
@@ -289,11 +272,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 1.4,
-  },
-  garageWarning: {
-    color: "#F0B98E",
-    fontSize: 9,
-    marginTop: 6,
   },
   bottomBar: {
     alignItems: "flex-end",

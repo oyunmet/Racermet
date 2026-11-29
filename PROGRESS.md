@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 00:18 Europe/Istanbul
-Genel durum: Aşama 7/14 – %50
+Son güncelleme: 2026-11-30 00:45 Europe/Istanbul
+Genel durum: Aşama 8/14 – %57
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -12,7 +12,7 @@ Genel durum: Aşama 7/14 – %50
 | 5 | HUD, yarış akışı, sonuç ekranı ve öğretici | Tamamlandı | İlk açılış öğreticisi, 3-2-1 geri sayım, minimap, duraklatma ve sonuç ekranı doğrulandı; push kullanıcıda |
 | 6 | AI rakipler ve sivil trafik | Tamamlandı | Yedi AI yarışçı, üç sivil trafik aracı, güvenli sollama, slipstream/yakın geçiş ve sıra göstergesi doğrulandı |
 | 7 | 14 araç ve özelleştirme altyapısı | Tamamlandı | 14 araç profili, sınıfa göre gövde ve fizik ayarları, kayıtlı araç seçimi ve boya garajı |
-| 8 | 8 bölge/pist, hava ve gün-gece döngüsü | Bekliyor | — |
+| 8 | 8 bölge/pist, hava ve gün-gece döngüsü | Tamamlandı | 8 bölge, 16 rota; seçilen pist oyuna bağlandı, dinamik koşullar doğrulandı |
 | 9 | 12 yarış modu ve kuralları | Bekliyor | — |
 | 10 | Hikâye, kariyer, patronlar, Türkiye haritası ve diyaloglar | Bekliyor | — |
 | 11 | Garaj, ekonomi, geliştirme ve mağaza | Bekliyor | — |
@@ -21,14 +21,12 @@ Genel durum: Aşama 7/14 – %50
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Bekliyor | — |
 
 ## Şu An Yapılan
-Aşama 7 tamamlandı. Sıradaki iş Aşama 8: sekiz bölgenin pistleri, hava durumu ve gün/gece döngüsü. GitHub push'unu kullanıcı yapar.
+Aşama 8 tamamlandı. Bölge seçimi ana menüden açılıyor; seçilen rota, başlangıç havası ve zaman ayarı sürüş sahnesinde kullanılıyor. Dinamik koşullar yarış süresine göre ilerliyor. GitHub push'unu kullanıcı yapar.
 
 ## Sıradaki Adım
-1. Sekiz bölge için pist/etkinlik verileri ve görsel tema profillerini tanımla.
-2. Pist seçimini, bölge ilerleme bilgisini ve rota açıklamasını uygulama akışına bağla.
-3. Yağmur, sis, kar, toz ve rüzgâr durumlarını yüzey tutuşu ve sahne görsellerine uygula.
-4. Yarış sırasında değişebilen hava ile gündüz/gün batımı/gece aydınlatmasını ekle.
-5. Web ve Android paketlerini doğrula; ilerlemeyi kaydet.
+1. Aşama 9: 12 yarış modunun kural ve sonuç akışını ekle.
+2. Modları mevcut pist, fizik ve yarış alanına bağla.
+3. Yarış türü senaryolarını test et; web ve Android paketlerini doğrula.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -66,12 +64,17 @@ Aşama 7 tamamlandı. Sıradaki iş Aşama 8: sekiz bölgenin pistleri, hava dur
 - Garajdan araç seçimi ve altı boya rengi cihazda saklanır; seçilen aracın rengi ve hız/ivme/fren/tutuş/nitro/ağırlık ayarları sürüşe uygulanır.
 - Coupe, muscle, rally ve hyper gövde varyantları prosedürel 3B sürüş aracında farklı biçim, renk ve ayrıntılarla çizilir; web fallback seçili araç rengini gösterir.
 - Garaj ve seçili araç akışı için 14 profil, hız sınırı ve farklı ivme davranışı senaryoları doğrulandı; web ve Android paketleri üretildi.
+- Sekiz bölge için iki prosedürel kapalı rota (toplam 16 pist), bölge açıklamaları, yüzey temaları ve ışık profilleri tanımlandı.
+- Ana menüden erişilen bölge seçimi; rota uzunluğu/tur sayısı, başlangıç havası ve zaman ayarını yarışa iletiyor.
+- Yağmur, sis, kar, toz ve rüzgâr seçimi araç tutuşu ile sahne renk/sis/ışık ayarlarına uygulanıyor; yarış içinde hava 45 saniyede bir ilerliyor.
+- Yarış içi zaman gündüz, gün batımı ve gece arasında 60 saniyede bir ilerliyor; sabit koşul seçeneği değişimi kapatıyor.
+- Web fallback ve Android JavaScript paketleri üretildi; 8 bölge/16 pist sayısı, her bölgede iki rota ve dinamik/sabit koşul adımları doğrulandı.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
 - Native 3B görünüm Expo Go ile gerçek cihazda henüz doğrulanmadı.
 - Web önizlemesi 3B yerine etkileşimli 2B sürüş fallback'i gösterir.
-- AI yarışçı ve trafik davranışı temel pistte çalışıyor; kişiliklere özel patron davranışları, çoklu pist adaptasyonu ve yarış modları sonraki aşamalarda yapılacak.
+- AI yarışçı ve trafik davranışı tüm bölgesel pistlerde çalışıyor; kişiliklere özel patron davranışları ve yarış modları sonraki aşamalarda yapılacak.
 - Kariyer yıldızı kazanımı henüz eklenmedi; başlangıçta yalnızca Tulpar Prototip seçilebilir, diğer araçlar ilgili yıldız eşiğini gösterir.
 
 ## Mimari Kararlar
@@ -99,6 +102,9 @@ Aşama 7 tamamlandı. Sıradaki iş Aşama 8: sekiz bölgenin pistleri, hava dur
 | `src/game/DriveScene.web.tsx` | Etkileşimli web sürüş fallback'i |
 | `src/game/track/splineTrack.ts` | Kapalı spline, pist örnekleme, yüzey ve bariyer sınırları |
 | `src/game/track/istanbulBogazGecesi.ts` | İstanbul rotası, kontrol noktaları ve yüzey/rampa tanımı |
+| `src/data/regions.ts` | Sekiz bölge profili ve 16 rota kataloğu |
+| `src/game/track/environment.ts` | Hava, zaman ve yarış koşulu geçişleri |
+| `src/ui/RegionSelectScreen.tsx` | Bölge/pist seçimi ve başlangıç koşulları |
 | `src/game/ai/raceField.ts` | AI yarışçıları, sivil trafik, slipstream, yakın geçiş ve oyuncu sıralaması |
 | `src/data/aiRacers.ts` | Yedi AI yarışçı için hız, zorluk ve kişilik profilleri |
 | `src/data/vehicles.ts` | 14 araç, istatistik, gövde sınıfı, boya paleti ve açılma eşiği |
@@ -133,3 +139,4 @@ Aşama 7 tamamlandı. Sıradaki iş Aşama 8: sekiz bölgenin pistleri, hava dur
 - 2026-11-29 – Aşama 5 tamamlandı; ilk sürüş öğreticisi, geri sayım, minimap, duraklatma, yeniden başlatma ve yarış sonuçları doğrulandı.
 - 2026-11-30 – Aşama 6 tamamlandı; AI şerit/sollama, sivil trafik, slipstream/yakın geçiş, minimap ve sonuç sırası doğrulandı; web ve Android paketleri üretildi. Push kullanıcıda.
 - 2026-11-30 – Aşama 7 tamamlandı; 14 araç profili, seçilebilir başlangıç aracı, kalıcı boya, sınıfa göre prosedürel gövde ve araca bağlı sürüş ayarları doğrulandı. Push kullanıcıda.
+- 2026-11-30 – Aşama 8 tamamlandı; sekiz bölge ve 16 rota ana menüden seçilebilir hale getirildi, yarış hava/zaman geçişleri piste ve sürüş fiziğine bağlandı; web ve Android paketleri doğrulandı.

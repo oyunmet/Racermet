@@ -102,6 +102,7 @@ export function RegionSelectScreen() {
       <View style={styles.content}>
         <ScrollView
           contentContainerStyle={styles.regionList}
+          style={styles.regionListViewport}
           showsVerticalScrollIndicator={false}
         >
           {REGION_CATALOG.map((item, index) => (
@@ -192,13 +193,14 @@ export function RegionSelectScreen() {
           <View style={styles.footerRow}>
             <Pressable
               accessibilityRole="switch"
+              accessibilityLabel="Yarışta hava ve zaman geçişini aç"
               accessibilityState={{ checked: dynamicWeather }}
               onPress={() => setDynamicWeather((enabled) => !enabled)}
               style={[styles.dynamicToggle, dynamicWeather && styles.dynamicToggleActive]}
             >
               <View style={[styles.toggleDot, dynamicWeather && styles.toggleDotActive]} />
               <Text style={styles.dynamicText}>
-                {dynamicWeather ? "YARIŞTA HAVA DEĞİŞİR" : "SABİT HAVA"}
+                {dynamicWeather ? "HAVA VE ZAMAN DEĞİŞİR" : "SABİT KOŞULLAR"}
               </Text>
             </Pressable>
             <Pressable
@@ -302,6 +304,11 @@ const styles = StyleSheet.create({
   regionList: {
     gap: 6,
     paddingBottom: 10,
+    width: "100%",
+  },
+  regionListViewport: {
+    flexGrow: 0,
+    flexShrink: 0,
     width: 244,
   },
   regionButton: {
