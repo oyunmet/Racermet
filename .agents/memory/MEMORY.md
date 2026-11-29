@@ -1,0 +1,1 @@
+- [Expo package alignment](expo-package-alignment.md) — Keep React, React DOM, and native modules at the exact versions selected for this Expo SDK.

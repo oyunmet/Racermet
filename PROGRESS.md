@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 00:06 Europe/Istanbul
-Genel durum: Aşama 6/14 – %43
+Son güncelleme: 2026-11-30 00:18 Europe/Istanbul
+Genel durum: Aşama 7/14 – %50
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -11,7 +11,7 @@ Genel durum: Aşama 6/14 – %43
 | 4 | Spline pist, İstanbul rotası ve tur sayacı | Tamamlandı | 1.164 m kapalı spline, 3 tur, kontrol noktaları, bariyerler ve HUD doğrulandı; kullanıcı tarafından GitHub'a gönderildi |
 | 5 | HUD, yarış akışı, sonuç ekranı ve öğretici | Tamamlandı | İlk açılış öğreticisi, 3-2-1 geri sayım, minimap, duraklatma ve sonuç ekranı doğrulandı; push kullanıcıda |
 | 6 | AI rakipler ve sivil trafik | Tamamlandı | Yedi AI yarışçı, üç sivil trafik aracı, güvenli sollama, slipstream/yakın geçiş ve sıra göstergesi doğrulandı |
-| 7 | 14 araç ve özelleştirme altyapısı | Bekliyor | — |
+| 7 | 14 araç ve özelleştirme altyapısı | Tamamlandı | 14 araç profili, sınıfa göre gövde ve fizik ayarları, kayıtlı araç seçimi ve boya garajı |
 | 8 | 8 bölge/pist, hava ve gün-gece döngüsü | Bekliyor | — |
 | 9 | 12 yarış modu ve kuralları | Bekliyor | — |
 | 10 | Hikâye, kariyer, patronlar, Türkiye haritası ve diyaloglar | Bekliyor | — |
@@ -21,13 +21,13 @@ Genel durum: Aşama 6/14 – %43
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Bekliyor | — |
 
 ## Şu An Yapılan
-Aşama 6 tamamlandı. Sıradaki iş Aşama 7: 14 kurgusal araç profili ve araç seçimi/özelleştirme altyapısı. GitHub push'unu kullanıcı yapar.
+Aşama 7 tamamlandı. Sıradaki iş Aşama 8: sekiz bölgenin pistleri, hava durumu ve gün/gece döngüsü. GitHub push'unu kullanıcı yapar.
 
 ## Sıradaki Adım
-1. 14 Türkçe isimli kurgusal aracın sınıf, istatistik ve kilit/açılma verilerini tanımla.
-2. Araç seçimini ana menüden erişilebilir yap ve seçimi cihazda sakla.
-3. Prosedürel araç görünümünü seçilen araca göre renk ve gövde ayrıntılarıyla çeşitlendir.
-4. Temel araç özelleştirme seçeneklerini ve görsel önizlemeyi ekle.
+1. Sekiz bölge için pist/etkinlik verileri ve görsel tema profillerini tanımla.
+2. Pist seçimini, bölge ilerleme bilgisini ve rota açıklamasını uygulama akışına bağla.
+3. Yağmur, sis, kar, toz ve rüzgâr durumlarını yüzey tutuşu ve sahne görsellerine uygula.
+4. Yarış sırasında değişebilen hava ile gündüz/gün batımı/gece aydınlatmasını ekle.
 5. Web ve Android paketlerini doğrula; ilerlemeyi kaydet.
 
 ## Tamamlanan Özellikler
@@ -62,12 +62,17 @@ Aşama 6 tamamlandı. Sıradaki iş Aşama 7: 14 kurgusal araç profili ve araç
 - Rakip/trafik arkasında hizalanma fizik motoruna slipstream girdisi verir; yakın geçiş nitro doldurur ve kısa HUD bildirimi gösterir.
 - Yarış sırası 8 katılımcı üzerinden hesaplanır; HUD, minimap ve sonuç kartında gösterilir.
 - Aşama 6 AI, trafik, sıra hesabı, slipstream ve yakın geçiş senaryoları çalıştırıldı; web ve Android paketleri üretildi.
+- On dört Türkçe isimli araç profili sınıf, sürüş istatistikleri, çekiş ve yıldızla açılma eşiği içerir.
+- Garajdan araç seçimi ve altı boya rengi cihazda saklanır; seçilen aracın rengi ve hız/ivme/fren/tutuş/nitro/ağırlık ayarları sürüşe uygulanır.
+- Coupe, muscle, rally ve hyper gövde varyantları prosedürel 3B sürüş aracında farklı biçim, renk ve ayrıntılarla çizilir; web fallback seçili araç rengini gösterir.
+- Garaj ve seçili araç akışı için 14 profil, hız sınırı ve farklı ivme davranışı senaryoları doğrulandı; web ve Android paketleri üretildi.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
 - Native 3B görünüm Expo Go ile gerçek cihazda henüz doğrulanmadı.
 - Web önizlemesi 3B yerine etkileşimli 2B sürüş fallback'i gösterir.
 - AI yarışçı ve trafik davranışı temel pistte çalışıyor; kişiliklere özel patron davranışları, çoklu pist adaptasyonu ve yarış modları sonraki aşamalarda yapılacak.
+- Kariyer yıldızı kazanımı henüz eklenmedi; başlangıçta yalnızca Tulpar Prototip seçilebilir, diğer araçlar ilgili yıldız eşiğini gösterir.
 
 ## Mimari Kararlar
 - Expo SDK 58.1.0, React Native 0.88.1 ve React 19.3.0: güncel Expo 58 uyumlu temel.
@@ -80,6 +85,7 @@ Aşama 6 tamamlandı. Sıradaki iş Aşama 7: 14 kurgusal araç profili ve araç
 - Araç çarpışma tepkisi fizik modülünde bağımsızdır; AI/trafik gövdeleri eklendiğinde ortak kullanılabilir.
 - Yarışçı ve trafik durumu oyun döngüsünde mutable ref'te tutulur; HUD telemetrisi 10 Hz'de okunur.
 - Oyuncu slipstream ve yakın geçiş girdileri yarış alanındaki göreli mesafe/şerit hizasından hesaplanıp mevcut nitro fiziğine bağlanır.
+- Araç kataloğu `VehicleTuning` profilleri kullanır; sürüş fiziği azami hız, ivme, fren, tutuş, nitro ve ağırlığı seçilen profilden alır.
 - Kapalı spline mesafesi tek yarış ilerleme kaynağıdır; fizik, yüzey seçimi, kontrol noktaları ve tur hesabı aynı kümülatif mesafeyi kullanır.
 - AsyncStorage'ın Expo SDK 58 uyumlu 2.2.0 sürümü ilk sürüş öğreticisinin tamamlanma bilgisini kalıcı tutar.
 
@@ -95,6 +101,9 @@ Aşama 6 tamamlandı. Sıradaki iş Aşama 7: 14 kurgusal araç profili ve araç
 | `src/game/track/istanbulBogazGecesi.ts` | İstanbul rotası, kontrol noktaları ve yüzey/rampa tanımı |
 | `src/game/ai/raceField.ts` | AI yarışçıları, sivil trafik, slipstream, yakın geçiş ve oyuncu sıralaması |
 | `src/data/aiRacers.ts` | Yedi AI yarışçı için hız, zorluk ve kişilik profilleri |
+| `src/data/vehicles.ts` | 14 araç, istatistik, gövde sınıfı, boya paleti ve açılma eşiği |
+| `src/store/garage.ts` | Araç/boya seçimi ve kariyer yıldızı için yerel kayıt |
+| `src/ui/GarageScreen.tsx` | Araç listesi, kilit durumu, istatistik ve boya garajı |
 | `src/ui/TrackMinimap.tsx` | Native HUD pist haritası |
 | `src/ui/RaceOverlays.tsx` | Öğretici, geri sayım, duraklatma ve sonuç ekranı |
 | `src/ui/AnalogSpeedometer.tsx` | HUD analog hız göstergesi |
@@ -123,3 +132,4 @@ Aşama 6 tamamlandı. Sıradaki iş Aşama 7: 14 kurgusal araç profili ve araç
 - 2026-11-29 – Aşama 4 tamamlandı; İstanbul spline pisti, bariyer/kerb çarpışması, 3 tur ve tur süreleri uygulandı, TypeScript ve fizik senaryoları geçti.
 - 2026-11-29 – Aşama 5 tamamlandı; ilk sürüş öğreticisi, geri sayım, minimap, duraklatma, yeniden başlatma ve yarış sonuçları doğrulandı.
 - 2026-11-30 – Aşama 6 tamamlandı; AI şerit/sollama, sivil trafik, slipstream/yakın geçiş, minimap ve sonuç sırası doğrulandı; web ve Android paketleri üretildi. Push kullanıcıda.
+- 2026-11-30 – Aşama 7 tamamlandı; 14 araç profili, seçilebilir başlangıç aracı, kalıcı boya, sınıfa göre prosedürel gövde ve araca bağlı sürüş ayarları doğrulandı. Push kullanıcıda.

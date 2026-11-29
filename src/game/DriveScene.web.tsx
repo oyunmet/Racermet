@@ -36,6 +36,7 @@ export function DriveScene({
   cameraMode,
   track,
   raceActive,
+  vehicle,
 }: DriveSceneProps) {
   const [snapshot, setSnapshot] = useState<SceneSnapshot>({
     x: 0,
@@ -215,7 +216,7 @@ export function DriveScene({
           cx={snapshot.x}
           cy={snapshot.z}
           r={5}
-          fill={snapshot.nitroActive ? "#FFB547" : "#D64040"}
+          fill={snapshot.nitroActive ? "#FFB547" : vehicle.color}
           stroke="#FFF1D5"
           strokeWidth={1.4}
         />

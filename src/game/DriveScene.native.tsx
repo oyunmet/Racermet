@@ -2,6 +2,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber/native";
 import { Suspense, useMemo, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import * as THREE from "three";
+import type { VehicleBodyStyle } from "../data/vehicles";
 import type { DriveSceneProps } from "./driveSceneTypes";
 import { stepRaceField, type AiRacerState, type TrafficVehicleState } from "./ai/raceField";
 import { stepVehicleMotion } from "./physics/arcadePhysics";
@@ -91,8 +92,8 @@ function createBarrierGeometry(track: SplineTrack, side: -1 | 1): THREE.BufferGe
   return geometry;
 }
 
-function makeVehicleBody(): THREE.BufferGeometry {
-  const sections = [
+function makeVehicleBody(style: VehicleBodyStyle): THREE.BufferGeometry {
+  const baseSections = [
     { z: -1.85, width: 0.72, roof: 0.45, shoulder: 0.38 },
     { z: -1.45, width: 0.86, roof: 0.59, shoulder: 0.48 },
     { z: -0.92, width: 0.91, roof: 0.92, shoulder: 0.57 },
@@ -102,6 +103,15 @@ function makeVehicleBody(): THREE.BufferGeometry {
     { z: 1.62, width: 0.79, roof: 0.65, shoulder: 0.43 },
     { z: 1.85, width: 0.7, roof: 0.52, shoulder: 0.34 },
   ];
+  const widthFactor =
+    style === "muscle" ? 1.1 : style === "rally" ? 1.06 : style === "hyper" ? 0.94 : 1;
+  const roofFactor = style === "rally" ? 1.05 : style === "hyper" ? 0.9 : 1;
+  const sections = baseSections.map((section) => ({
+    ...section,
+    width: section.width * widthFactor,
+    roof: section.roof * roofFactor,
+    shoulder: style === "muscle" ? section.shoulder * 1.08 : section.shoulder,
+  }));
   const positions: number[] = [];
   const indices: number[] = [];
 
@@ -183,9 +193,17 @@ function Wheel({
 }
 
 function TulparPrototype(props: DriveSceneProps) {
-  const { motionRef, controlsRef, raceFieldRef, track } = props;
+  const { motionRef, controlsRef, raceFieldRef, track, vehicle } = props;
   const car = useRef<THREE.Group>(null);
-  const bodyGeometry = useMemo(makeVehicleBody, []);
+  const bodyGeometry = useMemo(() => makeVehicleBody(vehicle.bodyStyle), [vehicle.bodyStyle]);
+  const bodyScale: [number, number, number] =
+    vehicle.bodyStyle === "rally"
+      ? [1.08, 1.08, 1.06]
+      : vehicle.bodyStyle === "muscle"
+        ? [1.05, 0.96, 1.12]
+        : vehicle.bodyStyle === "hyper"
+          ? [1, 0.94, 1.05]
+          : [1, 1, 1];
 
   useFrame((_, delta) => {
     if (props.raceActive) {
@@ -222,10 +240,10 @@ function TulparPrototype(props: DriveSceneProps) {
   });
 
   return (
-    <group ref={car}>
+    <group ref={car} scale={bodyScale}>
       <mesh geometry={bodyGeometry} castShadow receiveShadow>
         <meshPhysicalMaterial
-          color="#C93235"
+          color={vehicle.color}
           metalness={0.64}
           roughness={0.25}
           clearcoat={0.95}
@@ -235,12 +253,39 @@ function TulparPrototype(props: DriveSceneProps) {
       </mesh>
       <mesh position={[0, 0.21, 0]} castShadow>
         <boxGeometry args={[1.62, 0.22, 3.45]} />
-        <meshStandardMaterial color="#8E2028" metalness={0.45} roughness={0.34} />
+        <meshStandardMaterial color={vehicle.secondaryColor} metalness={0.45} roughness={0.34} />
       </mesh>
       <mesh position={[0, 1.28, 0.04]} castShadow>
         <boxGeometry args={[1.12, 0.13, 0.92]} />
-        <meshPhysicalMaterial color="#92252B" metalness={0.52} roughness={0.25} clearcoat={0.8} />
+        <meshPhysicalMaterial
+          color={vehicle.secondaryColor}
+          metalness={0.52}
+          roughness={0.25}
+          clearcoat={0.8}
+        />
       </mesh>
+      {vehicle.bodyStyle === "muscle" && (
+        <mesh position={[0, 0.72, -0.42]}>
+          <boxGeometry args={[0.42, 0.14, 0.68]} />
+          <meshStandardMaterial color="#171D25" metalness={0.3} roughness={0.38} />
+        </mesh>
+      )}
+      {vehicle.bodyStyle === "rally" && (
+        <mesh position={[0, 1.42, -0.54]}>
+          <boxGeometry args={[1.18, 0.09, 0.13]} />
+          <meshStandardMaterial
+            color={vehicle.secondaryColor}
+            emissive="#E7D6A6"
+            emissiveIntensity={0.3}
+          />
+        </mesh>
+      )}
+      {vehicle.bodyStyle === "hyper" && (
+        <mesh position={[0, 0.56, 0.02]}>
+          <boxGeometry args={[0.05, 0.1, 2.8]} />
+          <meshStandardMaterial color={vehicle.secondaryColor} metalness={0.65} roughness={0.28} />
+        </mesh>
+      )}
       <mesh position={[0, 0.94, -0.79]} rotation={[0.48, 0, 0]}>
         <boxGeometry args={[1.02, 0.5, 0.065]} />
         <meshPhysicalMaterial color="#79AAB4" metalness={0.2} roughness={0.14} transparent opacity={0.76} />
@@ -298,7 +343,7 @@ function TulparPrototype(props: DriveSceneProps) {
       </mesh>
       <mesh position={[0, 1.03, 1.47]}>
         <boxGeometry args={[1.58, 0.09, 0.2]} />
-        <meshStandardMaterial color="#C93235" metalness={0.56} roughness={0.28} />
+        <meshStandardMaterial color={vehicle.color} metalness={0.56} roughness={0.28} />
       </mesh>
     </group>
   );

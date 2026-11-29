@@ -2,6 +2,15 @@ import { VEHICLE_PHYSICS, type SurfaceType } from "../constants/vehiclePhysics";
 
 export type DriveCameraMode = "chase" | "wide" | "hood";
 
+export type VehicleTuning = {
+  maxSpeedMps: number;
+  accelerationMultiplier: number;
+  brakingMultiplier: number;
+  gripMultiplier: number;
+  nitroMultiplier: number;
+  massKg: number;
+};
+
 export type VehicleMotionState = {
   x: number;
   z: number;
@@ -39,6 +48,7 @@ export type VehicleMotionState = {
   lapPulseSeconds: number;
   raceStarted: boolean;
   finished: boolean;
+  tuning: VehicleTuning;
 };
 
 export type DriveControls = {
@@ -62,7 +72,18 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-export function createVehicleMotion(): VehicleMotionState {
+const DEFAULT_VEHICLE_TUNING: VehicleTuning = {
+  maxSpeedMps: VEHICLE_PHYSICS.maxSpeedMps,
+  accelerationMultiplier: 1,
+  brakingMultiplier: 1,
+  gripMultiplier: 1,
+  nitroMultiplier: 1,
+  massKg: VEHICLE_PHYSICS.massKg,
+};
+
+export function createVehicleMotion(
+  tuning: Partial<VehicleTuning> = {},
+): VehicleMotionState {
   return {
     x: 0,
     z: 0,
@@ -100,6 +121,7 @@ export function createVehicleMotion(): VehicleMotionState {
     lapPulseSeconds: 0,
     raceStarted: false,
     finished: false,
+    tuning: { ...DEFAULT_VEHICLE_TUNING, ...tuning },
   };
 }
 

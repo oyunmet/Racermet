@@ -2,7 +2,7 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Aşama 6/14 tamamlandı. İstanbul – Boğaz Gecesi yarışında yedi AI rakip, sivil trafik, slipstream/yakın geçiş bonusları ve 8 kişilik sıralama çalışıyor. Araç seçimi ve sonraki kariyer özellikleri sırada.
+> **Geliştirme durumu:** Aşama 7/14 tamamlandı. İstanbul – Boğaz Gecesi yarışında yedi AI rakip, sivil trafik, 8 kişilik sıra ve seçilebilir araç profilleri çalışıyor. Sekiz bölge ve sonraki kariyer özellikleri sırada.
 
 ## Geliştirme ortamı
 
@@ -119,6 +119,14 @@ Slipstream ve yakın geçiş bonusları, Aşama 6'da AI ve trafik araçlarının
 - Sekiz yarışmacılı sıra göstergesi HUD, minimap ve sonuç ekranında yer alır.
 
 Web önizlemesi aynı yarışı etkileşimli 2B pist haritası olarak gösterir; native sürüş sahnesi prosedürel 3B araçları kullanır.
+
+## Aşama 7 araçlar ve garaj
+
+- Garajdan 14 kurgusal Türkçe isimli aracı incele; her profilde sınıf, çekiş, azami hız, ivme, fren, tutuş, nitro ve yıldızla açılma eşiği bulunur.
+- Tulpar Prototip başlangıçta açıktır. Diğer araçlar kariyer yıldızı gerektirir; yıldız kazanımı kariyer aşamasında eklenecektir.
+- Seçili araç ve altı renkli boya tercihi cihazda saklanır.
+- Coupe, muscle, rally ve hyper araç sınıfları farklı prosedürel gövde biçimi ve ayrıntı kullanır.
+- Seçilen aracın hız sınırı, ivme, fren, tutuş, nitro ve ağırlık değerleri sürüş fiziğine uygulanır.
 
 ## Kontroller ve ayarlar
 

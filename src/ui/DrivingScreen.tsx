@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Accelerometer } from "expo-sensors";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -9,10 +9,11 @@ import {
   Text,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { FpsCounter } from "../components/FpsCounter";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import { palette } from "../constants/palette";
+import { GARAGE_PAINTS, getVehicleById } from "../data/vehicles";
 import { DriveScene } from "../game/DriveScene";
 import { createRaceField, getPlayerRacePosition, type RaceFieldState } from "../game/ai/raceField";
 import { ISTANBUL_BOGAZ_GECESI } from "../game/track/istanbulBogazGecesi";
@@ -67,8 +68,10 @@ const CAMERA_OPTIONS: CameraOption[] = [
   { mode: "hood", label: "KAPUT" },
 ];
 
-function createInitialTrackMotion(): VehicleMotionState {
-  const motion = createVehicleMotion();
+function createInitialTrackMotion(
+  tuning: Parameters<typeof createVehicleMotion>[0],
+): VehicleMotionState {
+  const motion = createVehicleMotion(tuning);
   const start = sampleTrackAtDistance(ISTANBUL_BOGAZ_GECESI, 0);
   motion.x = start.x;
   motion.z = start.z;
@@ -110,7 +113,16 @@ function readDrivingTelemetry(
 
 export function DrivingScreen() {
   const router = useRouter();
-  const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion());
+  const routeParams = useLocalSearchParams<{ vehicleId?: string; vehicleColor?: string }>();
+  const vehicle = useMemo(() => {
+    const profile = getVehicleById(routeParams.vehicleId);
+    return GARAGE_PAINTS.includes(
+      routeParams.vehicleColor as (typeof GARAGE_PAINTS)[number],
+    )
+      ? { ...profile, color: routeParams.vehicleColor! }
+      : profile;
+  }, [routeParams.vehicleColor, routeParams.vehicleId]);
+  const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion(vehicle));
   const controlsRef = useRef<DriveControls>(createDriveControls());
   const raceFieldRef = useRef<RaceFieldState>(createRaceField());
   const neutralTilt = useRef<number | null>(null);
@@ -268,7 +280,7 @@ export function DrivingScreen() {
   };
 
   const startCountdown = () => {
-    motionRef.current = createInitialTrackMotion();
+    motionRef.current = createInitialTrackMotion(vehicle);
     controlsRef.current = createDriveControls();
     raceFieldRef.current = createRaceField();
     setTelemetry(readDrivingTelemetry(motionRef.current, raceFieldRef.current));
@@ -315,6 +327,7 @@ export function DrivingScreen() {
         cameraMode={cameraMode}
         track={ISTANBUL_BOGAZ_GECESI}
         raceActive={racePhase === "racing"}
+        vehicle={vehicle}
       />
       <View pointerEvents="box-none" style={styles.overlay}>
         <View style={styles.topBar}>
@@ -333,7 +346,9 @@ export function DrivingScreen() {
             <View>
               <Text style={styles.trackTitle}>{ISTANBUL_BOGAZ_GECESI.name}</Text>
               <Text style={styles.trackSubtitle}>
-                {telemetry.airborne ? "HAVADA" : SURFACE_PROFILES[telemetry.surface].label}
+                {`${vehicle.name} · ${
+                  telemetry.airborne ? "HAVADA" : SURFACE_PROFILES[telemetry.surface].label
+                }`}
               </Text>
             </View>
           </View>
@@ -381,13 +396,16 @@ export function DrivingScreen() {
                 <Text style={styles.speedUnit}>KM/S</Text>
               </View>
             </View>
-            <AnalogSpeedometer speedKmh={telemetry.speedKmh} maxKmh={52 * 3.6} />
+            <AnalogSpeedometer
+              speedKmh={telemetry.speedKmh}
+              maxKmh={vehicle.maxSpeedMps * 3.6}
+            />
           </View>
           <View style={styles.speedTrack}>
             <View
               style={[
                 styles.speedFill,
-                { width: `${Math.min((telemetry.speedKmh / (52 * 3.6)) * 100, 100)}%` },
+                { width: `${Math.min((telemetry.speedKmh / (vehicle.maxSpeedMps * 3.6)) * 100, 100)}%` },
               ]}
             />
           </View>

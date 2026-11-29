@@ -1,13 +1,29 @@
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { FpsCounter } from "../components/FpsCounter";
 import { TulparMark } from "../components/TulparMark";
 import { palette } from "../constants/palette";
 import { GameScene } from "../game/GameScene";
+import { loadGarageSelection } from "../store/garage";
 
 export function LandingScreen() {
   const router = useRouter();
+  const [garageWarning, setGarageWarning] = useState<string | null>(null);
+
+  const startDrive = async () => {
+    try {
+      const selection = await loadGarageSelection();
+      router.push({
+        pathname: "/drive",
+        params: { vehicleId: selection.vehicleId, vehicleColor: selection.color },
+      });
+    } catch {
+      setGarageWarning("Garaj kaydı okunamadı; başlangıç aracıyla devam ediliyor.");
+      router.push("/drive");
+    }
+  };
 
   return (
     <View style={styles.screen}>
@@ -50,12 +66,20 @@ export function LandingScreen() {
         </View>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push("/drive")}
+          onPress={() => void startDrive()}
           style={({ pressed }) => [styles.driveButton, pressed && styles.driveButtonPressed]}
         >
           <Text style={styles.driveButtonText}>SÜRÜŞÜ BAŞLAT</Text>
           <Text style={styles.driveButtonArrow}>→</Text>
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/garage")}
+          style={({ pressed }) => [styles.garageButton, pressed && styles.driveButtonPressed]}
+        >
+          <Text style={styles.garageButtonText}>GARAJ · 14 ARAÇ</Text>
+        </Pressable>
+        {garageWarning && <Text style={styles.garageWarning}>{garageWarning}</Text>}
       </View>
 
       <View style={styles.bottomBar}>
@@ -247,6 +271,29 @@ const styles = StyleSheet.create({
   driveButtonPressed: {
     opacity: 0.76,
     transform: [{ scale: 0.98 }],
+  },
+  garageButton: {
+    alignItems: "center",
+    alignSelf: "flex-start",
+    backgroundColor: "rgba(13, 22, 37, 0.84)",
+    borderColor: "rgba(242, 210, 139, 0.3)",
+    borderRadius: 12,
+    borderWidth: 1,
+    justifyContent: "center",
+    marginTop: 9,
+    minHeight: 40,
+    paddingHorizontal: 18,
+  },
+  garageButtonText: {
+    color: palette.goldLight,
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+  },
+  garageWarning: {
+    color: "#F0B98E",
+    fontSize: 9,
+    marginTop: 6,
   },
   bottomBar: {
     alignItems: "flex-end",
