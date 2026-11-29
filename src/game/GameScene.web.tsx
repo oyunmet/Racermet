@@ -1,0 +1,96 @@
+import { StyleSheet, View } from "react-native";
+import { palette } from "../constants/palette";
+
+const skyline = [
+  { left: "7%", width: 42, height: 58 },
+  { left: "15%", width: 76, height: 87 },
+  { left: "26%", width: 48, height: 68 },
+  { left: "37%", width: 92, height: 104 },
+  { left: "53%", width: 52, height: 74 },
+  { left: "66%", width: 80, height: 90 },
+  { left: "81%", width: 44, height: 64 },
+];
+
+export function GameScene() {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View style={styles.skyGlow} />
+      <View style={styles.sun} />
+      <View style={styles.bridgeDeck} />
+      <View style={styles.horizon} />
+      <View style={styles.floor} />
+      {skyline.map((building, index) => (
+        <View
+          key={`${building.left}-${index}`}
+          style={[
+            styles.building,
+            {
+              bottom: "34%",
+              height: building.height,
+              left: building.left as `${number}%`,
+              width: building.width,
+            },
+          ]}
+        />
+      ))}
+      <View style={styles.grid} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  skyGlow: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "#101D30",
+  },
+  sun: {
+    alignSelf: "center",
+    backgroundColor: "rgba(216, 170, 85, 0.34)",
+    borderColor: "rgba(242, 210, 139, 0.46)",
+    borderRadius: 160,
+    borderWidth: 1,
+    height: 310,
+    position: "absolute",
+    top: "8%",
+    width: 310,
+  },
+  bridgeDeck: {
+    backgroundColor: "#263246",
+    height: 3,
+    left: "7%",
+    opacity: 0.7,
+    position: "absolute",
+    right: "7%",
+    top: "58%",
+  },
+  building: {
+    backgroundColor: "#111B2A",
+    borderTopLeftRadius: 5,
+    borderTopRightRadius: 5,
+    opacity: 0.9,
+    position: "absolute",
+  },
+  horizon: {
+    backgroundColor: "#263246",
+    height: 1,
+    left: 0,
+    opacity: 0.7,
+    position: "absolute",
+    right: 0,
+    top: "66%",
+  },
+  floor: {
+    backgroundColor: "#090F1A",
+    bottom: 0,
+    height: "34%",
+    left: 0,
+    position: "absolute",
+    right: 0,
+  },
+  grid: {
+    ...StyleSheet.absoluteFill,
+    borderColor: "rgba(216, 170, 85, 0.1)",
+    borderTopWidth: 1,
+    opacity: 0.8,
+  },
+});
