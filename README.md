@@ -2,13 +2,14 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Aşama 4/14 tamamlandı. İstanbul – Boğaz Gecesi pistinde spline tabanlı sürüş, bariyerler ve üç turluk yarış sayacı çalışıyor. Yarış akışı, öğretici, rakipler ve kariyer özellikleri sonraki aşamalarda eklenecek.
+> **Geliştirme durumu:** Aşama 5/14 tamamlandı. İstanbul – Boğaz Gecesi yarışında üç tur, ilk sürüş öğreticisi, geri sayım, duraklatma ve sonuç ekranı çalışıyor. AI rakipler, trafik ve kariyer özellikleri sonraki aşamalarda eklenecek.
 
 ## Geliştirme ortamı
 
 - Expo SDK 58
 - React Native 0.88
 - Node.js 24 (Expo/React Native çalışma zamanı gereksinimi)
+- AsyncStorage 2.2 (ilk sürüş öğreticisi ilerlemesini saklar)
 - TypeScript (strict)
 - Native 3B: Three.js, React Three Fiber ve Expo GL
 - Ekran yönü: yatay
@@ -101,6 +102,14 @@ oyun içi rakip/trafik bağlantısı AI ve trafik aşamasında eklenecektir.
 - Pist mesafesine bağlı sürüş fiziği, ıslak asfalt bölümü ve bariyer çarpışma/hasarı
 - HUD'da tur, geçen tur süresi, en iyi tur, kontrol noktası ve yarış bitişi
 - Kontroller: Aşama 2'de listelenen gaz, fren, yön, el freni, nitro ve kamera seçenekleri
+
+## Aşama 5 yarış akışı ve HUD
+
+- İlk sürüşte dört adımlı, atlanabilir kontroller/drift/nitro öğreticisi; tamamlanma bilgisi cihazda saklanır.
+- 3-2-1-başla geri sayımı boyunca sürüş girdileri kilitlidir.
+- Native HUD'da analog ve dijital hız, pist minimap'i, tur, süre, en iyi tur, kontrol noktası ve sıra bilgisi.
+- Web fallback'te tam pist görünümü; klavye ve dokunmatik sürüş kontrolleri.
+- Yarış duraklatma/devam, yarış baştan başlatma ve toplam süre/en iyi tur/drift/hasar sonuç ekranı.
 
 ## Kontroller ve ayarlar
 

@@ -181,16 +181,19 @@ function Wheel({
   );
 }
 
-function TulparPrototype({ motionRef, controlsRef, track }: DriveSceneProps) {
+function TulparPrototype(props: DriveSceneProps) {
+  const { motionRef, controlsRef, track } = props;
   const car = useRef<THREE.Group>(null);
   const bodyGeometry = useMemo(makeVehicleBody, []);
 
   useFrame((_, delta) => {
-    let remaining = Math.min(delta, 0.12);
-    while (remaining > 0) {
-      const step = Math.min(remaining, VEHICLE_FIXED_STEP_SECONDS);
-      stepVehicleMotion(motionRef.current, controlsRef.current, step, track);
-      remaining -= step;
+    if (props.raceActive) {
+      let remaining = Math.min(delta, 0.12);
+      while (remaining > 0) {
+        const step = Math.min(remaining, VEHICLE_FIXED_STEP_SECONDS);
+        stepVehicleMotion(motionRef.current, controlsRef.current, step, track);
+        remaining -= step;
+      }
     }
 
     const motion = motionRef.current;

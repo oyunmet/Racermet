@@ -16,7 +16,7 @@ type SceneSnapshot = {
   surface: keyof typeof SURFACE_PROFILES;
 };
 
-export function DriveScene({ motionRef, controlsRef, cameraMode, track }: DriveSceneProps) {
+export function DriveScene({ motionRef, controlsRef, cameraMode, track, raceActive }: DriveSceneProps) {
   const [snapshot, setSnapshot] = useState<SceneSnapshot>({
     x: 0,
     z: 0,
@@ -39,7 +39,7 @@ export function DriveScene({ motionRef, controlsRef, cameraMode, track }: DriveS
     let accumulator = 0;
 
     const tick = (time: number) => {
-      if (previousTime > 0) {
+      if (raceActive && previousTime > 0) {
         accumulator += Math.min((time - previousTime) / 1000, 0.1);
         while (accumulator >= VEHICLE_FIXED_STEP_SECONDS) {
           stepVehicleMotion(
@@ -62,6 +62,8 @@ export function DriveScene({ motionRef, controlsRef, cameraMode, track }: DriveS
           });
           lastPaint = time;
         }
+      } else if (!raceActive) {
+        accumulator = 0;
       }
       previousTime = time;
       frame = requestAnimationFrame(tick);
@@ -69,7 +71,7 @@ export function DriveScene({ motionRef, controlsRef, cameraMode, track }: DriveS
 
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [controlsRef, motionRef, track]);
+  }, [controlsRef, motionRef, raceActive, track]);
 
   const mapSpan = cameraMode === "hood" ? 360 : cameraMode === "wide" ? 860 : 640;
   const viewBox = `${snapshot.x - mapSpan / 2} ${snapshot.z - mapSpan / 2} ${mapSpan} ${mapSpan}`;

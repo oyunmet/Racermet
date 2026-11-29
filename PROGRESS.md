@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-29 23:38 Europe/Istanbul
-Genel durum: Aşama 4/14 – %29 (GitHub push bekliyor)
+Son güncelleme: 2026-11-29 23:45 Europe/Istanbul
+Genel durum: Aşama 5/14 – %36
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -8,8 +8,8 @@ Genel durum: Aşama 4/14 – %29 (GitHub push bekliyor)
 | 1 | Proje iskeleti, Expo kurulumu, landscape, boş 3D sahne, FPS, TULPAR kimliği | Tamamlandı | Web önizlemesi ve Android JS paketi doğrulandı |
 | 2 | Tulpar Prototip aracı, kamera ve temel kontroller | Tamamlandı | Native 3B model, üç kamera, sürüş kontrolleri ve web deneme alanı doğrulandı |
 | 3 | Arcade-sim fizik motoru | Tamamlandı | Motor/vites, yüzey tutuşu, drift/nitro, çarpışma/hasar, süspansiyon ve atlayış doğrulandı |
-| 4 | Spline pist, İstanbul rotası ve tur sayacı | Tamamlandı | Yerelde commit edildi; push, Replit GitHub bağlantısı kesik olduğu için bekliyor |
-| 5 | HUD, yarış akışı, sonuç ekranı ve öğretici | Bekliyor | — |
+| 4 | Spline pist, İstanbul rotası ve tur sayacı | Tamamlandı | 1.164 m kapalı spline, 3 tur, kontrol noktaları, bariyerler ve HUD doğrulandı; kullanıcı tarafından GitHub'a gönderildi |
+| 5 | HUD, yarış akışı, sonuç ekranı ve öğretici | Tamamlandı | İlk açılış öğreticisi, 3-2-1 geri sayım, minimap, duraklatma ve sonuç ekranı doğrulandı |
 | 6 | AI rakipler ve sivil trafik | Bekliyor | — |
 | 7 | 14 araç ve özelleştirme altyapısı | Bekliyor | — |
 | 8 | 8 bölge/pist, hava ve gün-gece döngüsü | Bekliyor | — |
@@ -21,13 +21,12 @@ Genel durum: Aşama 4/14 – %29 (GitHub push bekliyor)
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Bekliyor | — |
 
 ## Şu An Yapılan
-Aşama 4 yerelde tamamlandı ve commit edildi. İstanbul – Boğaz Gecesi rotası sürüş ekranına bağlandı; kapalı spline, 3 tur, kerb/bariyer, yüzey bölgesi, kontrol noktası, tur süreleri ve bitiş HUD'u çalışıyor. GitHub push'u, Replit GitHub bağlantısı kesik olduğu için tamamlanamadı.
+Aşama 5 yerelde tamamlandı. Öğretici tamamlanma bilgisi AsyncStorage'da saklanıyor; 3-2-1 geri sayımı, yarışta duraklatma/devam, yeniden başlatma, native minimap ve sonuç özeti çalışıyor. GitHub push'unu kullanıcı yapar.
 
 ## Sıradaki Adım
-1. Replit'te GitHub bağlantısını yeniden yetkilendir ve Aşama 4 commit'ini push et.
-2. Push tamamlanınca Aşama 5'te minimap, geri sayım ve yarış olaylarını ekle.
-3. Yarış duraklatma, sonuç ekranı ve yeniden başlatma akışını uygula.
-4. İlk sürüş öğreticisini kontroller ve drift/nitro adımlarıyla bağla.
+1. Aşama 5 commit'ini GitHub'a gönder.
+2. Sonra Aşama 6'da yedi AI rakip ve sivil trafik davranışlarını ekle.
+3. Yarış çizgisi takibi, sollama/savunma ve trafik çarpışmalarını pist fiziğine bağla.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -52,12 +51,15 @@ Aşama 4 yerelde tamamlandı ve commit edildi. İstanbul – Boğaz Gecesi rotas
 - Native 3B ile web fallback pist çizgisi, başlangıç çizgisi, kerbler, bariyerler, köprü ve şehir siluetleri.
 - Sürüş fiziği piste bağlandı; ıslak yol bölümü, bariyer çarpışması/hasarı, tur süresi, en iyi tur ve yarış bitişi.
 - Pist oluşturucu geçersiz yol genişliği, tur sayısı, yüzey aralığı ve rampa girdilerini açık hata ile reddeder.
+- İlk sürüş öğreticisi, AsyncStorage tamamlanma kaydı, 3-2-1/başla geri sayımı ve yarış kontrollerinin kilidi.
+- Native sürüş HUD'unda pist minimap'i ve analog/dijital hız göstergesi; web fallback'te tam pist haritası.
+- Duraklat/devam/yeniden başlat akışı ve bitiş sonuçları: toplam süre, en iyi tur, drift puanı ve hasar.
+- Tur, yarış toplam süresi, yarış bitişi ve bitiş sonrası frenleme için sabit adımlı fizik senaryosu doğrulandı.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
 - Native 3B görünüm Expo Go ile gerçek cihazda henüz doğrulanmadı.
-- Yarış duraklatma/sonuç ekranı, minimap ve öğretici Aşama 5'te geliştirilecek.
-- Aşama 4 yerel commit'i GitHub'a push edilemedi; Replit GitHub yetkilendirmesi yeniden bağlanmalı.
+- AI rakipler, trafik ve gerçek sıralama Aşama 6'da eklenecek; mevcut tek araçlı denemede sıra 1/1 gösterilir.
 - Web önizlemesi 3B yerine etkileşimli 2B sürüş fallback'i gösterir.
 - Slipstream ve yakın geçiş bonusları fizik girdisi olarak hazır; rakip/trafik kaynağı Aşama 6'da bağlanacak.
 
@@ -71,6 +73,7 @@ Aşama 4 yerelde tamamlandı ve commit edildi. İstanbul – Boğaz Gecesi rotas
 - Fizik ayarları `src/constants/vehiclePhysics.ts` içinde; oyun döngüsü 60 Hz sabit adımlı arcade-sim integrasyonuyla çalışır.
 - Araç çarpışma tepkisi fizik modülünde bağımsızdır; AI/trafik gövdeleri eklendiğinde ortak kullanılabilir.
 - Kapalı spline mesafesi tek yarış ilerleme kaynağıdır; fizik, yüzey seçimi, kontrol noktaları ve tur hesabı aynı kümülatif mesafeyi kullanır.
+- AsyncStorage'ın Expo SDK 58 uyumlu 2.2.0 sürümü ilk sürüş öğreticisinin tamamlanma bilgisini kalıcı tutar.
 
 ## Önemli Dosyalar
 | Yol | Görevi |
@@ -82,6 +85,9 @@ Aşama 4 yerelde tamamlandı ve commit edildi. İstanbul – Boğaz Gecesi rotas
 | `src/game/DriveScene.web.tsx` | Etkileşimli web sürüş fallback'i |
 | `src/game/track/splineTrack.ts` | Kapalı spline, pist örnekleme, yüzey ve bariyer sınırları |
 | `src/game/track/istanbulBogazGecesi.ts` | İstanbul rotası, kontrol noktaları ve yüzey/rampa tanımı |
+| `src/ui/TrackMinimap.tsx` | Native HUD pist haritası |
+| `src/ui/RaceOverlays.tsx` | Öğretici, geri sayım, duraklatma ve sonuç ekranı |
+| `src/ui/AnalogSpeedometer.tsx` | HUD analog hız göstergesi |
 | `src/game/vehicleMotion.ts` | Temel hareket modeli ve sürüş girdileri |
 | `src/game/physics/arcadePhysics.ts` | Motor, vites, tutuş, drift, nitro ve çarpışma hesapları |
 | `src/constants/vehiclePhysics.ts` | Ayarlanabilir araç fiziği ve yüzey profilleri |
@@ -105,3 +111,4 @@ Aşama 4 yerelde tamamlandı ve commit edildi. İstanbul – Boğaz Gecesi rotas
 - 2026-11-29 – Aşama 2 tamamlandı; prosedürel araç, sürüş alanı, kamera ve kontroller eklendi, web ve Android paketleri doğrulandı.
 - 2026-11-29 – Aşama 3 tamamlandı; otomatik şanzıman, yüzey fiziği, drift/nitro, çarpışma/hasar, süspansiyon ve atlayış doğrulandı.
 - 2026-11-29 – Aşama 4 tamamlandı; İstanbul spline pisti, bariyer/kerb çarpışması, 3 tur ve tur süreleri uygulandı, TypeScript ve fizik senaryoları geçti.
+- 2026-11-29 – Aşama 5 tamamlandı; ilk sürüş öğreticisi, geri sayım, minimap, duraklatma, yeniden başlatma ve yarış sonuçları doğrulandı.

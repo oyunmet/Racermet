@@ -31,6 +31,7 @@ export type VehicleMotionState = {
   distanceAlongTrack: number;
   lateralOffset: number;
   lapTimeSeconds: number;
+  raceTimeSeconds: number;
   bestLapTimeSeconds: number | null;
   lapsCompleted: number;
   trackProgress: number;
@@ -91,6 +92,7 @@ export function createVehicleMotion(): VehicleMotionState {
     distanceAlongTrack: 0,
     lateralOffset: 0,
     lapTimeSeconds: 0,
+    raceTimeSeconds: 0,
     bestLapTimeSeconds: null,
     lapsCompleted: 0,
     trackProgress: 0,

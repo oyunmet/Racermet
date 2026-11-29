@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Accelerometer } from "expo-sensors";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
@@ -16,6 +17,10 @@ import { DriveScene } from "../game/DriveScene";
 import { ISTANBUL_BOGAZ_GECESI } from "../game/track/istanbulBogazGecesi";
 import { sampleTrackAtDistance } from "../game/track/splineTrack";
 import type { DriveCameraMode } from "../game/vehicleMotion";
+import { AnalogSpeedometer } from "./AnalogSpeedometer";
+import { RaceOverlays, type RacePhase } from "./RaceOverlays";
+import { TrackMinimap } from "./TrackMinimap";
+import { formatRaceTime } from "../utils/formatRaceTime";
 import {
   clamp,
   createDriveControls,
@@ -44,7 +49,13 @@ type DrivingTelemetry = {
   checkpointIndex: number;
   lapPulseSeconds: number;
   finished: boolean;
+  raceTimeSeconds: number;
+  x: number;
+  z: number;
+  heading: number;
 };
+
+const TUTORIAL_STORAGE_KEY = "tulpar:first-drive-tutorial:v1";
 
 const CAMERA_OPTIONS: CameraOption[] = [
   { mode: "chase", label: "TAKİP" },
@@ -61,11 +72,30 @@ function createInitialTrackMotion(): VehicleMotionState {
   return motion;
 }
 
-function formatRaceTime(seconds: number | null): string {
-  if (seconds === null) return "--:--.--";
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds - minutes * 60;
-  return `${String(minutes).padStart(2, "0")}:${remainingSeconds.toFixed(2).padStart(5, "0")}`;
+function readDrivingTelemetry(motion: VehicleMotionState): DrivingTelemetry {
+  return {
+    speedKmh: Math.round(motion.speedMps * 3.6),
+    rpm: Math.round(motion.rpm),
+    gear: motion.gear,
+    nitroCharge: motion.nitroCharge,
+    nitroActive: motion.nitroActive,
+    driftScore: motion.driftScore,
+    driftCombo: motion.driftCombo,
+    drifting: motion.drifting,
+    damage: motion.damage,
+    surface: motion.surface,
+    airborne: motion.airborne,
+    lapsCompleted: motion.lapsCompleted,
+    lapTimeSeconds: motion.lapTimeSeconds,
+    bestLapTimeSeconds: motion.bestLapTimeSeconds,
+    checkpointIndex: motion.checkpointIndex,
+    lapPulseSeconds: motion.lapPulseSeconds,
+    finished: motion.finished,
+    raceTimeSeconds: motion.raceTimeSeconds,
+    x: motion.x,
+    z: motion.z,
+    heading: motion.heading,
+  };
 }
 
 export function DrivingScreen() {
@@ -73,52 +103,72 @@ export function DrivingScreen() {
   const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion());
   const controlsRef = useRef<DriveControls>(createDriveControls());
   const neutralTilt = useRef<number | null>(null);
-  const [telemetry, setTelemetry] = useState<DrivingTelemetry>({
-    speedKmh: 0,
-    rpm: 900,
-    gear: 1,
-    nitroCharge: 1,
-    nitroActive: false,
-    driftScore: 0,
-    driftCombo: 1,
-    drifting: false,
-    damage: 0,
-    surface: "asphalt",
-    airborne: false,
-    lapsCompleted: 0,
-    lapTimeSeconds: 0,
-    bestLapTimeSeconds: null,
-    checkpointIndex: 0,
-    lapPulseSeconds: 0,
-    finished: false,
-  });
+  const controlsActiveRef = useRef(false);
+  const [telemetry, setTelemetry] = useState(() => readDrivingTelemetry(motionRef.current));
+  const [racePhase, setRacePhase] = useState<RacePhase>("tutorial");
+  const [countdownValue, setCountdownValue] = useState<number | null>(3);
+  const [tutorialStep, setTutorialStep] = useState(0);
+  const [tutorialStorageWarning, setTutorialStorageWarning] = useState<string | null>(null);
   const [tiltEnabled, setTiltEnabled] = useState(false);
   const [cameraIndex, setCameraIndex] = useState(0);
   const currentCamera = CAMERA_OPTIONS[cameraIndex] ?? { mode: "chase" as const, label: "TAKİP" };
   const cameraMode = currentCamera.mode;
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      const motion = motionRef.current;
-      setTelemetry({
-        speedKmh: Math.round(motion.speedMps * 3.6),
-        rpm: Math.round(motion.rpm),
-        gear: motion.gear,
-        nitroCharge: motion.nitroCharge,
-        nitroActive: motion.nitroActive,
-        driftScore: motion.driftScore,
-        driftCombo: motion.driftCombo,
-        drifting: motion.drifting,
-        damage: motion.damage,
-        surface: motion.surface,
-        airborne: motion.airborne,
-        lapsCompleted: motion.lapsCompleted,
-        lapTimeSeconds: motion.lapTimeSeconds,
-        bestLapTimeSeconds: motion.bestLapTimeSeconds,
-        checkpointIndex: motion.checkpointIndex,
-        lapPulseSeconds: motion.lapPulseSeconds,
-        finished: motion.finished,
+    let active = true;
+    AsyncStorage.getItem(TUTORIAL_STORAGE_KEY)
+      .then((completed) => {
+        if (!active) return;
+        setRacePhase(completed === "complete" ? "countdown" : "tutorial");
+      })
+      .catch(() => {
+        if (!active) return;
+        setRacePhase("tutorial");
+        setTutorialStorageWarning(
+          "Öğretici durumu okunamadı; yarış başlayacak ancak tamamlanma bilgisi saklanmayabilir.",
+        );
       });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (racePhase !== "countdown" || countdownValue === null) return;
+
+    const timer = setTimeout(() => {
+      if (countdownValue > 0) {
+        setCountdownValue(countdownValue - 1);
+        return;
+      }
+      motionRef.current.raceStarted = true;
+      setCountdownValue(null);
+      setRacePhase("racing");
+    }, countdownValue === 0 ? 700 : 1000);
+
+    return () => clearTimeout(timer);
+  }, [countdownValue, racePhase]);
+
+  useEffect(() => {
+    controlsActiveRef.current = racePhase === "racing";
+    if (controlsActiveRef.current) return;
+    controlsRef.current.left = false;
+    controlsRef.current.right = false;
+    controlsRef.current.throttle = false;
+    controlsRef.current.brake = false;
+    controlsRef.current.handbrake = false;
+    controlsRef.current.nitro = false;
+    controlsRef.current.tilt = 0;
+  }, [racePhase]);
+
+  useEffect(() => {
+    if (telemetry.finished) setRacePhase("finished");
+  }, [telemetry.finished]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTelemetry(readDrivingTelemetry(motionRef.current));
     }, 100);
     return () => clearInterval(interval);
   }, []);
@@ -173,7 +223,7 @@ export function DrivingScreen() {
       const control = keyMap[key];
       if (!control) return;
       event.preventDefault();
-      controlsRef.current[control] = pressed;
+      if (controlsActiveRef.current) controlsRef.current[control] = pressed;
     };
     const down = (event: KeyboardEvent) => setKey(event, true);
     const up = (event: KeyboardEvent) => setKey(event, false);
@@ -198,9 +248,43 @@ export function DrivingScreen() {
   }, []);
 
   const setButton = (button: DriveButton, pressed: boolean) => {
+    if (!controlsActiveRef.current) return;
     controlsRef.current[button] = pressed;
   };
 
+  const startCountdown = () => {
+    motionRef.current = createInitialTrackMotion();
+    controlsRef.current = createDriveControls();
+    setTelemetry(readDrivingTelemetry(motionRef.current));
+    setCountdownValue(3);
+    setRacePhase("countdown");
+  };
+
+  const completeTutorial = () => {
+    setTutorialStorageWarning(null);
+    void AsyncStorage.setItem(TUTORIAL_STORAGE_KEY, "complete").catch(() => {
+      setTutorialStorageWarning(
+        "Öğretici tamamlandı ancak bu cihazda kaydedilemedi; sonraki girişte yeniden gösterilebilir.",
+      );
+    });
+    startCountdown();
+  };
+
+  const advanceTutorial = () => {
+    if (tutorialStep >= 3) {
+      completeTutorial();
+      return;
+    }
+    setTutorialStep((current) => current + 1);
+  };
+
+  const restartRace = () => {
+    setTutorialStep(0);
+    startCountdown();
+  };
+
+  const pauseRace = () => setRacePhase("paused");
+  const resumeRace = () => setRacePhase("racing");
   const nextCamera = () => {
     setCameraIndex((current) => (current + 1) % CAMERA_OPTIONS.length);
   };
@@ -213,6 +297,7 @@ export function DrivingScreen() {
         controlsRef={controlsRef}
         cameraMode={cameraMode}
         track={ISTANBUL_BOGAZ_GECESI}
+        raceActive={racePhase === "racing"}
       />
       <View pointerEvents="box-none" style={styles.overlay}>
         <View style={styles.topBar}>
@@ -236,6 +321,18 @@ export function DrivingScreen() {
             </View>
           </View>
 
+          {racePhase === "racing" && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Yarışı duraklat"
+              onPress={pauseRace}
+              style={({ pressed }) => [styles.pauseButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.pauseSymbol}>Ⅱ</Text>
+              <Text style={styles.pauseText}>DURAKLAT</Text>
+            </Pressable>
+          )}
+
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Kamera açısını değiştir"
@@ -247,11 +344,25 @@ export function DrivingScreen() {
           </Pressable>
         </View>
 
+        {Platform.OS !== "web" && (
+          <TrackMinimap
+            track={ISTANBUL_BOGAZ_GECESI}
+            x={telemetry.x}
+            z={telemetry.z}
+            heading={telemetry.heading}
+          />
+        )}
+
         <View style={styles.speedPanel}>
-          <Text style={styles.speedLabel}>HIZ</Text>
-          <View style={styles.speedValueRow}>
-            <Text style={styles.speedValue}>{String(telemetry.speedKmh).padStart(3, "0")}</Text>
-            <Text style={styles.speedUnit}>KM/S</Text>
+          <View style={styles.speedGaugeRow}>
+            <View>
+              <Text style={styles.speedLabel}>HIZ</Text>
+              <View style={styles.speedValueRow}>
+                <Text style={styles.speedValue}>{String(telemetry.speedKmh).padStart(3, "0")}</Text>
+                <Text style={styles.speedUnit}>KM/S</Text>
+              </View>
+            </View>
+            <AnalogSpeedometer speedKmh={telemetry.speedKmh} maxKmh={52 * 3.6} />
           </View>
           <View style={styles.speedTrack}>
             <View
@@ -314,6 +425,10 @@ export function DrivingScreen() {
                 : Math.min(telemetry.checkpointIndex, ISTANBUL_BOGAZ_GECESI.checkpoints.length)}
               /{ISTANBUL_BOGAZ_GECESI.checkpoints.length}
             </Text>
+            <View style={styles.positionRow}>
+              <Text style={styles.raceMetaLabel}>SIRA</Text>
+              <Text style={styles.raceTime}>1 / 1</Text>
+            </View>
           </View>
           {Platform.OS === "web" ? (
             <View style={styles.helpChip}>
@@ -399,6 +514,23 @@ export function DrivingScreen() {
           </View>
         </View>
       </View>
+      <RaceOverlays
+        phase={racePhase}
+        countdownValue={countdownValue}
+        tutorialStep={tutorialStep}
+        tutorialStorageWarning={tutorialStorageWarning}
+        summary={{
+          raceTimeSeconds: telemetry.raceTimeSeconds,
+          bestLapTimeSeconds: telemetry.bestLapTimeSeconds,
+          driftScore: telemetry.driftScore,
+          damage: telemetry.damage,
+        }}
+        onTutorialNext={advanceTutorial}
+        onTutorialSkip={completeTutorial}
+        onResume={resumeRace}
+        onRestart={restartRace}
+        onMenu={() => router.back()}
+      />
     </View>
   );
 }
@@ -542,6 +674,29 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
     marginTop: 3,
   },
+  pauseButton: {
+    alignItems: "center",
+    backgroundColor: "rgba(8, 13, 24, 0.76)",
+    borderColor: "rgba(242, 210, 139, 0.25)",
+    borderRadius: 13,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 6,
+    height: 45,
+    justifyContent: "center",
+    paddingHorizontal: 10,
+  },
+  pauseSymbol: {
+    color: palette.goldLight,
+    fontSize: 14,
+    fontWeight: "900",
+  },
+  pauseText: {
+    color: palette.cream,
+    fontSize: 7,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+  },
   speedPanel: {
     alignSelf: "flex-start",
     backgroundColor: "rgba(8, 13, 24, 0.72)",
@@ -553,7 +708,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     position: "absolute",
     top: 78,
-    width: 164,
+    width: 188,
+  },
+  speedGaugeRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
   speedLabel: {
     color: palette.muted,
@@ -710,6 +870,15 @@ const styles = StyleSheet.create({
     letterSpacing: 1.1,
     marginTop: 5,
     textAlign: "right",
+  },
+  positionRow: {
+    alignItems: "center",
+    borderTopColor: "rgba(242, 210, 139, 0.14)",
+    borderTopWidth: 1,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 5,
+    paddingTop: 5,
   },
   helpChip: {
     backgroundColor: "rgba(8, 13, 24, 0.72)",

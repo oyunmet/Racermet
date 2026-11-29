@@ -1,0 +1,303 @@
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { palette } from "../constants/palette";
+import { formatRaceTime } from "../utils/formatRaceTime";
+
+export type RacePhase = "tutorial" | "countdown" | "racing" | "paused" | "finished";
+
+type RaceSummary = {
+  raceTimeSeconds: number;
+  bestLapTimeSeconds: number | null;
+  driftScore: number;
+  damage: number;
+};
+
+type RaceOverlaysProps = {
+  phase: RacePhase;
+  countdownValue: number | null;
+  tutorialStep: number;
+  tutorialStorageWarning: string | null;
+  summary: RaceSummary;
+  onTutorialNext: () => void;
+  onTutorialSkip: () => void;
+  onResume: () => void;
+  onRestart: () => void;
+  onMenu: () => void;
+};
+
+const TUTORIAL_STEPS = [
+  {
+    kicker: "SÜRÜŞ OKULU · 1 / 4",
+    title: "Yönünü seç",
+    body: "Sola ve sağa dönüş için ekrandaki okları kullan. Bilgisayarda A ve D tuşları da çalışır.",
+  },
+  {
+    kicker: "SÜRÜŞ OKULU · 2 / 4",
+    title: "Hızını ayarla",
+    body: "Gazla hızlan, frenle yavaşla. Web önizlemesinde W / ↑ gaz, S / ↓ fren görevini görür.",
+  },
+  {
+    kicker: "SÜRÜŞ OKULU · 3 / 4",
+    title: "Virajda kaydır",
+    body: "Hızlı bir virajda el frenini tutup direksiyonu çevirerek drift başlat; komboyu korudukça puanın artar.",
+  },
+  {
+    kicker: "SÜRÜŞ OKULU · 4 / 4",
+    title: "Nitroyu doğru anda kullan",
+    body: "Nitro kısa süreli hız kazandırır. Drift ve temiz sürüş bonusları nitro çubuğunu yeniden doldurur.",
+  },
+] as const;
+
+export function RaceOverlays({
+  phase,
+  countdownValue,
+  tutorialStep,
+  tutorialStorageWarning,
+  summary,
+  onTutorialNext,
+  onTutorialSkip,
+  onResume,
+  onRestart,
+  onMenu,
+}: RaceOverlaysProps) {
+  if (phase === "racing") return null;
+
+  if (phase === "countdown") {
+    return (
+      <View pointerEvents="none" style={styles.countdownLayer}>
+        <View style={styles.countdownBadge}>
+          <Text style={styles.countdownText}>{countdownValue === 0 ? "BAŞLA" : countdownValue}</Text>
+        </View>
+        {tutorialStorageWarning && (
+          <Text style={styles.countdownWarning}>{tutorialStorageWarning}</Text>
+        )}
+      </View>
+    );
+  }
+
+  const step = TUTORIAL_STEPS[tutorialStep] ?? TUTORIAL_STEPS[0]!;
+  const lastTutorialStep = tutorialStep >= TUTORIAL_STEPS.length - 1;
+
+  return (
+    <View style={styles.backdrop}>
+      <View style={styles.card}>
+        {phase === "tutorial" ? (
+          <>
+            <Text style={styles.kicker}>{step.kicker}</Text>
+            <Text style={styles.title}>{step.title}</Text>
+            <Text style={styles.body}>{step.body}</Text>
+            {tutorialStorageWarning && (
+              <Text style={styles.storageWarning}>{tutorialStorageWarning}</Text>
+            )}
+            <View style={styles.actions}>
+              <ActionButton
+                label={lastTutorialStep ? "YARIŞA HAZIRIM" : "DEVAM ET"}
+                onPress={onTutorialNext}
+                primary
+              />
+              <ActionButton label="ÖĞRETİCİYİ ATLA" onPress={onTutorialSkip} />
+            </View>
+          </>
+        ) : phase === "paused" ? (
+          <>
+            <Text style={styles.kicker}>TULPAR KUPASI</Text>
+            <Text style={styles.title}>Yarış duraklatıldı</Text>
+            <Text style={styles.body}>Hazır olduğunda kaldığın turdan devam edebilirsin.</Text>
+            <View style={styles.actions}>
+              <ActionButton label="SÜRÜŞE DEVAM ET" onPress={onResume} primary />
+              <ActionButton label="YARIŞI YENİDEN BAŞLAT" onPress={onRestart} />
+              <ActionButton label="MENÜYE DÖN" onPress={onMenu} />
+            </View>
+          </>
+        ) : (
+          <>
+            <Text style={styles.kicker}>TULPAR KUPASI · İSTANBUL</Text>
+            <Text style={styles.title}>Yarış tamamlandı</Text>
+            <Text style={styles.body}>Boğaz Gecesi'ni bitirdin. Sonuçların hazır.</Text>
+            <View style={styles.summaryGrid}>
+              <SummaryItem label="TOPLAM SÜRE" value={formatRaceTime(summary.raceTimeSeconds)} />
+              <SummaryItem label="EN İYİ TUR" value={formatRaceTime(summary.bestLapTimeSeconds)} />
+              <SummaryItem label="DRIFT PUANI" value={Math.floor(summary.driftScore).toLocaleString("tr-TR")} />
+              <SummaryItem label="HASAR" value={`${Math.round(summary.damage)}%`} />
+            </View>
+            <View style={styles.actions}>
+              <ActionButton label="YENİDEN YARIŞ" onPress={onRestart} primary />
+              <ActionButton label="MENÜYE DÖN" onPress={onMenu} />
+            </View>
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function SummaryItem({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.summaryItem}>
+      <Text style={styles.summaryLabel}>{label}</Text>
+      <Text style={styles.summaryValue}>{value}</Text>
+    </View>
+  );
+}
+
+function ActionButton({
+  label,
+  onPress,
+  primary = false,
+}: {
+  label: string;
+  onPress: () => void;
+  primary?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        primary && styles.primaryButton,
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text style={[styles.buttonText, primary && styles.primaryButtonText]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    backgroundColor: "rgba(3, 7, 13, 0.72)",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    zIndex: 10,
+  },
+  card: {
+    backgroundColor: "#111A29",
+    borderColor: "rgba(242, 210, 139, 0.42)",
+    borderRadius: 20,
+    borderWidth: 1,
+    maxWidth: 520,
+    padding: 22,
+    width: "100%",
+  },
+  kicker: {
+    color: palette.gold,
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1.8,
+  },
+  title: {
+    color: palette.cream,
+    fontSize: 23,
+    fontWeight: "900",
+    letterSpacing: 0.3,
+    marginTop: 7,
+  },
+  body: {
+    color: "#C5CED9",
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 9,
+  },
+  storageWarning: {
+    color: "#F0B98E",
+    fontSize: 9,
+    lineHeight: 14,
+    marginTop: 10,
+  },
+  actions: {
+    gap: 8,
+    marginTop: 18,
+  },
+  button: {
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderColor: "rgba(255,255,255,0.14)",
+    borderRadius: 11,
+    borderWidth: 1,
+    minHeight: 42,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+  },
+  primaryButton: {
+    backgroundColor: "#B62A2E",
+    borderColor: "#E05D50",
+  },
+  buttonText: {
+    color: palette.cream,
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.1,
+  },
+  primaryButtonText: {
+    color: "#FFF4DF",
+  },
+  pressed: {
+    opacity: 0.75,
+    transform: [{ scale: 0.99 }],
+  },
+  countdownLayer: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 9,
+  },
+  countdownBadge: {
+    alignItems: "center",
+    backgroundColor: "rgba(7, 13, 22, 0.82)",
+    borderColor: "rgba(242, 210, 139, 0.8)",
+    borderRadius: 30,
+    borderWidth: 2,
+    height: 122,
+    justifyContent: "center",
+    width: 122,
+  },
+  countdownText: {
+    color: palette.goldLight,
+    fontSize: 38,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
+  countdownWarning: {
+    backgroundColor: "rgba(8, 13, 24, 0.86)",
+    borderRadius: 7,
+    color: "#F0B98E",
+    fontSize: 8,
+    lineHeight: 12,
+    marginTop: 9,
+    maxWidth: 300,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    textAlign: "center",
+  },
+  summaryGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 9,
+    marginTop: 17,
+  },
+  summaryItem: {
+    backgroundColor: "rgba(255,255,255,0.055)",
+    borderColor: "rgba(255,255,255,0.09)",
+    borderRadius: 10,
+    borderWidth: 1,
+    flexGrow: 1,
+    minWidth: "46%",
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+  },
+  summaryLabel: {
+    color: palette.muted,
+    fontSize: 7,
+    fontWeight: "800",
+    letterSpacing: 1.1,
+  },
+  summaryValue: {
+    color: palette.cream,
+    fontSize: 14,
+    fontVariant: ["tabular-nums"],
+    fontWeight: "900",
+    marginTop: 4,
+  },
+});

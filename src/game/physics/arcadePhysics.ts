@@ -139,6 +139,7 @@ function updateTrackRace(
   motion.raceStarted ||= motion.speedMps > 1;
   if (motion.raceStarted && !motion.finished) {
     motion.lapTimeSeconds += delta;
+    motion.raceTimeSeconds += delta;
   }
 
   const previousLapStart = Math.floor(previousDistance / track.length) * track.length;

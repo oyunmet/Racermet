@@ -7,4 +7,5 @@ export type DriveSceneProps = {
   controlsRef: MutableRefObject<DriveControls>;
   cameraMode: DriveCameraMode;
   track: SplineTrack;
+  raceActive: boolean;
 };
