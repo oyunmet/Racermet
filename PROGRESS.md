@@ -1,12 +1,12 @@
 # TULPAR – İlerleme Kaydı
 Son güncelleme: 2026-11-29 21:53 Europe/Istanbul
-Genel durum: Aşama 1/14 – %7
+Genel durum: Aşama 2/14 – %14
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
 |---|---|---|---|
 | 1 | Proje iskeleti, Expo kurulumu, landscape, boş 3D sahne, FPS, TULPAR kimliği | Tamamlandı | Web önizlemesi ve Android JS paketi doğrulandı |
-| 2 | Tulpar Prototip aracı, kamera ve temel kontroller | Bekliyor | — |
+| 2 | Tulpar Prototip aracı, kamera ve temel kontroller | Devam Ediyor | Prosedürel gövde ve sürüş girdileri ekleniyor |
 | 3 | Arcade-sim fizik motoru | Bekliyor | — |
 | 4 | Spline pist, İstanbul rotası ve tur sayacı | Bekliyor | — |
 | 5 | HUD, yarış akışı, sonuç ekranı ve öğretici | Bekliyor | — |
@@ -21,13 +21,13 @@ Genel durum: Aşama 1/14 – %7
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Bekliyor | — |
 
 ## Şu An Yapılan
-Aşama 1 tamamlandı. Sıradaki aşama: Tulpar Prototip aracı, kamera takibi, eğim ve dokunmatik sürüş kontrolleri.
+Aşama 2: Tulpar Prototip'in prosedürel 3B modeli, takip kamerası, eğim sensörü ve dokunmatik sürüş kontrolleri.
 
 ## Sıradaki Adım
-1. Prosedürel Tulpar Prototip gövdesini oluştur.
-2. Kamerayı aracı izleyecek şekilde bağla.
-3. Eğim sensörü ve gaz/fren/sağ-sol dokunmatik kontrollerini ekle.
-4. Temel hareketi telefonda ve güvenli web fallback'inde doğrula.
+1. Sürüş girdisi ve temel hareket modelini ekle.
+2. Tulpar Prototip aracını procedural geometriyle çiz.
+3. Takip kamerası, eğim ve dokunmatik kontrolleri bağla.
+4. Android paketlemesini ve web fallback'ini yeniden doğrula.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -38,7 +38,7 @@ Aşama 1 tamamlandı. Sıradaki aşama: Tulpar Prototip aracı, kamera takibi, e
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz testi henüz yapılmadı.
-- Oyun içi hareket, araç ve yarış özellikleri henüz eklenmedi.
+- Gelişmiş fizik, pist ve yarış akışı sonraki aşamalarda geliştirilecek.
 
 ## Mimari Kararlar
 - Expo SDK 58.1.0, React Native 0.88.1 ve React 19.3.0: güncel Expo 58 uyumlu temel.
@@ -66,3 +66,4 @@ Aşama 1 tamamlandı. Sıradaki aşama: Tulpar Prototip aracı, kamera takibi, e
 
 ## Oturum Günlüğü
 - 2026-11-29 – Aşama 1 tamamlandı; Expo, marka başlangıç ekranı, native 3D paketi, web fallback ve Replit çalıştırma akışı kuruldu.
+- 2026-11-29 – Aşama 2 başlatıldı; araç hareketi ve sürüş kontrolleri geliştiriliyor.
