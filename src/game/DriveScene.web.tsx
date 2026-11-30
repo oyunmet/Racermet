@@ -111,60 +111,20 @@ type ScenicItem = {
   tone: string;
 };
 
-function createAsphaltTexture() {
-  if (typeof document === "undefined") return null;
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 512;
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  const image = context.createImageData(canvas.width, canvas.height);
-  let seed = 31271;
-  for (let index = 0; index < image.data.length; index += 4) {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    const noise = (seed & 255) - 128;
-    const base = 178 + noise * 0.22;
-    image.data[index] = base;
-    image.data[index + 1] = base + 2;
-    image.data[index + 2] = base + 6;
-    image.data[index + 3] = 255;
-  }
-  context.putImageData(image, 0, 0);
-  context.globalAlpha = 0.18;
-  context.strokeStyle = "#D7D8D1";
-  context.lineWidth = 1;
-  for (let mark = 0; mark < 450; mark += 1) {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    const x = seed % canvas.width;
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    const y = seed % canvas.height;
-    context.beginPath();
-    context.moveTo(x, y);
-    context.lineTo(x + 2 + (seed % 8), y + (seed % 3));
-    context.stroke();
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = 8;
-  return texture;
-}
-
 function createFacadeTexture() {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 512;
+  canvas.width = 1024;
+  canvas.height = 1024;
   const context = canvas.getContext("2d");
   if (!context) return null;
   context.fillStyle = "#394653";
   context.fillRect(0, 0, 512, 512);
   let seed = 8321;
-  const columns = 14;
-  const rows = 22;
-  const cellWidth = 512 / columns;
-  const cellHeight = 512 / rows;
+  const columns = 20;
+  const rows = 34;
+  const cellWidth = canvas.width / columns;
+  const cellHeight = canvas.height / rows;
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -183,11 +143,39 @@ function createFacadeTexture() {
   }
   context.fillStyle = "rgba(180, 196, 199, 0.12)";
   for (let row = 0; row < rows; row += 1) {
-    context.fillRect(0, row * cellHeight, 512, 2);
+    context.fillRect(0, row * cellHeight, canvas.width, 3);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
+  return texture;
+}
+
+function createTintableTerrainTexture(source: THREE.Texture) {
+  const image = source.image as CanvasImageSource & { width: number; height: number };
+  if (typeof document === "undefined" || !image.width || !image.height) return source;
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not prepare the high-resolution ground texture.");
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  for (let index = 0; index < pixels.data.length; index += 4) {
+    const luminance =
+      pixels.data[index]! * 0.299 +
+      pixels.data[index + 1]! * 0.587 +
+      pixels.data[index + 2]! * 0.114;
+    const value = Math.round(170 + (luminance - 128) * 0.34);
+    pixels.data[index] = value;
+    pixels.data[index + 1] = value;
+    pixels.data[index + 2] = value;
+  }
+  context.putImageData(pixels, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
   return texture;
 }
 
@@ -261,6 +249,59 @@ function createBarrierGeometry(track: DriveSceneProps["track"], side: -1 | 1) {
   return geometry;
 }
 
+function createGuardrailGeometry(track: DriveSceneProps["track"], side: -1 | 1) {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const centerOffset = side * (track.roadWidth / 2 + 0.84);
+  const inner = centerOffset - side * 0.11;
+  const outer = centerOffset + side * 0.11;
+  for (const point of track.samples) {
+    positions.push(
+      point.x + point.normalX * inner, 1.12, point.z + point.normalZ * inner,
+      point.x + point.normalX * outer, 1.12, point.z + point.normalZ * outer,
+      point.x + point.normalX * inner, 1.34, point.z + point.normalZ * inner,
+      point.x + point.normalX * outer, 1.34, point.z + point.normalZ * outer,
+    );
+  }
+  for (let index = 0; index < track.samples.length; index += 1) {
+    const next = (index + 1) % track.samples.length;
+    const a = index * 4;
+    const b = next * 4;
+    indices.push(
+      a, b, a + 2, a + 2, b, b + 2,
+      a + 1, a + 3, b + 1, a + 3, b + 3, b + 1,
+      a + 2, b + 2, a + 3, a + 3, b + 2, b + 3,
+    );
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createGuardrailPostMatrices(track: DriveSceneProps["track"]) {
+  const geometry = new THREE.BoxGeometry(0.12, 0.55, 0.16);
+  const matrices: THREE.Matrix4[] = [];
+  const object = new THREE.Object3D();
+  for (let index = 0; index < track.samples.length; index += 7) {
+    const point = track.samples[index];
+    if (!point) continue;
+    for (const side of [-1, 1] as const) {
+      const offset = side * (track.roadWidth / 2 + 0.84);
+      object.position.set(
+        point.x + point.normalX * offset,
+        1.14,
+        point.z + point.normalZ * offset,
+      );
+      object.rotation.y = point.heading;
+      object.updateMatrix();
+      matrices.push(object.matrix.clone());
+    }
+  }
+  return { geometry, matrices };
+}
+
 function createLaneDashMatrices(track: DriveSceneProps["track"]) {
   const geometry = new THREE.BoxGeometry(0.13, 0.024, 3.1);
   const material = new THREE.MeshStandardMaterial({
@@ -283,12 +324,12 @@ function createLaneDashMatrices(track: DriveSceneProps["track"]) {
 
 function createScenery(track: DriveSceneProps["track"], theme: string): ScenicItem[] {
   const items: ScenicItem[] = [];
-  for (let index = 0; index < track.samples.length; index += 11) {
+  for (let index = 0; index < track.samples.length; index += 7) {
     const point = track.samples[index];
     if (!point) continue;
     for (const side of [-1, 1] as const) {
       const seed = (index * 73 + (side > 0 ? 37 : 11)) % 997;
-      const jitter = (seed % 31) + 20;
+      const jitter = (seed % 15) + 8;
       const x = point.x + point.normalX * side * (track.roadWidth / 2 + jitter);
       const z = point.z + point.normalZ * side * (track.roadWidth / 2 + jitter);
       let kind: ScenicKind;
@@ -687,6 +728,9 @@ function EventFlags({ props }: { props: DriveSceneProps }) {
 
 function TrackCourse(props: DriveSceneProps) {
   const { track, region, conditions } = props;
+  const gl = useThree((state) => state.gl);
+  const asphaltTexture = useLoader(THREE.TextureLoader, "/textures/racing-asphalt.jpg");
+  const terrainTexture = useLoader(THREE.TextureLoader, "/textures/mediterranean-terrain.jpg");
   const road = useMemo(
     () => createRibbonGeometry(track, -track.roadWidth / 2, track.roadWidth / 2, 0.018),
     [track],
@@ -701,9 +745,20 @@ function TrackCourse(props: DriveSceneProps) {
   );
   const leftBarrier = useMemo(() => createBarrierGeometry(track, -1), [track]);
   const rightBarrier = useMemo(() => createBarrierGeometry(track, 1), [track]);
+  const leftGuardrail = useMemo(() => createGuardrailGeometry(track, -1), [track]);
+  const rightGuardrail = useMemo(() => createGuardrailGeometry(track, 1), [track]);
+  const guardrailPosts = useMemo(() => createGuardrailPostMatrices(track), [track]);
   const lanes = useMemo(() => createLaneDashMatrices(track), [track]);
   const laneMesh = useRef<THREE.InstancedMesh>(null);
-  const texture = useMemo(createAsphaltTexture, []);
+  const guardrailPostMesh = useRef<THREE.InstancedMesh>(null);
+  const guardrailPostMaterial = useMemo(
+    () => new THREE.MeshStandardMaterial({
+      color: "#839099",
+      metalness: 0.72,
+      roughness: 0.36,
+    }),
+    [],
+  );
   const terrainColor = useMemo(() => {
     const base = new THREE.Color(region.groundColor);
     if (conditions.timeOfDay === "day") return base.lerp(new THREE.Color("#76827B"), 0.62);
@@ -724,30 +779,61 @@ function TrackCourse(props: DriveSceneProps) {
     rightKerb.dispose();
     leftBarrier.dispose();
     rightBarrier.dispose();
+    leftGuardrail.dispose();
+    rightGuardrail.dispose();
     lanes.geometry.dispose();
     lanes.material.dispose();
-    texture?.dispose();
-  }, [lanes.geometry, lanes.material, leftBarrier, leftKerb, rightBarrier, road, texture]);
+    guardrailPosts.geometry.dispose();
+    guardrailPostMaterial.dispose();
+  }, [
+    guardrailPosts.geometry,
+    guardrailPostMaterial,
+    lanes.geometry,
+    lanes.material,
+    leftBarrier,
+    leftGuardrail,
+    leftKerb,
+    rightBarrier,
+    rightGuardrail,
+    road,
+  ]);
   useEffect(() => {
     if (!laneMesh.current) return;
     lanes.matrices.forEach((matrix, index) => laneMesh.current?.setMatrixAt(index, matrix));
     laneMesh.current.instanceMatrix.needsUpdate = true;
   }, [lanes.matrices]);
   useEffect(() => {
-    texture?.repeat.set(1, Math.max(1, track.length / 36));
-  }, [texture, track.length]);
+    if (!guardrailPostMesh.current) return;
+    guardrailPosts.matrices.forEach((matrix, index) => {
+      guardrailPostMesh.current?.setMatrixAt(index, matrix);
+    });
+    guardrailPostMesh.current.instanceMatrix.needsUpdate = true;
+  }, [guardrailPosts.matrices]);
+  useEffect(() => {
+    for (const texture of [asphaltTexture, terrainTexture]) {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.generateMipmaps = true;
+      texture.needsUpdate = true;
+    }
+    asphaltTexture.repeat.set(1, Math.max(1, track.length / 42));
+    terrainTexture.repeat.set(24, 24);
+  }, [asphaltTexture, gl, terrainTexture, track.length]);
 
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.3, -30]} receiveShadow>
         <planeGeometry args={[1400, 1400]} />
-        <meshStandardMaterial color={terrainColor} roughness={1} />
+        <meshStandardMaterial color={terrainColor} map={terrainTexture} roughness={0.96} />
       </mesh>
       <RegionalScenery track={track} region={region} />
       <mesh geometry={road} receiveShadow>
         <meshStandardMaterial
           color={roadColor}
-          map={texture ?? undefined}
+          map={asphaltTexture}
           roughness={conditions.weather === "rain" ? 0.2 : 0.86}
           metalness={conditions.weather === "rain" ? 0.42 : 0.03}
           side={THREE.DoubleSide}
@@ -765,6 +851,17 @@ function TrackCourse(props: DriveSceneProps) {
       <mesh geometry={rightBarrier} castShadow receiveShadow>
         <meshStandardMaterial color="#4A5662" metalness={0.42} roughness={0.5} side={THREE.DoubleSide} />
       </mesh>
+      <mesh geometry={leftGuardrail} castShadow receiveShadow>
+        <meshStandardMaterial color="#B6C0C5" metalness={0.78} roughness={0.28} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={rightGuardrail} castShadow receiveShadow>
+        <meshStandardMaterial color="#B6C0C5" metalness={0.78} roughness={0.28} side={THREE.DoubleSide} />
+      </mesh>
+      <instancedMesh
+        ref={guardrailPostMesh}
+        args={[guardrailPosts.geometry, guardrailPostMaterial, guardrailPosts.matrices.length]}
+        castShadow
+      />
       <instancedMesh
         ref={laneMesh}
         args={[lanes.geometry, lanes.material, lanes.matrices.length]}
