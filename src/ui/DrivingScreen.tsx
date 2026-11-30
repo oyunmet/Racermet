@@ -11,12 +11,22 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { FpsCounter } from "../components/FpsCounter";
+import { AI_RACERS } from "../data/aiRacers";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import { palette } from "../constants/palette";
 import { GARAGE_PAINTS, getVehicleById } from "../data/vehicles";
 import { getRegionTrack } from "../data/regions";
+import { getRaceMode } from "../data/raceModes";
 import { DriveScene } from "../game/DriveScene";
 import { createRaceField, getPlayerRacePosition, type RaceFieldState } from "../game/ai/raceField";
+import {
+  createRaceModeRuntime,
+  getRaceModeHud,
+  getRaceModeLapCount,
+  type RaceModeHud,
+  type RaceModeRuntime,
+  type TimeTrialRecord,
+} from "../game/modes/raceModeEngine";
 import {
   getRaceConditions,
   getWeather,
@@ -30,6 +40,8 @@ import { AnalogSpeedometer } from "./AnalogSpeedometer";
 import { RaceOverlays, type RacePhase } from "./RaceOverlays";
 import { TrackMinimap } from "./TrackMinimap";
 import { formatRaceTime } from "../utils/formatRaceTime";
+import { loadTimeTrialRecord, saveTimeTrialRecord } from "../store/raceRecords";
+import { saveDuelVehicleUnlock } from "../store/garage";
 import {
   clamp,
   createDriveControls,
@@ -65,9 +77,12 @@ type DrivingTelemetry = {
   position: number;
   participantCount: number;
   nearMissSeconds: number;
+  modeHud: RaceModeHud;
 };
 
 const TUTORIAL_STORAGE_KEY = "tulpar:first-drive-tutorial:v1";
+const DUEL_REWARD_VEHICLE_ID = "karayel-rs";
+const DUEL_REWARD_VEHICLE_NAME = "Karayel RS";
 
 const CAMERA_OPTIONS: CameraOption[] = [
   { mode: "chase", label: "TAKİP" },
@@ -90,6 +105,7 @@ function createInitialTrackMotion(
 function readDrivingTelemetry(
   motion: VehicleMotionState,
   raceField: RaceFieldState,
+  modeRuntime: RaceModeRuntime,
 ): DrivingTelemetry {
   return {
     speedKmh: Math.round(motion.speedMps * 3.6),
@@ -114,9 +130,18 @@ function readDrivingTelemetry(
     z: motion.z,
     heading: motion.heading,
     position: getPlayerRacePosition(motion, raceField),
-    participantCount: raceField.racers.length + 1,
+    participantCount: raceField.racers.filter((racer) => !racer.eliminated).length + 1,
     nearMissSeconds: raceField.nearMissPulseSeconds,
+    modeHud: getRaceModeHud(modeRuntime, motion, raceField),
   };
+}
+
+function createModeRaceField(modeId: string, racerCount: number, trafficCount: number) {
+  return createRaceField(AI_RACERS, {
+    racerCount,
+    trafficCount,
+    chaseTarget: modeId === "chase",
+  });
 }
 
 export function DrivingScreen() {
@@ -128,12 +153,21 @@ export function DrivingScreen() {
     weather?: string;
     timeOfDay?: string;
     dynamicWeather?: string;
+    mode?: string;
   }>();
   const routeDefinition = useMemo(
     () => getRegionTrack(routeParams.trackId),
     [routeParams.trackId],
   );
   const { track, region } = routeDefinition;
+  const raceMode = getRaceMode(routeParams.mode);
+  const raceTrack = useMemo(
+    () => ({
+      ...track,
+      lapCount: getRaceModeLapCount(raceMode.id, track.lapCount),
+    }),
+    [raceMode.id, track],
+  );
   const vehicle = useMemo(() => {
     const profile = getVehicleById(routeParams.vehicleId);
     return GARAGE_PAINTS.includes(
@@ -154,18 +188,25 @@ export function DrivingScreen() {
     [routeDefinition, routeParams.timeOfDay, routeParams.weather],
   );
   const dynamicWeatherEnabled = routeParams.dynamicWeather !== "false";
-  const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion(vehicle, track));
+  const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion(vehicle, raceTrack));
   const controlsRef = useRef<DriveControls>(createDriveControls());
-  const raceFieldRef = useRef<RaceFieldState>(createRaceField());
+  const raceFieldRef = useRef<RaceFieldState>(
+    createModeRaceField(raceMode.id, raceMode.racerCount, raceMode.trafficCount),
+  );
+  const ghostRecordRef = useRef<TimeTrialRecord | null>(null);
+  const modeRuntimeRef = useRef<RaceModeRuntime>(createRaceModeRuntime(raceMode.id));
   const neutralTilt = useRef<number | null>(null);
   const controlsActiveRef = useRef(false);
+  const resultHandledRef = useRef(false);
   const [telemetry, setTelemetry] = useState(() =>
-    readDrivingTelemetry(motionRef.current, raceFieldRef.current),
+    readDrivingTelemetry(motionRef.current, raceFieldRef.current, modeRuntimeRef.current),
   );
   const [racePhase, setRacePhase] = useState<RacePhase>("tutorial");
   const [countdownValue, setCountdownValue] = useState<number | null>(3);
   const [tutorialStep, setTutorialStep] = useState(0);
   const [tutorialStorageWarning, setTutorialStorageWarning] = useState<string | null>(null);
+  const [raceStorageNotice, setRaceStorageNotice] = useState<string | null>(null);
+  const [ghostRecordLoaded, setGhostRecordLoaded] = useState(raceMode.id !== "time-trial");
   const [tiltEnabled, setTiltEnabled] = useState(false);
   const [cameraIndex, setCameraIndex] = useState(0);
   const conditions = useMemo(
@@ -179,6 +220,33 @@ export function DrivingScreen() {
   );
   const currentCamera = CAMERA_OPTIONS[cameraIndex] ?? { mode: "chase" as const, label: "TAKİP" };
   const cameraMode = currentCamera.mode;
+
+  useEffect(() => {
+    if (raceMode.id !== "time-trial") {
+      ghostRecordRef.current = null;
+      setGhostRecordLoaded(true);
+      return;
+    }
+    let active = true;
+    setGhostRecordLoaded(false);
+    loadTimeTrialRecord(track.id)
+      .then((record) => {
+        if (!active) return;
+        ghostRecordRef.current = record;
+        setGhostRecordLoaded(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        ghostRecordRef.current = null;
+        setRaceStorageNotice(
+          "Hayalet tur kaydı okunamadı; bu deneme yeni bir rekor oluşturabilir.",
+        );
+        setGhostRecordLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [raceMode.id, track.id]);
 
   useEffect(() => {
     let active = true;
@@ -201,7 +269,7 @@ export function DrivingScreen() {
   }, []);
 
   useEffect(() => {
-    if (racePhase !== "countdown" || countdownValue === null) return;
+    if (racePhase !== "countdown" || countdownValue === null || !ghostRecordLoaded) return;
 
     const timer = setTimeout(() => {
       if (countdownValue > 0) {
@@ -214,7 +282,7 @@ export function DrivingScreen() {
     }, countdownValue === 0 ? 700 : 1000);
 
     return () => clearTimeout(timer);
-  }, [countdownValue, racePhase]);
+  }, [countdownValue, ghostRecordLoaded, racePhase]);
 
   useEffect(() => {
     controlsActiveRef.current = racePhase === "racing";
@@ -236,10 +304,42 @@ export function DrivingScreen() {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setTelemetry(readDrivingTelemetry(motionRef.current, raceFieldRef.current));
+      setTelemetry(
+        readDrivingTelemetry(motionRef.current, raceFieldRef.current, modeRuntimeRef.current),
+      );
     }, 100);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (racePhase !== "finished" || resultHandledRef.current) return;
+    const runtime = modeRuntimeRef.current;
+    if (!runtime.outcome) return;
+    resultHandledRef.current = true;
+
+    if (runtime.modeId === "time-trial" && runtime.outcome === "won") {
+      const record: TimeTrialRecord = {
+        timeSeconds: runtime.elapsedSeconds,
+        samples: runtime.recordedSamples,
+      };
+      saveTimeTrialRecord(track.id, record)
+        .then((saved) => {
+          if (!saved) return;
+          ghostRecordRef.current = record;
+          setRaceStorageNotice("Yeni kişisel rekor, hayalet turun olarak kaydedildi.");
+        })
+        .catch(() => {
+          setRaceStorageNotice("Yeni rekor bu cihazda saklanamadı.");
+        });
+    }
+    if (runtime.modeId === "duel" && runtime.outcome === "won") {
+      saveDuelVehicleUnlock(DUEL_REWARD_VEHICLE_ID)
+        .then(() =>
+          setRaceStorageNotice(`${DUEL_REWARD_VEHICLE_NAME} düello zaferiyle garajda açıldı.`),
+        )
+        .catch(() => setRaceStorageNotice("Düello ödülü kaydedilemedi; garaj kaydını kontrol et."));
+    }
+  }, [racePhase, track.id]);
 
   useEffect(() => {
     if (Platform.OS === "web" || !tiltEnabled) {
@@ -321,10 +421,19 @@ export function DrivingScreen() {
   };
 
   const startCountdown = () => {
-    motionRef.current = createInitialTrackMotion(vehicle, track);
+    motionRef.current = createInitialTrackMotion(vehicle, raceTrack);
     controlsRef.current = createDriveControls();
-    raceFieldRef.current = createRaceField();
-    setTelemetry(readDrivingTelemetry(motionRef.current, raceFieldRef.current));
+    raceFieldRef.current = createModeRaceField(
+      raceMode.id,
+      raceMode.racerCount,
+      raceMode.trafficCount,
+    );
+    modeRuntimeRef.current = createRaceModeRuntime(raceMode.id, ghostRecordRef.current);
+    resultHandledRef.current = false;
+    setRaceStorageNotice(null);
+    setTelemetry(
+      readDrivingTelemetry(motionRef.current, raceFieldRef.current, modeRuntimeRef.current),
+    );
     setCountdownValue(3);
     setRacePhase("countdown");
   };
@@ -365,8 +474,9 @@ export function DrivingScreen() {
         motionRef={motionRef}
         controlsRef={controlsRef}
         raceFieldRef={raceFieldRef}
+        modeRuntimeRef={modeRuntimeRef}
         cameraMode={cameraMode}
-        track={track}
+        track={raceTrack}
         raceActive={racePhase === "racing"}
         vehicle={vehicle}
         region={region}
@@ -427,12 +537,21 @@ export function DrivingScreen() {
 
         {Platform.OS !== "web" && (
           <TrackMinimap
-            track={track}
+            track={raceTrack}
             x={telemetry.x}
             z={telemetry.z}
             heading={telemetry.heading}
-            racers={raceFieldRef.current.racers}
+            racers={raceFieldRef.current.racers.filter((racer) => !racer.eliminated)}
             traffic={raceFieldRef.current.traffic}
+            ghost={
+              telemetry.modeHud.ghostDistance !== null &&
+              telemetry.modeHud.ghostLateralOffset !== null
+                ? {
+                    distance: telemetry.modeHud.ghostDistance,
+                    lateralOffset: telemetry.modeHud.ghostLateralOffset,
+                  }
+                : null
+            }
           />
         )}
 
@@ -481,21 +600,29 @@ export function DrivingScreen() {
         </View>
 
         <View style={styles.rightInfo}>
+          <View style={styles.modeChip}>
+            <Text style={styles.modeChipTitle}>{telemetry.modeHud.title.toLocaleUpperCase("tr-TR")}</Text>
+            <Text numberOfLines={1} style={styles.modeChipObjective}>{telemetry.modeHud.objective}</Text>
+          </View>
           <View style={styles.racePanel}>
-            <View style={styles.racePanelHeader}>
-              <Text style={styles.raceLabel}>
-                {telemetry.finished ? "YARIŞ BİTTİ" : "TUR"}
-              </Text>
-              <Text style={styles.raceLap}>
-                {String(
-                  telemetry.finished
-                    ? track.lapCount
-                    : Math.min(telemetry.lapsCompleted + 1, track.lapCount),
-                ).padStart(2, "0")}
-                <Text style={styles.raceLapTotal}> / {track.lapCount}</Text>
-              </Text>
-            </View>
-            <View style={styles.raceDivider} />
+            {raceMode.id !== "elimination" && (
+              <>
+                <View style={styles.racePanelHeader}>
+                  <Text style={styles.raceLabel}>
+                    {telemetry.finished ? "YARIŞ BİTTİ" : "TUR"}
+                  </Text>
+                  <Text style={styles.raceLap}>
+                    {String(
+                      telemetry.finished
+                        ? raceTrack.lapCount
+                        : Math.min(telemetry.lapsCompleted + 1, raceTrack.lapCount),
+                    ).padStart(2, "0")}
+                    <Text style={styles.raceLapTotal}> / {raceTrack.lapCount}</Text>
+                  </Text>
+                </View>
+                <View style={styles.raceDivider} />
+              </>
+            )}
             <View style={styles.raceTimeRow}>
               <Text style={styles.raceMetaLabel}>GEÇEN SÜRE</Text>
               <Text style={styles.raceTime}>{formatRaceTime(telemetry.lapTimeSeconds)}</Text>
@@ -507,9 +634,9 @@ export function DrivingScreen() {
             <Text style={styles.checkpointText}>
               KONTROL{" "}
               {telemetry.finished
-                ? track.checkpoints.length
-                : Math.min(telemetry.checkpointIndex, track.checkpoints.length)}
-              /{track.checkpoints.length}
+                ? raceTrack.checkpoints.length
+                : Math.min(telemetry.checkpointIndex, raceTrack.checkpoints.length)}
+              /{raceTrack.checkpoints.length}
             </Text>
             <View style={styles.positionRow}>
               <Text style={styles.raceMetaLabel}>SIRA</Text>
@@ -615,6 +742,17 @@ export function DrivingScreen() {
         tutorialStep={tutorialStep}
         tutorialStorageWarning={tutorialStorageWarning}
         summary={{
+          modeTitle: telemetry.modeHud.title,
+          modeObjective: telemetry.modeHud.objective,
+          modeOutcome: telemetry.modeHud.outcome,
+          trackName: track.name,
+          duelReward:
+            raceMode.id === "duel" &&
+            telemetry.modeHud.outcome === "won" &&
+            raceStorageNotice?.includes("garajda açıldı")
+              ? DUEL_REWARD_VEHICLE_NAME
+              : null,
+          storageNotice: raceStorageNotice,
           raceTimeSeconds: telemetry.raceTimeSeconds,
           bestLapTimeSeconds: telemetry.bestLapTimeSeconds,
           driftScore: telemetry.driftScore,
@@ -913,6 +1051,29 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 20,
     top: 78,
+  },
+  modeChip: {
+    backgroundColor: "rgba(8, 13, 24, 0.84)",
+    borderColor: "rgba(242, 210, 139, 0.34)",
+    borderRadius: 10,
+    borderWidth: 1,
+    maxWidth: 230,
+    minWidth: 178,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  modeChipTitle: {
+    color: palette.gold,
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
+  modeChipObjective: {
+    color: palette.cream,
+    fontSize: 8,
+    fontVariant: ["tabular-nums"],
+    fontWeight: "700",
+    marginTop: 3,
   },
   racePanel: {
     backgroundColor: "rgba(8, 13, 24, 0.82)",

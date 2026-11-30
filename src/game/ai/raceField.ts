@@ -11,10 +11,12 @@ export type AiRacerState = AiRacerProfile & {
   lateralOffset: number;
   targetLateralOffset: number;
   finished: boolean;
+  finishTimeSeconds: number | null;
+  eliminated: boolean;
   collisionCooldownSeconds: number;
 };
 
-export type TrafficVehicleKind = "minibus" | "kamyonet" | "sedan";
+export type TrafficVehicleKind = "minibus" | "kamyonet" | "sedan" | "truck";
 
 export type TrafficVehicleState = {
   id: string;
@@ -35,6 +37,12 @@ export type RaceFieldState = {
   elapsedSeconds: number;
   nearMissCooldownSeconds: number;
   nearMissPulseSeconds: number;
+};
+
+export type RaceFieldOptions = {
+  racerCount?: number;
+  trafficCount?: number;
+  chaseTarget?: boolean;
 };
 
 const AI_LANE_OFFSET_M = 2.35;
@@ -77,28 +85,59 @@ const TRAFFIC_SEEDS: Omit<TrafficVehicleState, "collisionCooldownSeconds">[] = [
     lateralOffset: -4.15,
     targetLateralOffset: -4.15,
   },
+  {
+    id: "traffic-truck",
+    name: "Kervan Kamyonu",
+    kind: "truck",
+    color: "#8D7560",
+    distance: 535,
+    speedMps: 14,
+    cruiseSpeedMps: 14,
+    lateralOffset: 4.15,
+    targetLateralOffset: 4.15,
+  },
 ];
 
-export function createRaceField(profiles: readonly AiRacerProfile[] = AI_RACERS): RaceFieldState {
-  return {
-    racers: profiles.map((profile, index) => {
-      const row = Math.floor(index / 2);
-      const side: -1 | 1 = index % 2 === 0 ? -1 : 1;
-      return {
-        ...profile,
-        distance: -8 - row * 8,
-        speedMps: 0,
-        preferredLane: side,
-        lateralOffset: side * 2.8,
-        targetLateralOffset: side * 2.8,
-        finished: false,
-        collisionCooldownSeconds: 0,
-      };
-    }),
-    traffic: TRAFFIC_SEEDS.map((vehicle) => ({
-      ...vehicle,
+export function createRaceField(
+  profiles: readonly AiRacerProfile[] = AI_RACERS,
+  options: RaceFieldOptions = {},
+): RaceFieldState {
+  const racers = profiles.slice(0, options.racerCount ?? profiles.length).map((profile, index) => {
+    const row = Math.floor(index / 2);
+    const side: -1 | 1 = index % 2 === 0 ? -1 : 1;
+    const chaseTarget = options.chaseTarget && index === 0;
+    return {
+      ...profile,
+      ...(chaseTarget ? { maxSpeedMps: profile.maxSpeedMps * 0.84 } : {}),
+      distance: chaseTarget ? 120 : -8 - row * 8,
+      speedMps: 0,
+      preferredLane: side,
+      lateralOffset: side * 2.8,
+      targetLateralOffset: side * 2.8,
+      finished: false,
+      finishTimeSeconds: null,
+      eliminated: false,
       collisionCooldownSeconds: 0,
-    })),
+    };
+  });
+  const trafficCount = Math.max(0, options.trafficCount ?? 3);
+  const traffic = Array.from({ length: trafficCount }, (_, index) => {
+    const seed = TRAFFIC_SEEDS[index % TRAFFIC_SEEDS.length]!;
+    const lane: -1 | 1 = index % 2 === 0 ? -1 : 1;
+    return {
+      ...seed,
+      id: `traffic-${index + 1}`,
+      distance: 55 + index * 78,
+      speedMps: seed.speedMps,
+      cruiseSpeedMps: seed.cruiseSpeedMps,
+      lateralOffset: lane * 4.15,
+      targetLateralOffset: lane * 4.15,
+      collisionCooldownSeconds: 0,
+    };
+  });
+  return {
+    racers,
+    traffic,
     elapsedSeconds: 0,
     nearMissCooldownSeconds: 0,
     nearMissPulseSeconds: 0,
@@ -121,6 +160,7 @@ function trafficTargetSpeed(
   const obstacles = [...traffic, ...racers].filter(
     (other) =>
       other.id !== vehicle.id &&
+      (!("eliminated" in other) || !other.eliminated) &&
       other.distance > vehicle.distance &&
       other.distance - vehicle.distance < 18 &&
       Math.abs(other.lateralOffset - vehicle.lateralOffset) < 2.3,
@@ -156,7 +196,7 @@ export function stepRaceField(
   }
 
   const obstacles: Array<Pick<AiRacerState, "id" | "distance" | "lateralOffset" | "speedMps">> = [
-    ...field.racers,
+    ...field.racers.filter((racer) => !racer.eliminated),
     ...field.traffic,
   ];
   const roadLimit = track.roadWidth / 2 - 1.5;
@@ -164,7 +204,7 @@ export function stepRaceField(
 
   for (const racer of field.racers) {
     racer.collisionCooldownSeconds = Math.max(0, racer.collisionCooldownSeconds - delta);
-    if (racer.finished) {
+    if (racer.finished || racer.eliminated) {
       racer.speedMps = Math.max(
         0,
         racer.speedMps - VEHICLE_PHYSICS.brakeDecelerationMps2 * delta,
@@ -240,7 +280,10 @@ export function stepRaceField(
     );
     racer.lateralOffset = clamp(racer.lateralOffset, -roadLimit, roadLimit);
     racer.distance += racer.speedMps * delta;
-    racer.finished = racer.distance >= finishDistance;
+    if (!racer.finished && racer.distance >= finishDistance) {
+      racer.finished = true;
+      racer.finishTimeSeconds = field.elapsedSeconds;
+    }
   }
 
   if (controls) {
@@ -257,7 +300,7 @@ function updatePlayerRaceBonuses(
   let strongestDraft = 0;
   let nearMissDetected = false;
 
-  for (const other of [...field.racers, ...field.traffic]) {
+  for (const other of [...field.racers.filter((racer) => !racer.eliminated), ...field.traffic]) {
     const longitudinalGap = other.distance - player.distanceAlongTrack;
     const lateralGap = Math.abs(other.lateralOffset - player.lateralOffset);
 
@@ -301,7 +344,7 @@ function resolvePlayerContacts(
   player: VehicleMotionState,
   controls?: DriveControls,
 ): void {
-  const others = [...field.racers, ...field.traffic];
+  const others = [...field.racers.filter((racer) => !racer.eliminated), ...field.traffic];
   for (const other of others) {
     const longitudinalGap = Math.abs(other.distance - player.distanceAlongTrack);
     const lateralGap = Math.abs(other.lateralOffset - player.lateralOffset);
@@ -331,5 +374,15 @@ export function getPlayerRacePosition(
   player: VehicleMotionState,
   field: RaceFieldState,
 ): number {
-  return field.racers.filter((racer) => racer.distance > player.distanceAlongTrack).length + 1;
+  return (
+    field.racers.filter(
+      (racer) =>
+        !racer.eliminated &&
+        (player.finished
+          ? racer.finished &&
+            racer.finishTimeSeconds !== null &&
+            racer.finishTimeSeconds < player.raceTimeSeconds
+          : racer.distance > player.distanceAlongTrack),
+    ).length + 1
+  );
 }

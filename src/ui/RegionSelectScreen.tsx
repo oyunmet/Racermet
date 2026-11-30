@@ -14,8 +14,6 @@ import {
   type WeatherCondition,
 } from "../game/track/environment";
 import { palette } from "../constants/palette";
-import { STARTER_VEHICLE } from "../data/vehicles";
-import { loadGarageSelection } from "../store/garage";
 
 export function RegionSelectScreen() {
   const router = useRouter();
@@ -25,7 +23,6 @@ export function RegionSelectScreen() {
   );
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(REGION_CATALOG[0]!.defaultTime);
   const [dynamicWeather, setDynamicWeather] = useState(true);
-  const [notice, setNotice] = useState<string | null>(null);
   const [selectedTrackId, setSelectedTrackId] = useState(
     REGION_TRACKS[0]!.track.id,
   );
@@ -47,37 +44,18 @@ export function RegionSelectScreen() {
     setSelectedTrackId(firstTrack.track.id);
     setWeather(nextRegion.recommendedWeather);
     setTimeOfDay(nextRegion.defaultTime);
-    setNotice(null);
   };
 
-  const startRace = async (route: RegionTrackDefinition) => {
-    try {
-      const garage = await loadGarageSelection();
-      router.push({
-        pathname: "/drive",
-        params: {
-          vehicleId: garage.vehicleId,
-          vehicleColor: garage.color,
-          trackId: route.track.id,
-          weather,
-          timeOfDay,
-          dynamicWeather: String(dynamicWeather),
-        },
-      });
-    } catch {
-      setNotice("Garaj kaydı okunamadı; başlangıç aracıyla yarış başlatılıyor.");
-      router.push({
-        pathname: "/drive",
-        params: {
-          vehicleId: STARTER_VEHICLE.id,
-          vehicleColor: STARTER_VEHICLE.color,
-          trackId: route.track.id,
-          weather,
-          timeOfDay,
-          dynamicWeather: String(dynamicWeather),
-        },
-      });
-    }
+  const chooseRaceMode = (route: RegionTrackDefinition) => {
+    router.push({
+      pathname: "/modes",
+      params: {
+        trackId: route.track.id,
+        weather,
+        timeOfDay,
+        dynamicWeather: String(dynamicWeather),
+      },
+    });
   };
 
   return (
@@ -205,14 +183,13 @@ export function RegionSelectScreen() {
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              onPress={() => void startRace(selectedTrack)}
+              onPress={() => chooseRaceMode(selectedTrack)}
               style={styles.startButton}
             >
-              <Text style={styles.startButtonText}>YARIŞA GİT</Text>
+              <Text style={styles.startButtonText}>MOD SEÇ</Text>
               <Text style={styles.startArrow}>→</Text>
             </Pressable>
           </View>
-          {notice && <Text style={styles.notice}>{notice}</Text>}
         </View>
       </View>
     </View>

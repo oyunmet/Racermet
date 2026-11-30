@@ -6,6 +6,7 @@ import type { VehicleBodyStyle } from "../data/vehicles";
 import type { DriveSceneProps } from "./driveSceneTypes";
 import { stepRaceField, type AiRacerState, type TrafficVehicleState } from "./ai/raceField";
 import { stepVehicleMotion } from "./physics/arcadePhysics";
+import { stepRaceMode } from "./modes/raceModeEngine";
 import { getRegionSky, getWeather } from "./track/environment";
 import { sampleTrackAtDistance, type SplineTrack } from "./track/splineTrack";
 import {
@@ -225,6 +226,13 @@ function TulparPrototype(props: DriveSceneProps) {
           step,
           controlsRef.current,
         );
+        stepRaceMode(
+          props.modeRuntimeRef.current,
+          track,
+          motionRef.current,
+          raceFieldRef.current,
+          step,
+        );
         remaining -= step;
       }
     }
@@ -357,13 +365,16 @@ function TulparPrototype(props: DriveSceneProps) {
 }
 
 type MovingTrackVehicleProps = {
-  vehicle: Pick<AiRacerState | TrafficVehicleState, "distance" | "lateralOffset" | "color">;
+  vehicle:
+    | Pick<AiRacerState, "distance" | "lateralOffset" | "color">
+    | Pick<TrafficVehicleState, "distance" | "lateralOffset" | "color" | "kind">;
   track: DriveSceneProps["track"];
   scale?: number;
 };
 
 function MovingTrackVehicle({ vehicle, track, scale = 1 }: MovingTrackVehicleProps) {
   const group = useRef<THREE.Group>(null);
+  const isTruck = "kind" in vehicle && vehicle.kind === "truck";
 
   useFrame(() => {
     if (!group.current) return;
@@ -377,29 +388,35 @@ function MovingTrackVehicle({ vehicle, track, scale = 1 }: MovingTrackVehiclePro
   });
 
   return (
-    <group ref={group} scale={scale}>
+    <group ref={group} scale={scale * (isTruck ? 1.18 : 1)}>
       <mesh position={[0, 0.48, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.65, 0.55, 3.25]} />
+        <boxGeometry args={isTruck ? [1.95, 1.05, 4.7] : [1.65, 0.55, 3.25]} />
         <meshPhysicalMaterial color={vehicle.color} metalness={0.38} roughness={0.34} clearcoat={0.56} />
       </mesh>
-      <mesh position={[0, 0.83, -0.18]}>
-        <boxGeometry args={[1.16, 0.42, 1.22]} />
+      <mesh position={isTruck ? [0, 1.35, -1.35] : [0, 0.83, -0.18]}>
+        <boxGeometry args={isTruck ? [1.55, 1.05, 1.85] : [1.16, 0.42, 1.22]} />
         <meshPhysicalMaterial color="#83AAB4" roughness={0.18} metalness={0.12} transparent opacity={0.84} />
       </mesh>
       {[-1, 1].map((side) => (
         <group key={side}>
-          <mesh position={[side * 0.85, 0.36, -1.25]}>
+          <mesh position={[side * (isTruck ? 1 : 0.85), 0.36, isTruck ? -1.65 : -1.25]}>
             <cylinderGeometry args={[0.3, 0.3, 0.2, 12]} />
             <meshStandardMaterial color="#11151B" roughness={0.9} />
           </mesh>
-          <mesh position={[side * 0.78, 0.45, -1.57]}>
+          <mesh position={[side * 0.78, 0.45, isTruck ? -2.15 : -1.57]}>
             <boxGeometry args={[0.27, 0.1, 0.06]} />
             <meshStandardMaterial color="#F4E9CB" emissive="#F1CF8D" emissiveIntensity={0.55} />
           </mesh>
-          <mesh position={[side * 0.78, 0.45, 1.57]}>
+          <mesh position={[side * 0.78, 0.45, isTruck ? 2.15 : 1.57]}>
             <boxGeometry args={[0.27, 0.1, 0.06]} />
             <meshStandardMaterial color="#D23A3D" emissive="#B8232B" emissiveIntensity={0.35} />
           </mesh>
+          {isTruck && (
+            <mesh position={[side * 1, 0.36, 1.55]}>
+              <cylinderGeometry args={[0.3, 0.3, 0.2, 12]} />
+              <meshStandardMaterial color="#11151B" roughness={0.9} />
+            </mesh>
+          )}
         </group>
       ))}
     </group>
@@ -412,7 +429,7 @@ function RaceFieldScene({
 }: Pick<DriveSceneProps, "raceFieldRef" | "track">) {
   return (
     <group>
-      {raceFieldRef.current.racers.map((racer) => (
+      {raceFieldRef.current.racers.filter((racer) => !racer.eliminated).map((racer) => (
         <MovingTrackVehicle key={racer.id} vehicle={racer} track={track} />
       ))}
       {raceFieldRef.current.traffic.map((vehicle) => (
@@ -524,6 +541,57 @@ function RegionalScenery({
           )}
         </group>
       ))}
+    </group>
+  );
+}
+
+function TimeTrialGhost({
+  modeRuntimeRef,
+  track,
+}: Pick<DriveSceneProps, "modeRuntimeRef" | "track">) {
+  const group = useRef<THREE.Group>(null);
+
+  useFrame(() => {
+    if (!group.current) return;
+    const { ghostDistance, ghostLateralOffset } = modeRuntimeRef.current;
+    if (ghostDistance === null || ghostLateralOffset === null) {
+      group.current.visible = false;
+      return;
+    }
+    const point = sampleTrackAtDistance(track, ghostDistance);
+    group.current.visible = true;
+    group.current.position.set(
+      point.x + point.normalX * ghostLateralOffset,
+      0.04,
+      point.z + point.normalZ * ghostLateralOffset,
+    );
+    group.current.rotation.y = point.heading;
+  });
+
+  return (
+    <group ref={group} visible={false} scale={0.92}>
+      <mesh position={[0, 0.5, 0]}>
+        <boxGeometry args={[1.7, 0.58, 3.4]} />
+        <meshStandardMaterial
+          color="#73E5F0"
+          emissive="#48C8D7"
+          emissiveIntensity={0.42}
+          transparent
+          opacity={0.42}
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh position={[0, 0.88, -0.08]}>
+        <boxGeometry args={[1.2, 0.42, 1.3]} />
+        <meshStandardMaterial
+          color="#D3FBFF"
+          emissive="#73E5F0"
+          emissiveIntensity={0.28}
+          transparent
+          opacity={0.34}
+          depthWrite={false}
+        />
+      </mesh>
     </group>
   );
 }
@@ -751,6 +819,7 @@ function SceneContents(props: DriveSceneProps) {
         conditions={props.conditions}
       />
       <RaceFieldScene raceFieldRef={props.raceFieldRef} track={props.track} />
+      <TimeTrialGhost modeRuntimeRef={props.modeRuntimeRef} track={props.track} />
       <TulparPrototype {...props} />
       <FollowCamera motionRef={props.motionRef} cameraMode={props.cameraMode} />
     </>

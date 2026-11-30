@@ -6,7 +6,12 @@ import { useRouter } from "expo-router";
 import { GARAGE_PAINTS, getVehicleById, getVehicleSpeedKmh, VEHICLES } from "../data/vehicles";
 import type { VehicleProfile } from "../data/vehicles";
 import { palette } from "../constants/palette";
-import { loadCareerStars, loadGarageSelection, saveGarageSelection } from "../store/garage";
+import {
+  loadCareerStars,
+  loadDuelVehicleUnlocks,
+  loadGarageSelection,
+  saveGarageSelection,
+} from "../store/garage";
 
 export function GarageScreen() {
   const router = useRouter();
@@ -16,16 +21,18 @@ export function GarageScreen() {
   });
   const [previewId, setPreviewId] = useState(VEHICLES[0]!.id);
   const [careerStars, setCareerStars] = useState(0);
+  const [duelUnlocks, setDuelUnlocks] = useState<string[]>([]);
   const [notice, setNotice] = useState("Araçlar ve renk seçenekleri cihazında saklanır.");
 
   useEffect(() => {
     let active = true;
-    Promise.all([loadGarageSelection(), loadCareerStars()])
-      .then(([savedSelection, stars]) => {
+    Promise.all([loadGarageSelection(), loadCareerStars(), loadDuelVehicleUnlocks()])
+      .then(([savedSelection, stars, rewards]) => {
         if (!active) return;
         setSelection(savedSelection);
         setPreviewId(savedSelection.vehicleId);
         setCareerStars(stars);
+        setDuelUnlocks(rewards);
       })
       .catch(() => {
         if (active) setNotice("Garaj kaydı okunamadı; başlangıç aracı gösteriliyor.");
@@ -37,13 +44,15 @@ export function GarageScreen() {
 
   const previewVehicle = useMemo(() => getVehicleById(previewId), [previewId]);
   const selectedVehicle = getVehicleById(selection.vehicleId);
-  const unlocked = careerStars >= previewVehicle.unlockStars;
+  const isUnlocked = (vehicle: VehicleProfile) =>
+    careerStars >= vehicle.unlockStars || duelUnlocks.includes(vehicle.id);
+  const unlocked = isUnlocked(previewVehicle);
   const visibleColor =
     previewVehicle.id === selection.vehicleId ? selection.color : previewVehicle.color;
 
   const selectVehicle = async (vehicle: VehicleProfile) => {
     setPreviewId(vehicle.id);
-    if (careerStars < vehicle.unlockStars) {
+    if (!isUnlocked(vehicle)) {
       setNotice(`${vehicle.name}, ${vehicle.unlockStars} yıldızla açılır.`);
       return;
     }
@@ -105,13 +114,13 @@ export function GarageScreen() {
           showsVerticalScrollIndicator={false}
         >
           {VEHICLES.map((vehicle) => {
-            const isUnlocked = careerStars >= vehicle.unlockStars;
+            const vehicleUnlocked = isUnlocked(vehicle);
             const isPreviewed = previewVehicle.id === vehicle.id;
             return (
               <Pressable
                 key={vehicle.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${vehicle.name}${isUnlocked ? "" : ", kilitli"}`}
+                accessibilityLabel={`${vehicle.name}${vehicleUnlocked ? "" : ", kilitli"}`}
                 onPress={() => void selectVehicle(vehicle)}
                 style={[
                   styles.vehicleRow,
@@ -123,8 +132,13 @@ export function GarageScreen() {
                   <Text numberOfLines={1} style={styles.vehicleName}>{vehicle.name}</Text>
                   <Text style={styles.vehicleMeta}>{vehicle.vehicleClass} SINIFI</Text>
                 </View>
-                <Text style={isUnlocked ? styles.vehicleState : styles.lockedState}>
-                  {isUnlocked ? "AÇIK" : `${vehicle.unlockStars}★`}
+                <Text style={vehicleUnlocked ? styles.vehicleState : styles.lockedState}>
+                  {duelUnlocks.includes(vehicle.id) &&
+                  careerStars < vehicle.unlockStars
+                    ? "DÜELLO"
+                    : vehicleUnlocked
+                      ? "AÇIK"
+                      : `${vehicle.unlockStars}★`}
                 </Text>
               </Pressable>
             );
@@ -196,15 +210,15 @@ export function GarageScreen() {
           <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>
           <Pressable
             accessibilityRole="button"
-            disabled={careerStars < selectedVehicle.unlockStars}
+            disabled={!isUnlocked(selectedVehicle)}
             onPress={startDrive}
             style={[
               styles.driveButton,
-              careerStars < selectedVehicle.unlockStars && styles.driveButtonDisabled,
+              !isUnlocked(selectedVehicle) && styles.driveButtonDisabled,
             ]}
           >
             <Text style={styles.driveButtonText}>
-              {careerStars < selectedVehicle.unlockStars ? "ARAÇ KİLİTLİ" : "BU ARAÇLA SÜR"}
+              {!isUnlocked(selectedVehicle) ? "ARAÇ KİLİTLİ" : "BU ARAÇLA SÜR"}
             </Text>
             <Text style={styles.driveArrow}>→</Text>
           </Pressable>

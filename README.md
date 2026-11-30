@@ -2,14 +2,14 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Aşama 8/14 tamamlandı. Sekiz bölgede 16 rota seçilebilir; hava ve günün saati yarış sırasında değişebilir. İstanbul – Boğaz Gecesi yarışında yedi AI rakip, sivil trafik, 8 kişilik sıra ve seçilebilir araç profilleri çalışıyor.
+> **Geliştirme durumu:** Aşama 9/14 tamamlandı. Sekiz bölgede 16 rota ve 12 ayrı kurallı yarış modu seçilebilir; İstanbul – Boğaz Gecesi yarışında yedi AI rakip, sivil trafik, dinamik hava, zaman denemesi hayaleti ve mod sonuçları çalışıyor.
 
 ## Geliştirme ortamı
 
 - Expo SDK 58
 - React Native 0.88
 - Node.js 24 (Expo/React Native çalışma zamanı gereksinimi)
-- AsyncStorage 2.2 (ilk sürüş öğreticisi ilerlemesini saklar)
+- AsyncStorage 2.2 (öğretici, kişisel hayalet turu ve düello araç ödülünü saklar)
 - TypeScript (strict)
 - Native 3B: Three.js, React Three Fiber ve Expo GL
 - Ekran yönü: yatay
@@ -136,6 +136,28 @@ Web önizlemesi aynı yarışı etkileşimli 2B pist haritası olarak gösterir;
 - Yarış öncesi açık hava, yağmur, sis, kar, toz veya rüzgâr; gündüz, gün batımı veya gece seçilebilir. Hava araç tutuşunu etkiler; ışık, sis ve yol rengi sahneyi değiştirir.
 - **Hava ve zaman değişir** seçeneği yarışta hava durumunu 45 saniyede, günün saatini 60 saniyede ilerletir. Sabit koşullar seçilirse yarış boyunca başlangıç ayarları korunur; duraklatılmış yarışta süre ilerlemez.
 - Sürüş HUD'unda aktif bölge, hava ve günün saati gösterilir. Native uygulama prosedürel 3B sahneyi; Replit web önizlemesi etkileşimli 2B pist fallback'ini kullanır.
+
+## Aşama 9 yarış modları
+
+Bölge ve pist seçtikten sonra **Mod Seç** ekranından 12 moddan birini seç:
+
+1. **Klasik Yarış** — standart tur sayısında yedi rakiple yarış.
+2. **Sprint** — kapalı rotada tek turda finişe ulaş.
+3. **Elenme** — her 20 saniyede son sıradaki yarışçı elenir.
+4. **Zamana Karşı** — tek turu bitir; önceki en iyi turun hayalet aracı haritada iz bırakır.
+5. **Drift Yarışı** — iki turda en az 5.000 drift puanı topla.
+6. **Nitro Çılgınlığı** — sınırsız nitroyla tek turu tamamla ve rakipleri geç.
+7. **Düello** — Poyraz Kaptan'ı iki turluk yarışta yen; Karayel RS cihazdaki garajda açılır.
+8. **Radar Geçişi** — üç kontrol noktasındaki hız ortalamasını en az 110 km/sa tut.
+9. **Trafik Koşusu** — yoğun sivil trafikte en az beş yakın geçiş yapıp iki turu bitir.
+10. **Hayatta Kalma Turu** — yüzde 35 hasara ulaşmadan bir turu tamamla.
+11. **Kervan Yarışı** — kamyonlar ve yoğun sivil trafik arasından geçerek 100 saniye içinde bitir.
+12. **Peşinde** — Hayalet Araç'a 22 metre yaklaş ve sekiz saniye yakın takipte kal.
+
+Her modun hedefi HUD'da ve sonuç ekranında gösterilir. Zaman denemesi hayalet turu
+pist başına cihazda saklanır; native 3B sahnede yarı saydam araç, web fallback'te
+pist haritasında mavi işaret olarak gösterilir. İlk deneme kişisel hayalet kaydını
+oluşturur. Düello ödülü yerel garaj açılımı olarak saklanır.
 
 ## Kontroller ve ayarlar
 

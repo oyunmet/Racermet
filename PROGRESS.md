@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 00:45 Europe/Istanbul
-Genel durum: Aşama 8/14 – %57
+Son güncelleme: 2026-11-30 01:30 Europe/Istanbul
+Genel durum: Aşama 9/14 – %64
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -13,7 +13,7 @@ Genel durum: Aşama 8/14 – %57
 | 6 | AI rakipler ve sivil trafik | Tamamlandı | Yedi AI yarışçı, üç sivil trafik aracı, güvenli sollama, slipstream/yakın geçiş ve sıra göstergesi doğrulandı |
 | 7 | 14 araç ve özelleştirme altyapısı | Tamamlandı | 14 araç profili, sınıfa göre gövde ve fizik ayarları, kayıtlı araç seçimi ve boya garajı |
 | 8 | 8 bölge/pist, hava ve gün-gece döngüsü | Tamamlandı | 8 bölge, 16 rota; seçilen pist oyuna bağlandı, dinamik koşullar doğrulandı |
-| 9 | 12 yarış modu ve kuralları | Bekliyor | — |
+| 9 | 12 yarış modu ve kuralları | Tamamlandı | 12 mod, özgün hedef/sonuç kuralları, hayalet tur ve düello ödülü doğrulandı |
 | 10 | Hikâye, kariyer, patronlar, Türkiye haritası ve diyaloglar | Bekliyor | — |
 | 11 | Garaj, ekonomi, geliştirme ve mağaza | Bekliyor | — |
 | 12 | Ses, müzik, parçacık efektleri ve fotoğraf modu | Bekliyor | — |
@@ -21,12 +21,12 @@ Genel durum: Aşama 8/14 – %57
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Bekliyor | — |
 
 ## Şu An Yapılan
-Aşama 8 tamamlandı. Bölge seçimi ana menüden açılıyor; seçilen rota, başlangıç havası ve zaman ayarı sürüş sahnesinde kullanılıyor. Dinamik koşullar yarış süresine göre ilerliyor. GitHub push'unu kullanıcı yapar.
+Aşama 9 tamamlandı. Bölge ve pist seçiminden sonra 12 mod seçilebilir; her modun ayrı hedefi ve sonuç değerlendirmesi mevcut yarış simülasyonuna bağlı. Kişisel hayalet turu ve düello araç ödülü cihazda saklanır.
 
 ## Sıradaki Adım
-1. Aşama 9: 12 yarış modunun kural ve sonuç akışını ekle.
-2. Modları mevcut pist, fizik ve yarış alanına bağla.
-3. Yarış türü senaryolarını test et; web ve Android paketlerini doğrula.
+1. Aşama 10: hikâye girişi ve kariyer etkinlik modelini kur.
+2. Sekiz patron, etkinlik akışı, kısa diyaloglar ve bölge ilerlemesini ekle.
+3. Türkiye haritası ve etkinlik sonuçlarını yarış/garaj ilerlemesine bağla.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -69,12 +69,17 @@ Aşama 8 tamamlandı. Bölge seçimi ana menüden açılıyor; seçilen rota, ba
 - Yağmur, sis, kar, toz ve rüzgâr seçimi araç tutuşu ile sahne renk/sis/ışık ayarlarına uygulanıyor; yarış içinde hava 45 saniyede bir ilerliyor.
 - Yarış içi zaman gündüz, gün batımı ve gece arasında 60 saniyede bir ilerliyor; sabit koşul seçeneği değişimi kapatıyor.
 - Web fallback ve Android JavaScript paketleri üretildi; 8 bölge/16 pist sayısı, her bölgede iki rota ve dinamik/sabit koşul adımları doğrulandı.
+- Bölge/pist seçiminden sonra 12 yarış modu seçilebilir; katalogdaki her modun kuralları 60 Hz oyun döngüsünde ayrı değerlendirilir.
+- Klasik, sprint, elenme, zamana karşı, drift, sınırsız nitro, düello, radar, trafik koşusu, hayatta kalma, kervan ve peşinde modları için farklı bitiş/hedef kuralları eklendi.
+- Zamana karşı modu pist başına kişisel rekor örneklerini saklar ve eski turu hayalet araç/harita işareti olarak oynatır.
+- Düello zaferi Karayel RS'yi yerel garaj açılımlarına ekler; kervan ve trafik modları yoğun sivil araçlar ile prosedürel kamyonlar kullanır.
+- Mod seçimi, yarış HUD'u ve sonuç ekranı doğrulandı; kural senaryoları, TypeScript, Expo uyumluluk kontrolü, web ve Android paketleri geçti.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
 - Native 3B görünüm Expo Go ile gerçek cihazda henüz doğrulanmadı.
 - Web önizlemesi 3B yerine etkileşimli 2B sürüş fallback'i gösterir.
-- AI yarışçı ve trafik davranışı tüm bölgesel pistlerde çalışıyor; kişiliklere özel patron davranışları ve yarış modları sonraki aşamalarda yapılacak.
+- AI yarışçı ve trafik davranışı tüm bölgesel pistlerde çalışıyor; patronlara özel sürüş kişilikleri ve kariyer ilerlemesi sonraki aşamalarda yapılacak.
 - Kariyer yıldızı kazanımı henüz eklenmedi; başlangıçta yalnızca Tulpar Prototip seçilebilir, diğer araçlar ilgili yıldız eşiğini gösterir.
 
 ## Mimari Kararlar
@@ -91,6 +96,7 @@ Aşama 8 tamamlandı. Bölge seçimi ana menüden açılıyor; seçilen rota, ba
 - Araç kataloğu `VehicleTuning` profilleri kullanır; sürüş fiziği azami hız, ivme, fren, tutuş, nitro ve ağırlığı seçilen profilden alır.
 - Kapalı spline mesafesi tek yarış ilerleme kaynağıdır; fizik, yüzey seçimi, kontrol noktaları ve tur hesabı aynı kümülatif mesafeyi kullanır.
 - AsyncStorage'ın Expo SDK 58 uyumlu 2.2.0 sürümü ilk sürüş öğreticisinin tamamlanma bilgisini kalıcı tutar.
+- Yarış modu kuralları render katmanından ayrı, sabit simülasyon adımında çalışır; pist başına hayalet turu ve düello araç açılımı yerel AsyncStorage kayıtlarıdır.
 
 ## Önemli Dosyalar
 | Yol | Görevi |
@@ -105,10 +111,14 @@ Aşama 8 tamamlandı. Bölge seçimi ana menüden açılıyor; seçilen rota, ba
 | `src/data/regions.ts` | Sekiz bölge profili ve 16 rota kataloğu |
 | `src/game/track/environment.ts` | Hava, zaman ve yarış koşulu geçişleri |
 | `src/ui/RegionSelectScreen.tsx` | Bölge/pist seçimi ve başlangıç koşulları |
+| `src/ui/ModeSelectScreen.tsx` | 12 yarış modunun seçimi ve yarışa geçiş |
+| `src/data/raceModes.ts` | Mod kataloğu, oyuncu/rakip/trafik ayarları ve hedef tanımları |
+| `src/game/modes/raceModeEngine.ts` | Mod kuralları, hedef takibi, hayalet turu ve sonuç kararı |
 | `src/game/ai/raceField.ts` | AI yarışçıları, sivil trafik, slipstream, yakın geçiş ve oyuncu sıralaması |
 | `src/data/aiRacers.ts` | Yedi AI yarışçı için hız, zorluk ve kişilik profilleri |
 | `src/data/vehicles.ts` | 14 araç, istatistik, gövde sınıfı, boya paleti ve açılma eşiği |
 | `src/store/garage.ts` | Araç/boya seçimi ve kariyer yıldızı için yerel kayıt |
+| `src/store/raceRecords.ts` | Pist başına zamana karşı hayalet tur kaydı |
 | `src/ui/GarageScreen.tsx` | Araç listesi, kilit durumu, istatistik ve boya garajı |
 | `src/ui/TrackMinimap.tsx` | Native HUD pist haritası |
 | `src/ui/RaceOverlays.tsx` | Öğretici, geri sayım, duraklatma ve sonuç ekranı |
@@ -140,3 +150,4 @@ Aşama 8 tamamlandı. Bölge seçimi ana menüden açılıyor; seçilen rota, ba
 - 2026-11-30 – Aşama 6 tamamlandı; AI şerit/sollama, sivil trafik, slipstream/yakın geçiş, minimap ve sonuç sırası doğrulandı; web ve Android paketleri üretildi. Push kullanıcıda.
 - 2026-11-30 – Aşama 7 tamamlandı; 14 araç profili, seçilebilir başlangıç aracı, kalıcı boya, sınıfa göre prosedürel gövde ve araca bağlı sürüş ayarları doğrulandı. Push kullanıcıda.
 - 2026-11-30 – Aşama 8 tamamlandı; sekiz bölge ve 16 rota ana menüden seçilebilir hale getirildi, yarış hava/zaman geçişleri piste ve sürüş fiziğine bağlandı; web ve Android paketleri doğrulandı.
+- 2026-11-30 – Aşama 9 tamamlandı; 12 yarış modu, mod hedefleri/sonuçları, kişisel hayalet turu ve düello araç ödülü eklendi; kural senaryoları ile web/Android paketleri doğrulandı.

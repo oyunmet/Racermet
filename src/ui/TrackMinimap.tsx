@@ -21,6 +21,10 @@ type TrackMinimapProps = {
     distance: number;
     lateralOffset: number;
   }>;
+  ghost?: {
+    distance: number;
+    lateralOffset: number;
+  } | null;
 };
 
 export function TrackMinimap({
@@ -30,6 +34,7 @@ export function TrackMinimap({
   heading,
   racers,
   traffic,
+  ghost,
 }: TrackMinimapProps) {
   const routePath = useMemo(
     () =>
@@ -138,6 +143,20 @@ export function TrackMinimap({
             />
           );
         })}
+        {ghost && (() => {
+          const point = sampleTrackAtDistance(track, ghost.distance);
+          return (
+            <Circle
+              cx={point.x + point.normalX * ghost.lateralOffset}
+              cy={point.z + point.normalZ * ghost.lateralOffset}
+              r={track.roadWidth * 0.16}
+              fill="#73E5F0"
+              opacity={0.82}
+              stroke="#E8FCFF"
+              strokeWidth={0.7}
+            />
+          );
+        })()}
         <Circle cx={x} cy={z} r={track.roadWidth * 0.32} fill="#D64040" stroke="#FFF1D5" strokeWidth={1} />
         <Polygon
           points="0,-8 5,5 0,3 -5,5"

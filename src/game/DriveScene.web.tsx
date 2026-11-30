@@ -6,6 +6,7 @@ import { getRegionSky, getWeather } from "./track/environment";
 import { stepRaceField } from "./ai/raceField";
 import type { DriveSceneProps } from "./driveSceneTypes";
 import { stepVehicleMotion } from "./physics/arcadePhysics";
+import { stepRaceMode } from "./modes/raceModeEngine";
 import { sampleTrackAtDistance } from "./track/splineTrack";
 import { VEHICLE_FIXED_STEP_SECONDS } from "./vehicleMotion";
 
@@ -27,13 +28,17 @@ type SceneSnapshot = {
     color: string;
     distance: number;
     lateralOffset: number;
+    kind: string;
   }>;
+  ghostDistance: number | null;
+  ghostLateralOffset: number | null;
 };
 
 export function DriveScene({
   motionRef,
   controlsRef,
   raceFieldRef,
+  modeRuntimeRef,
   cameraMode,
   track,
   raceActive,
@@ -50,6 +55,8 @@ export function DriveScene({
     surface: "asphalt",
     racers: [],
     traffic: [],
+    ghostDistance: null,
+    ghostLateralOffset: null,
   });
   const path = useMemo(
     () =>
@@ -84,6 +91,13 @@ export function DriveScene({
             VEHICLE_FIXED_STEP_SECONDS,
             controlsRef.current,
           );
+          stepRaceMode(
+            modeRuntimeRef.current,
+            track,
+            motionRef.current,
+            raceFieldRef.current,
+            VEHICLE_FIXED_STEP_SECONDS,
+          );
           accumulator -= VEHICLE_FIXED_STEP_SECONDS;
         }
         if (time - lastPaint >= 50) {
@@ -95,18 +109,23 @@ export function DriveScene({
             slipAngle,
             nitroActive,
             surface,
-            racers: raceFieldRef.current.racers.map(({ id, color, distance, lateralOffset }) => ({
+            racers: raceFieldRef.current.racers
+              .filter((racer) => !racer.eliminated)
+              .map(({ id, color, distance, lateralOffset }) => ({
               id,
               color,
               distance,
               lateralOffset,
             })),
-            traffic: raceFieldRef.current.traffic.map(({ id, color, distance, lateralOffset }) => ({
+            traffic: raceFieldRef.current.traffic.map(({ id, color, distance, lateralOffset, kind }) => ({
               id,
               color,
               distance,
               lateralOffset,
+              kind,
             })),
+            ghostDistance: modeRuntimeRef.current.ghostDistance,
+            ghostLateralOffset: modeRuntimeRef.current.ghostLateralOffset,
           });
           lastPaint = time;
         }
@@ -119,7 +138,7 @@ export function DriveScene({
 
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [conditions.weather, controlsRef, motionRef, raceActive, raceFieldRef, track]);
+  }, [conditions.weather, controlsRef, modeRuntimeRef, motionRef, raceActive, raceFieldRef, track]);
 
   const mapSpan = cameraMode === "hood" ? 360 : cameraMode === "wide" ? 860 : 640;
   const viewBox = `${snapshot.x - mapSpan / 2} ${snapshot.z - mapSpan / 2} ${mapSpan} ${mapSpan}`;
@@ -210,10 +229,10 @@ export function DriveScene({
           return (
             <Rect
               key={vehicle.id}
-              x={x - 3}
-              y={z - 1.8}
-              width={6}
-              height={3.6}
+              x={x - (vehicle.kind === "truck" ? 4.2 : 3)}
+              y={z - (vehicle.kind === "truck" ? 2.2 : 1.8)}
+              width={vehicle.kind === "truck" ? 8.4 : 6}
+              height={vehicle.kind === "truck" ? 4.4 : 3.6}
               rx={1}
               fill={vehicle.color}
               stroke="#101927"
@@ -241,6 +260,25 @@ export function DriveScene({
             />
           );
         })}
+        {snapshot.ghostDistance !== null && snapshot.ghostLateralOffset !== null && (() => {
+          const point = sampleTrackAtDistance(track, snapshot.ghostDistance);
+          const x = point.x + point.normalX * snapshot.ghostLateralOffset;
+          const z = point.z + point.normalZ * snapshot.ghostLateralOffset;
+          return (
+            <Rect
+              x={x - 2.7}
+              y={z - 1.7}
+              width={5.4}
+              height={3.4}
+              rx={1}
+              fill="#73E5F0"
+              opacity={0.75}
+              stroke="#E8FCFF"
+              strokeWidth={0.9}
+              transform={`rotate(${point.heading * (180 / Math.PI)} ${x} ${z})`}
+            />
+          );
+        })()}
         <Circle
           cx={snapshot.x}
           cy={snapshot.z}

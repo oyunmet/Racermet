@@ -5,6 +5,12 @@ import { formatRaceTime } from "../utils/formatRaceTime";
 export type RacePhase = "tutorial" | "countdown" | "racing" | "paused" | "finished";
 
 type RaceSummary = {
+  modeTitle: string;
+  modeObjective: string;
+  modeOutcome: "won" | "lost" | null;
+  trackName: string;
+  duelReward: string | null;
+  storageNotice: string | null;
   raceTimeSeconds: number;
   bestLapTimeSeconds: number | null;
   driftScore: number;
@@ -112,19 +118,37 @@ export function RaceOverlays({
           </>
         ) : (
           <>
-            <Text style={styles.kicker}>TULPAR KUPASI · İSTANBUL</Text>
-            <Text style={styles.title}>Yarış tamamlandı</Text>
-            <Text style={styles.body}>Boğaz Gecesi'ni bitirdin. Sonuçların hazır.</Text>
+            <Text style={styles.kicker}>
+              {`TULPAR KUPASI · ${summary.trackName.toLocaleUpperCase("tr-TR")}`}
+            </Text>
+            <Text style={styles.title}>
+              {summary.modeOutcome === "won" ? "Mod hedefi tamamlandı" : "Mod hedefi kaçtı"}
+            </Text>
+            <Text style={styles.body}>
+              {`${summary.modeTitle} · ${summary.modeObjective}`}
+            </Text>
             <View style={styles.summaryGrid}>
+              <SummaryItem
+                label="MOD SONUCU"
+                value={summary.modeOutcome === "won" ? "BAŞARI" : "TAMAMLANAMADI"}
+              />
               <SummaryItem label="TOPLAM SÜRE" value={formatRaceTime(summary.raceTimeSeconds)} />
               <SummaryItem label="EN İYİ TUR" value={formatRaceTime(summary.bestLapTimeSeconds)} />
               <SummaryItem label="DRIFT PUANI" value={Math.floor(summary.driftScore).toLocaleString("tr-TR")} />
               <SummaryItem label="HASAR" value={`${Math.round(summary.damage)}%`} />
+              {summary.duelReward && (
+                <SummaryItem label="DÜELLO ÖDÜLÜ" value={`${summary.duelReward} · AÇILDI`} />
+              )}
               <SummaryItem
                 label="YARIŞ SIRASI"
                 value={`${summary.position} / ${summary.participantCount}`}
               />
             </View>
+            {summary.storageNotice && (
+              <Text accessibilityLiveRegion="polite" style={styles.storageWarning}>
+                {summary.storageNotice}
+              </Text>
+            )}
             <View style={styles.actions}>
               <ActionButton label="YENİDEN YARIŞ" onPress={onRestart} primary />
               <ActionButton label="MENÜYE DÖN" onPress={onMenu} />
