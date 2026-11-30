@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 11:00 Europe/Istanbul
-Genel durum: Aşama 13/14 devam ediyor – 12/14 tamamlandı (%86)
+Son güncelleme: 2026-11-30 11:16 Europe/Istanbul
+Genel durum: Aşama 13/14 tamamlandı – 13/14 tamamlandı (%93)
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -17,16 +17,16 @@ Genel durum: Aşama 13/14 devam ediyor – 12/14 tamamlandı (%86)
 | 10 | Hikâye, kariyer, patronlar, Türkiye haritası ve diyaloglar | Tamamlandı | 56 etkinlik, kayıt göçü ve Anka finali; TypeScript, web/Android paketleri ve akış senaryoları geçti |
 | 11 | Garaj, ekonomi, geliştirme ve mağaza | Tamamlandı | Yarış ödülleri, Altın/XP, alış-satış, dokuz parçada beş seviye yükseltme doğrulandı |
 | 12 | Ses, müzik, parçacık efektleri ve fotoğraf modu | Tamamlandı | TypeScript, Expo uyumluluğu, web önizlemesi ve Android JS paketi doğrulandı |
-| 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Devam Ediyor | Çevrimdışı görev, giriş serisi, 50+ başarım, yerel sıralama ve takvim etkinlikleri bağlanıyor |
+| 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Tamamlandı | 58 başarım, günlük/haftalık görevler, giriş serisi, yerel sıralama ve mevsim etkinlikleri doğrulandı |
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Bekliyor | — |
 
 ## Şu An Yapılan
-Aşama 13 üzerinde çalışılıyor. Günlük/haftalık görevler ve giriş serisi cihazda saklanacak; yarış sonuçları yerel başarımlar ile pist/drift sıralamasını güncelleyecek. Takvim temalı etkinlikler sürücü ilerlemesine göre açılacak.
+Aşama 13 tamamlandı. Günlük/haftalık görevler, günlük giriş serisi ve yarış sonuçları cihazda saklanıyor; 58 başarım, yerel pist/drift sıralaması ve mevsim etkinlikleri görev merkezinde erişilebilir.
 
 ## Sıradaki Adım
-1. Görev/başarım kayıtlarını yarış bitişine ve günlük girişe bağla.
-2. Görevler, başarımlar, pist/drift sıralaması ve sezon etkinlikleri için erişilebilir ekran ekle.
-3. TypeScript, Expo, web/Android paketlerini ve kayıt senaryolarını doğrula.
+1. Aşama 14 kapsamında fizik, AI, tur sayacı, kayıt sistemi ve ekonomi için odaklı testler ekle.
+2. Performans, erişilebilirlik ve hata durumlarını son kez gözden geçir.
+3. README.md'yi tamamla; TypeScript, Expo, web ve Android paketlerini yeniden doğrula.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -90,6 +90,12 @@ Aşama 13 üzerinde çalışılıyor. Günlük/haftalık görevler ve giriş ser
 - Drift dumanı, nitro alevi ve çarpışma kıvılcımları eklendi; web fallback için sade efektler üretildi.
 - Fotoğraf modu kamera/renk ayarları, native galeri kaydı ve web PNG indirmesiyle tamamlandı.
 - Aşama 12 doğrulaması: strict TypeScript, Expo bağımlılık uyumluluğu, web önizlemesi ve Android JavaScript paketi geçti.
+- Üç günlük ve üç haftalık görev, günlük giriş ödülü ve artan giriş serisi cihazda saklanır; tekrar giriş aynı gün ikinci ödül vermez.
+- Yarış bitişi günlük/haftalık görevleri, yarış istatistiklerini, 58 başarımı, etkinlik koşullarını ve pist başına yerel tur/drift sıralamasını günceller.
+- Başarım, görev ve etkinlik ödülleri tek seferlik makbuzlarla verilir; yerel sıralama son 100 yarış kaydını kullanır.
+- Dört mevsim için takvim etkinliği, koşula bağlı yarış ve yerel ödül akışı; sekiz bölgede gizli başarım ipuçları görev merkezinde gösterilir.
+- Aşama 13 senaryoları: görev sayısı ve kararlılığı, 58 başarım, günlük giriş serisi, yinelenen yarış kaydının engellenmesi, etkinlik tamamlama ve tek seferlik ödül doğrulandı.
+- Aşama 13 doğrulaması: strict TypeScript, Expo bağımlılık uyumluluğu, web ve Android dışa aktarımları, Replit web önizlemesi ve tarayıcı konsolu kontrol edildi.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
@@ -140,6 +146,9 @@ Aşama 13 üzerinde çalışılıyor. Günlük/haftalık görevler ve giriş ser
 | `src/store/garage.ts` | Garaj ilerlemesi, Altın/XP, alış-satış, kozmetik ve parça kayıtları |
 | `src/ui/GarageScreen.tsx` | Araç mağazası, önizleme, kozmetik ve parça geliştirmeleri |
 | `src/ui/RaceOverlays.tsx` | Yarış sonucu, ekonomi ödülü ve sürücü seviyesi bildirimi |
+| `src/data/progression.ts` | Günlük/haftalık görevler, 58 başarım ve mevsim etkinliği kataloğu |
+| `src/store/playerProgress.ts` | Günlük giriş, yarış istatistikleri, görev/başarım ilerlemesi ve yerel sonuç geçmişi |
+| `src/ui/ProgressHubScreen.tsx` | Görev, başarım, yerel sıralama ve etkinlik ekranları |
 | `src/data/raceModes.ts` | Mod kataloğu, oyuncu/rakip/trafik ayarları ve hedef tanımları |
 | `src/game/modes/raceModeEngine.ts` | Mod kuralları, hedef takibi, hayalet turu ve sonuç kararı |
 | `src/game/ai/raceField.ts` | AI yarışçıları, sivil trafik, slipstream, yakın geçiş ve oyuncu sıralaması |
@@ -188,3 +197,4 @@ Aşama 13 üzerinde çalışılıyor. Günlük/haftalık görevler ve giriş ser
 - 2026-11-30 – Aşama 11 tamamlandı; yarış ödülleri ve Altın/XP, araç alış-satışı, kozmetik mağazası ve dokuz parçada beş seviyeli yükseltme bağlandı; TypeScript, Expo uyumluluğu, web önizlemesi ve Android paketi doğrulandı.
 - 2026-11-30 – Aşama 12 başlatıldı; ses motoru yarış akışına bağlandı, ses ayarları saklanır hale getirildi, fotoğraf modu ve olay tabanlı native/web efektleri eklendi. Paket doğrulaması sürüyor.
 - 2026-11-30 – Aşama 12 tamamlandı; ses, efekt ve fotoğraf akışları TypeScript, Expo uyumluluğu, web önizlemesi ve Android JavaScript paketiyle doğrulandı.
+- 2026-11-30 – Aşama 13 tamamlandı; görev, günlük giriş serisi, 58 başarım, yerel sıralama ve mevsim etkinlikleri senaryolarla doğrulandı; TypeScript, Expo uyumluluğu, web/Android dışa aktarımları ve Replit önizlemesi geçti.
