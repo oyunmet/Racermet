@@ -40,8 +40,8 @@ export function FpsCounter() {
 const styles = StyleSheet.create({
   badge: {
     alignItems: "center",
-    backgroundColor: "rgba(8, 13, 24, 0.82)",
-    borderColor: "rgba(242, 210, 139, 0.3)",
+    backgroundColor: "rgba(255, 255, 255, 0.94)",
+    borderColor: "#E4D6B6",
     borderRadius: 12,
     borderWidth: 1,
     flexDirection: "row",

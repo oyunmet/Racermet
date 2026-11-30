@@ -231,7 +231,7 @@ export function GarageScreen() {
           accessibilityRole="button"
           accessibilityLabel="Ana menüye dön"
           onPress={() => router.back()}
-          style={styles.backButton}
+          style={({ pressed }) => [styles.backButton, pressed && styles.buttonPressed]}
         >
           <Text style={styles.backText}>‹ MENÜ</Text>
         </Pressable>
@@ -269,9 +269,10 @@ export function GarageScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`${vehicle.name}${vehicleOwned ? "" : ", kilitli"}`}
                 onPress={() => void selectVehicle(vehicle)}
-                style={[
+                style={({ pressed }) => [
                   styles.vehicleRow,
                   isPreviewed && styles.vehicleRowActive,
+                  pressed && styles.buttonPressed,
                 ]}
               >
                 <View style={[styles.vehicleSwatch, { backgroundColor: vehicle.color }]} />
@@ -301,7 +302,11 @@ export function GarageScreen() {
               accessibilityRole="tab"
               accessibilityState={{ selected: tab === "vehicle" }}
               onPress={() => setTab("vehicle")}
-              style={[styles.panelTab, tab === "vehicle" && styles.panelTabActive]}
+              style={({ pressed }) => [
+                styles.panelTab,
+                tab === "vehicle" && styles.panelTabActive,
+                pressed && styles.buttonPressed,
+              ]}
             >
               <Text style={[styles.panelTabText, tab === "vehicle" && styles.panelTabTextActive]}>
                 ARAÇ VE GÖRÜNÜM
@@ -311,7 +316,11 @@ export function GarageScreen() {
               accessibilityRole="tab"
               accessibilityState={{ selected: tab === "upgrades" }}
               onPress={() => setTab("upgrades")}
-              style={[styles.panelTab, tab === "upgrades" && styles.panelTabActive]}
+              style={({ pressed }) => [
+                styles.panelTab,
+                tab === "upgrades" && styles.panelTabActive,
+                pressed && styles.buttonPressed,
+              ]}
             >
               <Text style={[styles.panelTabText, tab === "upgrades" && styles.panelTabTextActive]}>
                 PARÇA GELİŞTİR
@@ -338,7 +347,7 @@ export function GarageScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Aracı 45 derece sola döndür"
                     onPress={() => setPreviewRotation((rotation) => rotation - Math.PI / 4)}
-                    style={styles.rotateButton}
+                    style={({ pressed }) => [styles.rotateButton, pressed && styles.buttonPressed]}
                   >
                     <Text style={styles.rotateText}>↶</Text>
                   </Pressable>
@@ -347,7 +356,7 @@ export function GarageScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Aracı 45 derece sağa döndür"
                     onPress={() => setPreviewRotation((rotation) => rotation + Math.PI / 4)}
-                    style={styles.rotateButton}
+                    style={({ pressed }) => [styles.rotateButton, pressed && styles.buttonPressed]}
                   >
                     <Text style={styles.rotateText}>↷</Text>
                   </Pressable>
@@ -374,11 +383,12 @@ export function GarageScreen() {
                       accessibilityLabel={`Boya rengi ${color}`}
                       disabled={!unlocked || previewVehicle.id !== selection.vehicleId || busy}
                       onPress={() => void selectPaint(color)}
-                      style={[
+                      style={({ pressed }) => [
                         styles.paintOption,
                         { backgroundColor: color },
                         visibleColor === color && styles.paintOptionActive,
                         (!unlocked || previewVehicle.id !== selection.vehicleId) && styles.paintDisabled,
+                        pressed && styles.buttonPressed,
                       ]}
                     />
                   ))}
@@ -398,7 +408,11 @@ export function GarageScreen() {
                         accessibilityState={{ selected: active }}
                         disabled={!unlocked || previewVehicle.id !== selection.vehicleId || busy}
                         onPress={() => void selectCosmetic("vinyl", vinyl.id)}
-                        style={[styles.cosmeticOption, active && styles.cosmeticOptionActive]}
+                        style={({ pressed }) => [
+                          styles.cosmeticOption,
+                          active && styles.cosmeticOptionActive,
+                          pressed && styles.buttonPressed,
+                        ]}
                       >
                         <View style={[styles.cosmeticSwatch, { backgroundColor: vinyl.stripeColor ?? "#596273" }]} />
                         <Text numberOfLines={1} style={styles.cosmeticText}>
@@ -423,7 +437,11 @@ export function GarageScreen() {
                         accessibilityState={{ selected: active }}
                         disabled={!unlocked || previewVehicle.id !== selection.vehicleId || busy}
                         onPress={() => void selectCosmetic("rim", rim.id)}
-                        style={[styles.cosmeticOption, active && styles.cosmeticOptionActive]}
+                        style={({ pressed }) => [
+                          styles.cosmeticOption,
+                          active && styles.cosmeticOptionActive,
+                          pressed && styles.buttonPressed,
+                        ]}
                       >
                         <View style={[styles.cosmeticSwatch, { backgroundColor: rim.color }]} />
                         <Text numberOfLines={1} style={styles.cosmeticText}>
@@ -442,7 +460,7 @@ export function GarageScreen() {
                     <Pressable
                       accessibilityRole="button"
                       onPress={startDrive}
-                      style={styles.driveButton}
+                      style={({ pressed }) => [styles.driveButton, pressed && styles.buttonPressed]}
                     >
                       <Text style={styles.driveButtonText}>BU ARAÇLA SÜR</Text>
                       <Text style={styles.driveArrow}>→</Text>
@@ -452,9 +470,10 @@ export function GarageScreen() {
                         accessibilityRole="button"
                         disabled={previewVehicle.id === selection.vehicleId || busy}
                         onPress={() => void sellPreviewVehicle()}
-                        style={[
+                        style={({ pressed }) => [
                           styles.sellButton,
                           (previewVehicle.id === selection.vehicleId || busy) && styles.disabledButton,
+                          pressed && styles.buttonPressed,
                         ]}
                       >
                         <Text style={styles.sellButtonText}>SAT · {formatGold(Math.floor(previewVehicle.priceGold * 0.55))} A</Text>
@@ -466,9 +485,13 @@ export function GarageScreen() {
                     accessibilityRole="button"
                     disabled={!progress || busy}
                     onPress={() => void buyPreviewVehicle()}
-                    style={[styles.driveButton, (!progress || busy) && styles.driveButtonDisabled]}
+                    style={({ pressed }) => [
+                      styles.driveButton,
+                      (!progress || busy) && styles.driveButtonDisabled,
+                      pressed && styles.buttonPressed,
+                    ]}
                   >
-                    <Text style={styles.driveButtonText}>
+                    <Text style={[styles.driveButtonText, (!progress || busy) && styles.disabledButtonText]}>
                       {busy ? "İŞLENİYOR" : `SATIN AL · ${formatGold(previewVehicle.priceGold)} ALTIN`}
                     </Text>
                   </Pressable>
@@ -509,9 +532,10 @@ export function GarageScreen() {
                         accessibilityRole="button"
                         disabled={!owned || maxed || busy}
                         onPress={() => void upgradePreviewVehicle(upgrade.id)}
-                        style={[
+                        style={({ pressed }) => [
                           styles.upgradeButton,
                           (!owned || maxed || busy) && styles.disabledButton,
+                          pressed && styles.buttonPressed,
                         ]}
                       >
                         <Text style={styles.upgradeButtonText}>
@@ -559,7 +583,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
   },
   backButton: {
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: palette.panel,
     borderColor: palette.line,
     borderRadius: 10,
     borderWidth: 1,
@@ -645,20 +669,20 @@ const styles = StyleSheet.create({
   },
   vehicleRow: {
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.035)",
-    borderColor: "rgba(255,255,255,0.08)",
-    borderRadius: 9,
+    backgroundColor: palette.panel,
+    borderColor: palette.line,
+    borderRadius: 12,
     borderWidth: 1,
     flexDirection: "row",
     minHeight: 46,
     paddingHorizontal: 8,
   },
   vehicleRowActive: {
-    backgroundColor: "rgba(216,170,85,0.1)",
-    borderColor: "rgba(216,170,85,0.55)",
+    backgroundColor: "#FFF8E9",
+    borderColor: palette.gold,
   },
   vehicleSwatch: {
-    borderColor: "rgba(255,255,255,0.35)",
+    borderColor: "#C9C2B5",
     borderRadius: 5,
     borderWidth: 1,
     height: 26,
@@ -691,10 +715,11 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   previewPanel: {
-    backgroundColor: "rgba(13,22,37,0.88)",
-    borderColor: "rgba(216,170,85,0.28)",
-    borderRadius: 16,
+    backgroundColor: palette.panel,
+    borderColor: palette.line,
+    borderRadius: 18,
     borderWidth: 1,
+    elevation: 3,
     flex: 1,
     minWidth: 0,
     padding: 16,
@@ -710,9 +735,9 @@ const styles = StyleSheet.create({
   },
   panelTab: {
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.04)",
-    borderColor: "rgba(255,255,255,0.1)",
-    borderRadius: 8,
+    backgroundColor: palette.panelRaised,
+    borderColor: palette.line,
+    borderRadius: 10,
     borderWidth: 1,
     flex: 1,
     minHeight: 32,
@@ -720,8 +745,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   panelTabActive: {
-    backgroundColor: "rgba(216,170,85,0.13)",
-    borderColor: "rgba(216,170,85,0.52)",
+    backgroundColor: "#FFF5DF",
+    borderColor: "#D8B76F",
   },
   panelTabText: {
     color: palette.muted,
@@ -756,9 +781,9 @@ const styles = StyleSheet.create({
   },
   carPreview: {
     alignItems: "center",
-    backgroundColor: "#111C2B",
-    borderColor: "rgba(255,255,255,0.07)",
-    borderRadius: 12,
+    backgroundColor: "#F1E9D9",
+    borderColor: "#E2D7C4",
+    borderRadius: 15,
     borderWidth: 1,
     height: 154,
     justifyContent: "center",
@@ -775,8 +800,8 @@ const styles = StyleSheet.create({
   },
   rotateButton: {
     alignItems: "center",
-    backgroundColor: "rgba(10,16,24,0.86)",
-    borderColor: "rgba(242,210,139,0.45)",
+    backgroundColor: "rgba(255,255,255,0.94)",
+    borderColor: "#D8C28F",
     borderRadius: 15,
     borderWidth: 1,
     height: 28,
@@ -796,7 +821,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   description: {
-    color: "#C4CED9",
+    color: "#53616B",
     fontSize: 9,
     lineHeight: 15,
     marginTop: 8,
@@ -828,7 +853,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   statTrack: {
-    backgroundColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "#E6E1D6",
     borderRadius: 3,
     height: 4,
     marginTop: 4,
@@ -864,9 +889,9 @@ const styles = StyleSheet.create({
   },
   cosmeticOption: {
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.035)",
-    borderColor: "rgba(255,255,255,0.1)",
-    borderRadius: 7,
+    backgroundColor: palette.panelRaised,
+    borderColor: palette.line,
+    borderRadius: 9,
     borderWidth: 1,
     flexDirection: "row",
     gap: 5,
@@ -875,11 +900,11 @@ const styles = StyleSheet.create({
     width: "23.5%",
   },
   cosmeticOptionActive: {
-    backgroundColor: "rgba(216,170,85,0.14)",
-    borderColor: "rgba(216,170,85,0.58)",
+    backgroundColor: "#FFF5DF",
+    borderColor: "#D8B76F",
   },
   cosmeticSwatch: {
-    borderColor: "rgba(255,255,255,0.35)",
+    borderColor: "#C9C2B5",
     borderRadius: 5,
     borderWidth: 1,
     height: 12,
@@ -892,7 +917,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   paintOption: {
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: "#C9C2B5",
     borderRadius: 7,
     borderWidth: 1,
     height: 23,
@@ -926,14 +951,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   driveButtonDisabled: {
-    backgroundColor: "#414751",
-    borderColor: "#5B636F",
+    backgroundColor: "#D8D4CC",
+    borderColor: "#C5BFB3",
   },
   driveButtonText: {
     color: "#FFF3DC",
     fontSize: 8,
     fontWeight: "900",
     letterSpacing: 1.1,
+  },
+  disabledButtonText: {
+    color: "#59656E",
   },
   driveArrow: {
     color: palette.goldLight,
@@ -968,7 +996,7 @@ const styles = StyleSheet.create({
   },
   lockNotice: {
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.04)",
+    backgroundColor: palette.panelRaised,
     borderColor: palette.line,
     borderRadius: 9,
     borderWidth: 1,
@@ -988,9 +1016,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   upgradeCard: {
-    backgroundColor: "rgba(255,255,255,0.035)",
-    borderColor: "rgba(255,255,255,0.1)",
-    borderRadius: 10,
+    backgroundColor: palette.panel,
+    borderColor: palette.line,
+    borderRadius: 12,
     borderWidth: 1,
     minHeight: 104,
     padding: 8,
@@ -1019,7 +1047,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   levelTrack: {
-    backgroundColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "#E6E1D6",
     borderRadius: 4,
     height: 4,
     marginTop: 7,
@@ -1032,8 +1060,8 @@ const styles = StyleSheet.create({
   },
   upgradeButton: {
     alignItems: "center",
-    backgroundColor: "rgba(216,170,85,0.14)",
-    borderColor: "rgba(216,170,85,0.35)",
+    backgroundColor: "#FFF5DF",
+    borderColor: "#E1C782",
     borderRadius: 6,
     borderWidth: 1,
     justifyContent: "center",
@@ -1046,5 +1074,9 @@ const styles = StyleSheet.create({
     fontSize: 6,
     fontWeight: "900",
     textAlign: "center",
+  },
+  buttonPressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.98 }],
   },
 });

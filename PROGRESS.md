@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 16:30 Europe/Istanbul
-Genel durum: Aşama 14/14 tamamlandı – web sürüşü ve mobil arayüz düzeltmeleri tamamlandı
+Son güncelleme: 2026-11-30 20:24 Europe/Istanbul
+Genel durum: Aşama 14/14 tamamlandı – açık tema ve aydınlık 3B yarış görünümü eklendi
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -21,7 +21,7 @@ Genel durum: Aşama 14/14 tamamlandı – web sürüşü ve mobil arayüz düzel
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 23 regresyon testi; özel GLB araç, 3B web sahnesi ve Expo/Android/web paketleri doğrulandı |
 
 ## Şu An Yapılan
-Tarayıcıda gerçek zamanlı Three.js WebGL sürüş sahnesi çalışıyor. İstanbul yarışı artık açık gündüz koşullarında başlıyor; Boğaz pistinde ufuk ve sahil yolu görünür, yapay blok binalar kaldırıldı. Mobil menü, kariyer başlığı ve sürüş kontrolleri dar ekranlara uyum sağlıyor; geri sayım kontrollerin ne zaman açılacağını açıklıyor.
+Açık ve sıcak renk paleti ana menü, bölge/mod seçimi, kariyer, garaj, sürüş HUD'u ve yarış panellerinde uygulanıyor. Web garaj önizlemesi de döndürülebilir 3B araca geçti. Yarış sahnesi tüm bölgelerde daha aydınlık gökyüzü, pist ve çevre ışığı kullanıyor; gerçek cihaz doğrulaması sırada.
 
 ## Sıradaki Adım
 1. Expo Go'da yatay ekranı, sensörleri, native GL sahnesini ve yeni pist flamalarını gerçek cihazda dene.
@@ -219,3 +219,5 @@ Tarayıcıda gerçek zamanlı Three.js WebGL sürüş sahnesi çalışıyor. İs
 - 2026-11-30 – Yerel saatli Gece Yarısı Yarışı, 2026–2030 Bayram rotaları ve 30 Ağustos/29 Ekim süslemeleri eklendi; tarih aralıkları Diyanet takviminden doğrulandı.
 - 2026-11-30 – 16 pistte iç çizgi kestirmeleri, nitro/ilerleme bonusu, tek seferlik keşif ödülü ve rota ipuçları eklendi; 21 regresyon testi ve strict TypeScript kontrolü geçti.
 - 2026-11-30 – Replit tarayıcı sürüşü gerçek 3B WebGL sahnesine geçirildi; özgün TULPAR GLB aracı, bölge çevreleri ve instanced AI/traffic araçları eklendi, model varlığı testi ve strict TypeScript kontrolü geçti.
+- 2026-11-30 – Ana menüden yarış HUD'una kadar açık tema, daha okunaklı kartlar ve basılı/etkin tuş durumları uygulandı; web ve native araç önizlemeleri 3B, pist ışığı ve asfaltı aydınlık hale getirildi.
+- 2026-11-30 – Sekiz bölgenin tüm hava/zaman birleşimlerinde gökyüzü parlaklığı regresyon testi eklendi; strict TypeScript ve 24/24 test geçti, Replit önizlemesi temiz açıldı.

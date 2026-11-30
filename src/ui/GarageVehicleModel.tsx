@@ -1,4 +1,27 @@
+import { useEffect, useMemo } from "react";
+import * as THREE from "three";
 import { GARAGE_RIMS, GARAGE_VINYLS, type VehicleProfile } from "../data/vehicles";
+
+function createVehicleProfileGeometry(points: Array<[number, number]>, width: number) {
+  const shape = new THREE.Shape();
+  points.forEach(([x, y], index) => {
+    if (index === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  });
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    bevelEnabled: true,
+    bevelSegments: 2,
+    bevelSize: 0.035,
+    bevelThickness: 0.04,
+    curveSegments: 5,
+    depth: width,
+    steps: 1,
+  });
+  geometry.translate(0, 0, -width / 2);
+  geometry.rotateY(Math.PI / 2);
+  return geometry;
+}
 
 export function GarageVehicleModel({
   vehicle,
@@ -7,14 +30,53 @@ export function GarageVehicleModel({
 }) {
   const bodyWidth =
     vehicle.bodyStyle === "muscle" ? 2.02 : vehicle.bodyStyle === "hyper" ? 1.7 : 1.84;
-  const roofHeight = vehicle.bodyStyle === "rally" ? 0.83 : vehicle.bodyStyle === "hyper" ? 0.66 : 0.74;
+  const roofHeight =
+    vehicle.bodyStyle === "rally" ? 1.28 : vehicle.bodyStyle === "hyper" ? 1.11 : 1.21;
   const vinyl = GARAGE_VINYLS.find((item) => item.id === vehicle.vinylId) ?? GARAGE_VINYLS[0]!;
   const rim = GARAGE_RIMS.find((item) => item.id === vehicle.rimId) ?? GARAGE_RIMS[0]!;
+  const bodyGeometry = useMemo(
+    () => createVehicleProfileGeometry([
+      [-1.86, 0.3],
+      [1.84, 0.3],
+      [1.72, 0.55],
+      [1.45, 0.68],
+      [0.92, 0.74],
+      [0.58, roofHeight - 0.13],
+      [-0.58, roofHeight - 0.13],
+      [-0.96, 0.75],
+      [-1.56, 0.68],
+      [-1.82, 0.53],
+    ], bodyWidth),
+    [bodyWidth, roofHeight],
+  );
+  const roofGeometry = useMemo(
+    () => createVehicleProfileGeometry([
+      [-0.57, roofHeight - 0.13],
+      [0.57, roofHeight - 0.13],
+      [0.43, roofHeight],
+      [-0.48, roofHeight],
+    ], bodyWidth * 0.72),
+    [bodyWidth, roofHeight],
+  );
+  const windowGeometry = useMemo(
+    () => createVehicleProfileGeometry([
+      [-0.78, 0.78],
+      [0.77, 0.78],
+      [0.48, roofHeight - 0.16],
+      [-0.52, roofHeight - 0.16],
+    ], bodyWidth * 1.02),
+    [bodyWidth, roofHeight],
+  );
+
+  useEffect(() => () => {
+    bodyGeometry.dispose();
+    roofGeometry.dispose();
+    windowGeometry.dispose();
+  }, [bodyGeometry, roofGeometry, windowGeometry]);
 
   return (
     <group>
-      <mesh position={[0, 0.48, 0]} castShadow receiveShadow>
-        <boxGeometry args={[bodyWidth, 0.52, 3.7]} />
+      <mesh geometry={bodyGeometry} castShadow receiveShadow>
         <meshPhysicalMaterial
           color={vehicle.color}
           clearcoat={0.95}
@@ -23,8 +85,7 @@ export function GarageVehicleModel({
           roughness={0.23}
         />
       </mesh>
-      <mesh position={[0, 0.87, -0.12]} castShadow>
-        <boxGeometry args={[bodyWidth * 0.72, roofHeight, 1.72]} />
+      <mesh geometry={roofGeometry} castShadow>
         <meshPhysicalMaterial
           color={vehicle.secondaryColor}
           clearcoat={0.82}
@@ -32,14 +93,16 @@ export function GarageVehicleModel({
           roughness={0.22}
         />
       </mesh>
-      <mesh position={[0, 0.88, -0.14]} rotation={[0.14, 0, 0]}>
-        <boxGeometry args={[bodyWidth * 0.62, 0.42, 1.54]} />
+      <mesh geometry={windowGeometry}>
         <meshPhysicalMaterial
           color="#7EAAB5"
+          emissive="#2E6875"
+          emissiveIntensity={0.22}
           metalness={0.14}
           roughness={0.16}
+          side={THREE.DoubleSide}
           transparent
-          opacity={0.74}
+          opacity={0.84}
         />
       </mesh>
       {vinyl.stripeColor && (

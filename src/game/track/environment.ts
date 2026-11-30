@@ -41,7 +41,7 @@ export const WEATHER_OPTIONS: Array<{
     label: "Açık",
     gripMultiplier: 1,
     lateralGustMps2: 0,
-    roadColor: "#333B44",
+    roadColor: "#AAB6B9",
     skyTint: "#8EB7D1",
     fogDensity: 0,
   },
@@ -50,8 +50,8 @@ export const WEATHER_OPTIONS: Array<{
     label: "Yağmur",
     gripMultiplier: 0.78,
     lateralGustMps2: 0.08,
-    roadColor: "#27323D",
-    skyTint: "#718A9B",
+    roadColor: "#9CA9AE",
+    skyTint: "#A8BBC8",
     fogDensity: 0.08,
   },
   {
@@ -59,8 +59,8 @@ export const WEATHER_OPTIONS: Array<{
     label: "Sis",
     gripMultiplier: 0.94,
     lateralGustMps2: 0.04,
-    roadColor: "#4D5962",
-    skyTint: "#A7B3B4",
+    roadColor: "#B4BEC1",
+    skyTint: "#CBD5D6",
     fogDensity: 0.72,
   },
   {
@@ -68,8 +68,8 @@ export const WEATHER_OPTIONS: Array<{
     label: "Kar",
     gripMultiplier: 0.62,
     lateralGustMps2: 0.16,
-    roadColor: "#A8B7BD",
-    skyTint: "#C8D5D9",
+    roadColor: "#D2DEE1",
+    skyTint: "#DBE8EA",
     fogDensity: 0.22,
   },
   {
@@ -77,8 +77,8 @@ export const WEATHER_OPTIONS: Array<{
     label: "Toz",
     gripMultiplier: 0.84,
     lateralGustMps2: 0.18,
-    roadColor: "#746657",
-    skyTint: "#C9A47B",
+    roadColor: "#B7A083",
+    skyTint: "#E0BD91",
     fogDensity: 0.32,
   },
   {
@@ -86,8 +86,8 @@ export const WEATHER_OPTIONS: Array<{
     label: "Rüzgâr",
     gripMultiplier: 0.96,
     lateralGustMps2: 0.62,
-    roadColor: "#3C4448",
-    skyTint: "#92AEB7",
+    roadColor: "#AEBBBC",
+    skyTint: "#B8D2D8",
     fogDensity: 0.02,
   },
 ];
@@ -104,12 +104,10 @@ export function getWeather(condition: WeatherCondition) {
 
 export function getRegionSky(
   region: RegionEnvironmentProfile,
-  timeOfDay: TimeOfDay,
+  _timeOfDay: TimeOfDay,
   weather: WeatherCondition,
 ): string {
-  const base = region.sky[timeOfDay];
-  const tint = getWeather(weather).skyTint;
-  return timeOfDay === "day" && weather !== "clear" ? tint : base;
+  return weather === "clear" ? region.sky.day : getWeather(weather).skyTint;
 }
 
 export const DYNAMIC_WEATHER_INTERVAL_SECONDS = 45;

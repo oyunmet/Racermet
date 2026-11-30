@@ -89,9 +89,10 @@ export function RegionSelectScreen() {
               accessibilityRole="button"
               accessibilityLabel={`${item.name} bölgesini seç`}
               onPress={() => chooseRegion(item.id)}
-              style={[
+              style={({ pressed }) => [
                 styles.regionButton,
                 regionId === item.id && styles.regionButtonActive,
+                pressed && styles.pressed,
               ]}
             >
               <View style={[styles.regionIndex, { borderColor: item.accentColor }]}>
@@ -109,6 +110,7 @@ export function RegionSelectScreen() {
 
         <View style={styles.selectionPanel}>
           <View style={[styles.regionHero, { backgroundColor: region.distantColor }]}>
+            <View style={styles.heroWash} />
             <View style={styles.heroGlow} />
             <Text style={styles.regionLabel}>BÖLGE · {region.name.toLocaleUpperCase("tr-TR")}</Text>
             <Text style={styles.regionTitle}>{region.description}</Text>
@@ -125,7 +127,11 @@ export function RegionSelectScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`${route.track.name} rotasını seç`}
                   onPress={() => setSelectedTrackId(route.track.id)}
-                  style={[styles.trackOption, active && styles.trackOptionActive]}
+                  style={({ pressed }) => [
+                    styles.trackOption,
+                    active && styles.trackOptionActive,
+                    pressed && styles.pressed,
+                  ]}
                 >
                   <Text style={styles.trackOptionName}>{route.track.name}</Text>
                   <Text style={styles.trackOptionDescription}>{route.routeDescription}</Text>
@@ -184,7 +190,7 @@ export function RegionSelectScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={() => chooseRaceMode(selectedTrack)}
-              style={styles.startButton}
+              style={({ pressed }) => [styles.startButton, pressed && styles.pressed]}
             >
               <Text style={styles.startButtonText}>MOD SEÇ</Text>
               <Text style={styles.startArrow}>→</Text>
@@ -212,9 +218,10 @@ function ChoiceButton({
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         styles.choiceButton,
         active && { borderColor: accent, backgroundColor: `${accent}22` },
+        pressed && styles.pressed,
       ]}
     >
       <Text style={[styles.choiceText, active && { color: accent }]}>{label}</Text>
@@ -236,7 +243,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
   },
   backButton: {
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: palette.panel,
     borderColor: palette.line,
     borderRadius: 10,
     borderWidth: 1,
@@ -290,17 +297,18 @@ const styles = StyleSheet.create({
   },
   regionButton: {
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.035)",
-    borderColor: "rgba(255,255,255,0.08)",
-    borderRadius: 10,
+    backgroundColor: palette.panel,
+    borderColor: palette.line,
+    borderRadius: 13,
     borderWidth: 1,
+    elevation: 1,
     flexDirection: "row",
     minHeight: 56,
     paddingHorizontal: 8,
   },
   regionButtonActive: {
-    backgroundColor: "rgba(216,170,85,0.1)",
-    borderColor: "rgba(216,170,85,0.48)",
+    backgroundColor: "#FFF8E9",
+    borderColor: palette.gold,
   },
   regionIndex: {
     alignItems: "center",
@@ -331,10 +339,11 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   selectionPanel: {
-    backgroundColor: "rgba(13,22,37,0.88)",
-    borderColor: "rgba(216,170,85,0.28)",
-    borderRadius: 16,
+    backgroundColor: palette.panel,
+    borderColor: palette.line,
+    borderRadius: 18,
     borderWidth: 1,
+    elevation: 3,
     flex: 1,
     minWidth: 0,
     padding: 14,
@@ -348,7 +357,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   heroGlow: {
-    backgroundColor: "rgba(255,255,255,0.1)",
+    backgroundColor: "rgba(255,255,255,0.18)",
     borderRadius: 100,
     height: 140,
     position: "absolute",
@@ -356,21 +365,25 @@ const styles = StyleSheet.create({
     top: -70,
     width: 240,
   },
+  heroWash: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(255,255,255,0.34)",
+  },
   regionLabel: {
-    color: "#FFF0D0",
+    color: palette.gold,
     fontSize: 7,
     fontWeight: "900",
     letterSpacing: 1.5,
   },
   regionTitle: {
-    color: "#FFF8E8",
+    color: palette.cream,
     fontSize: 14,
     fontWeight: "800",
     marginTop: 5,
     maxWidth: "80%",
   },
   trackCount: {
-    color: "#F1D9A4",
+    color: palette.goldLight,
     fontSize: 7,
     fontWeight: "900",
     letterSpacing: 1.2,
@@ -388,9 +401,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   trackOption: {
-    backgroundColor: "rgba(255,255,255,0.035)",
-    borderColor: "rgba(255,255,255,0.1)",
-    borderRadius: 10,
+    backgroundColor: palette.panelRaised,
+    borderColor: palette.line,
+    borderRadius: 12,
     borderWidth: 1,
     flex: 1,
     minHeight: 70,
@@ -398,7 +411,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   trackOptionActive: {
-    backgroundColor: "rgba(216,170,85,0.08)",
+    backgroundColor: "#FFF8E9",
     borderColor: palette.gold,
   },
   trackOptionName: {
@@ -432,9 +445,9 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   choiceButton: {
-    backgroundColor: "rgba(255,255,255,0.035)",
-    borderColor: "rgba(255,255,255,0.11)",
-    borderRadius: 7,
+    backgroundColor: palette.panelRaised,
+    borderColor: palette.line,
+    borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 8,
     paddingVertical: 6,
@@ -464,7 +477,7 @@ const styles = StyleSheet.create({
     width: 8,
   },
   toggleDotActive: {
-    backgroundColor: "#81C995",
+    backgroundColor: palette.green,
   },
   dynamicText: {
     color: palette.muted,
@@ -476,13 +489,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: palette.red,
     borderColor: "#E25A50",
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     flexDirection: "row",
     gap: 10,
     justifyContent: "center",
-    minHeight: 36,
-    paddingHorizontal: 13,
+    elevation: 2,
+    minHeight: 40,
+    paddingHorizontal: 15,
+    shadowColor: palette.red,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.17,
+    shadowRadius: 6,
   },
   startButtonText: {
     color: "#FFF3DC",
@@ -496,8 +514,12 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   notice: {
-    color: "#F0B98E",
+    color: "#995124",
     fontSize: 7,
     marginTop: 5,
+  },
+  pressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.985 }],
   },
 });

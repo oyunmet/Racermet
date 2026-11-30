@@ -6,18 +6,19 @@ import * as THREE from "three";
 function TestStage() {
   return (
     <>
-      <color attach="background" args={["#080D18"]} />
-      <fog attach="fog" args={["#080D18", 18, 72]} />
-      <ambientLight intensity={1.3} />
-      <directionalLight color="#F2D28B" intensity={2.2} position={[-5, 9, 5]} />
+      <color attach="background" args={["#BBD8E8"]} />
+      <fog attach="fog" args={["#D9E8EB", 32, 96]} />
+      <ambientLight intensity={1.7} />
+      <hemisphereLight args={["#E9F6FF", "#C7B597", 1.2]} />
+      <directionalLight color="#FFF0CC" intensity={2.8} position={[-5, 9, 5]} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1, 0]}>
         <planeGeometry args={[180, 180]} />
-        <meshStandardMaterial color="#0D1625" roughness={0.95} side={THREE.DoubleSide} />
+        <meshStandardMaterial color="#D7C8AA" roughness={0.95} side={THREE.DoubleSide} />
       </mesh>
-      <gridHelper args={[160, 80, "#8B6B36", "#20314A"]} position={[0, -0.97, 0]} />
+      <gridHelper args={[160, 80, "#B89452", "#AAB9BD"]} position={[0, -0.97, 0]} />
       <mesh position={[0, 4, -27]}>
         <sphereGeometry args={[3.3, 32, 24]} />
-        <meshBasicMaterial color="#D8AA55" />
+          <meshBasicMaterial color="#FFE3A1" />
       </mesh>
     </>
   );

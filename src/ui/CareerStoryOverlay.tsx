@@ -68,7 +68,7 @@ export function CareerStoryOverlay({
 const styles = StyleSheet.create({
   backdrop: {
     alignItems: "center",
-    backgroundColor: "rgba(3, 7, 13, 0.86)",
+    backgroundColor: "rgba(39, 49, 58, 0.5)",
     bottom: 0,
     justifyContent: "center",
     left: 0,
@@ -79,10 +79,11 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   card: {
-    backgroundColor: "#111A29",
-    borderColor: "rgba(242, 210, 139, 0.42)",
-    borderRadius: 20,
+    backgroundColor: palette.panel,
+    borderColor: "#E4D6B6",
+    borderRadius: 22,
     borderWidth: 1,
+    elevation: 10,
     maxWidth: 820,
     padding: 22,
     width: "100%",
@@ -100,7 +101,7 @@ const styles = StyleSheet.create({
     marginTop: 7,
   },
   subtitle: {
-    color: "#C5CED9",
+    color: "#53616B",
     fontSize: 11,
     marginTop: 5,
   },
@@ -110,8 +111,8 @@ const styles = StyleSheet.create({
     marginTop: 17,
   },
   beat: {
-    backgroundColor: "rgba(255,255,255,0.045)",
-    borderColor: "rgba(255,255,255,0.09)",
+    backgroundColor: palette.panelRaised,
+    borderColor: palette.line,
     borderRadius: 12,
     borderWidth: 1,
     flex: 1,
@@ -146,7 +147,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   storyText: {
-    color: "#D1D9E3",
+    color: "#46545E",
     fontSize: 10,
     lineHeight: 16,
     marginTop: 10,
@@ -173,7 +174,7 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   error: {
-    color: "#E8A39B",
+    color: "#A3443B",
     fontSize: 8,
     marginTop: 5,
   },

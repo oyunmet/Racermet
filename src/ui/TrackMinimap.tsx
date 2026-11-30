@@ -171,8 +171,8 @@ export function TrackMinimap({
 const styles = StyleSheet.create({
   frame: {
     alignItems: "center",
-    backgroundColor: "rgba(8, 13, 24, 0.84)",
-    borderColor: "rgba(242, 210, 139, 0.38)",
+    backgroundColor: "rgba(255, 255, 255, 0.96)",
+    borderColor: "#D8C28F",
     borderRadius: 11,
     borderWidth: 1,
     height: 112,

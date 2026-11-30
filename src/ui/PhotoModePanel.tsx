@@ -125,11 +125,12 @@ export function PhotoModePanel({
 const styles = StyleSheet.create({
   panel: {
     alignSelf: "center",
-    backgroundColor: "rgba(8, 13, 24, 0.94)",
-    borderColor: "rgba(242, 210, 139, 0.58)",
-    borderRadius: 16,
+    backgroundColor: "rgba(255, 255, 255, 0.97)",
+    borderColor: "#D8C28F",
+    borderRadius: 18,
     borderWidth: 1,
     bottom: 94,
+    elevation: 7,
     maxWidth: 560,
     padding: 12,
     position: "absolute",
@@ -186,7 +187,7 @@ const styles = StyleSheet.create({
   },
   stepper: {
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.055)",
+    backgroundColor: "#F4F0E8",
     borderRadius: 8,
     flexDirection: "row",
     justifyContent: "space-between",
@@ -215,7 +216,7 @@ const styles = StyleSheet.create({
     marginTop: 9,
   },
   filterButton: {
-    backgroundColor: "rgba(255,255,255,0.07)",
+    backgroundColor: "#F4F0E8",
     borderRadius: 9,
     justifyContent: "center",
     minWidth: 104,

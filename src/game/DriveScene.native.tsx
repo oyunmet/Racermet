@@ -823,7 +823,7 @@ function TrackCourse({
         <meshStandardMaterial
           color={
             conditions.weather === "clear"
-              ? "#242B34"
+              ? getWeather("clear").roadColor
               : getWeather(conditions.weather).roadColor
           }
           roughness={conditions.weather === "rain" ? 0.32 : 0.88}
@@ -1010,8 +1010,8 @@ function FollowCamera({
   useFrame((_, delta) => {
     const { x, z, heading } = motionRef.current;
     const isHood = cameraMode === "hood";
-    const distance = (cameraMode === "wide" ? 13 : 8.4) / photoCamera.zoom;
-    const height = (cameraMode === "wide" ? 6.4 : 3.5) + photoCamera.height;
+    const distance = (cameraMode === "wide" ? 14 : 9.6) / photoCamera.zoom;
+    const height = (cameraMode === "wide" ? 7.2 : 4) + photoCamera.height;
     const localZ = isHood ? -0.2 : distance;
     const localY = (isHood ? 1.55 : height) + photoCamera.height;
     const offsetX = -Math.sin(heading) * localZ;
@@ -1020,9 +1020,9 @@ function FollowCamera({
     const sideZ = -Math.sin(heading) * photoCamera.side;
     desiredPosition.set(x + offsetX + sideX, localY, z + offsetZ + sideZ);
     target.set(
-      x - Math.sin(heading) * (isHood ? 11 : 5.5) + sideX - Math.sin(heading) * photoCamera.lookAhead,
+      x - Math.sin(heading) * (isHood ? 11 : 4.8) + sideX - Math.sin(heading) * photoCamera.lookAhead,
       (isHood ? 1.38 : 0.72) + photoCamera.height,
-      z - Math.cos(heading) * (isHood ? 11 : 5.5) + sideZ - Math.cos(heading) * photoCamera.lookAhead,
+      z - Math.cos(heading) * (isHood ? 11 : 4.8) + sideZ - Math.cos(heading) * photoCamera.lookAhead,
     );
     if (camera instanceof THREE.PerspectiveCamera) {
       camera.fov = THREE.MathUtils.clamp(54 / photoCamera.zoom, 32, 76);
@@ -1071,8 +1071,6 @@ function SceneContents(props: DriveSceneProps) {
     props.conditions.weather,
   );
   const weather = getWeather(props.conditions.weather);
-  const night = props.conditions.timeOfDay === "night";
-  const sunset = props.conditions.timeOfDay === "sunset";
   return (
     <>
       <AdaptiveRenderScale />
@@ -1085,17 +1083,17 @@ function SceneContents(props: DriveSceneProps) {
           weather.fogDensity > 0.5 ? 115 : 260,
         ]}
       />
-      <ambientLight intensity={night ? 0.64 : sunset ? 0.88 : 1.05} />
+      <ambientLight intensity={1.32} />
       <hemisphereLight
         args={[
-          night ? "#526C89" : sunset ? "#F0B486" : "#A7C4E2",
+          "#DDECF6",
           props.region.groundColor,
-          night ? 0.56 : 1.1,
+          1.3,
         ]}
       />
       <directionalLight
-        color={night ? "#9EB5D0" : sunset ? "#F3B76A" : "#F5D7A1"}
-        intensity={night ? 0.8 : sunset ? 1.45 : 2.1}
+        color="#FFF0C9"
+        intensity={2.65}
         position={[-8, 14, 7]}
       />
       <TrackCourse

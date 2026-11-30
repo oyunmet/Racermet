@@ -96,7 +96,11 @@ export function ModeSelectScreen() {
                 setSelectedMode(item.id);
                 setNotice(null);
               }}
-              style={[styles.modeCard, selected && styles.modeCardSelected]}
+              style={({ pressed }) => [
+                styles.modeCard,
+                selected && styles.modeCardSelected,
+                pressed && styles.modeCardPressed,
+              ]}
             >
               <View style={styles.cardTop}>
                 <Text style={[styles.modeMark, selected && styles.modeMarkSelected]}>
@@ -148,7 +152,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   backButton: {
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: palette.panel,
     borderColor: palette.line,
     borderRadius: 10,
     borderWidth: 1,
@@ -176,7 +180,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   trackBadge: {
-    backgroundColor: "rgba(255,255,255,0.05)",
+    backgroundColor: palette.panel,
     borderColor: palette.line,
     borderRadius: 10,
     borderWidth: 1,
@@ -204,19 +208,28 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   modeCard: {
-    backgroundColor: "#111A29",
-    borderColor: "rgba(255,255,255,0.1)",
-    borderRadius: 12,
+    backgroundColor: palette.panel,
+    borderColor: palette.line,
+    borderRadius: 16,
     borderWidth: 1,
+    elevation: 2,
     flexBasis: "24%",
     flexGrow: 1,
     minHeight: 104,
     paddingHorizontal: 11,
     paddingVertical: 9,
+    shadowColor: "#4E422F",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 8,
   },
   modeCardSelected: {
-    backgroundColor: "rgba(170,41,44,0.18)",
+    backgroundColor: "#FFF7E8",
     borderColor: palette.gold,
+  },
+  modeCardPressed: {
+    opacity: 0.9,
+    transform: [{ scale: 0.985 }],
   },
   cardTop: {
     alignItems: "center",
@@ -231,7 +244,7 @@ const styles = StyleSheet.create({
   },
   modeMarkSelected: { color: palette.gold },
   modeCategory: {
-    color: "#8995A3",
+    color: "#66737C",
     fontSize: 6,
     fontWeight: "900",
     letterSpacing: 1,
@@ -243,7 +256,7 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   modeDescription: {
-    color: "#BAC5D0",
+    color: "#56636D",
     fontSize: 8,
     lineHeight: 12,
     marginTop: 3,
@@ -256,15 +269,20 @@ const styles = StyleSheet.create({
   },
   footer: {
     alignItems: "center",
-    backgroundColor: "#0E1623",
+    backgroundColor: palette.panel,
     borderColor: palette.line,
-    borderRadius: 13,
+    borderRadius: 16,
     borderWidth: 1,
+    elevation: 3,
     flexDirection: "row",
     gap: 14,
     justifyContent: "space-between",
     paddingHorizontal: 13,
     paddingVertical: 9,
+    shadowColor: "#4E422F",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 9,
   },
   selectedSummary: { flex: 1 },
   selectedEyebrow: {
@@ -289,13 +307,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: palette.red,
     borderColor: "#E25A50",
-    borderRadius: 10,
+    borderRadius: 13,
     borderWidth: 1,
     flexDirection: "row",
     gap: 10,
     justifyContent: "center",
-    minHeight: 42,
-    paddingHorizontal: 14,
+    elevation: 3,
+    minHeight: 46,
+    paddingHorizontal: 17,
+    shadowColor: palette.red,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.18,
+    shadowRadius: 7,
   },
   startButtonText: {
     color: "#FFF3DC",
@@ -306,7 +329,7 @@ const styles = StyleSheet.create({
   startArrow: { color: palette.goldLight, fontSize: 18, fontWeight: "800" },
   pressed: { opacity: 0.78, transform: [{ scale: 0.98 }] },
   notice: {
-    color: "#F0B98E",
+    color: "#995124",
     fontSize: 8,
     marginTop: 5,
     textAlign: "right",

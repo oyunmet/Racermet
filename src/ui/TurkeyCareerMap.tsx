@@ -41,25 +41,25 @@ export function TurkeyCareerMap({
         style={StyleSheet.absoluteFill}
         viewBox="0 0 400 210"
       >
-        <Path d="M0 0H400V210H0Z" fill="#0A1320" />
+        <Path d="M0 0H400V210H0Z" fill="#EEF2E9" />
         <Polygon
           points={COUNTRY_OUTLINE}
-          fill="#152539"
-          stroke="#49627B"
+          fill="#DCE6DC"
+          stroke="#8FA094"
           strokeWidth={1.4}
           strokeLinejoin="round"
         />
         <Path
           d="M22 82 C75 54 109 105 155 94 S225 68 270 87 S330 104 379 97"
           fill="none"
-          stroke="#31485F"
+          stroke="#B3C3B8"
           strokeWidth={1}
           strokeDasharray="3 5"
         />
         <Polyline
           points={ROUTE_LINE}
           fill="none"
-          stroke="#D8AA55"
+          stroke="#A87824"
           strokeWidth={2.2}
           strokeOpacity={0.72}
           strokeDasharray="5 5"
@@ -74,7 +74,7 @@ export function TurkeyCareerMap({
               cx={point.x * 4}
               cy={point.y * 2.1}
               r={regionId === selectedRegionId ? 11 : 7}
-              fill={regionId === selectedRegionId ? "#D8AA55" : "#7591A5"}
+               fill={regionId === selectedRegionId ? "#A87824" : "#758D80"}
               fillOpacity={regionId === selectedRegionId ? 0.2 : 0.1}
             />
           ) : null;
@@ -105,7 +105,7 @@ export function TurkeyCareerMap({
                 {
                   left: `${point.x}%`,
                   top: `${point.y}%`,
-                  backgroundColor: selected ? accent : "#0D1625",
+                  backgroundColor: selected ? accent : "#FFFDF8",
                   borderColor: accent,
                   transform: [{ translateX: -15 }, { translateY: -15 }],
                 },
@@ -130,7 +130,7 @@ export function TurkeyCareerMap({
 const styles = StyleSheet.create({
   mapFrame: {
     aspectRatio: 1.58,
-    backgroundColor: "#0A1320",
+    backgroundColor: "#EAF0E8",
     borderColor: palette.line,
     borderRadius: 18,
     borderWidth: 1,
@@ -156,8 +156,8 @@ const styles = StyleSheet.create({
     color: "#07101A",
   },
   mapLabel: {
-    backgroundColor: "rgba(8, 13, 24, 0.86)",
-    borderColor: "rgba(242, 210, 139, 0.22)",
+    backgroundColor: "rgba(255, 255, 255, 0.96)",
+    borderColor: "#E4D6B6",
     borderRadius: 9,
     borderWidth: 1,
     bottom: 11,

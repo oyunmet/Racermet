@@ -19,7 +19,7 @@ export function AnalogSpeedometer({ speedKmh, maxKmh }: AnalogSpeedometerProps) 
         <Path
           d="M8 34 A22 22 0 0 0 52 34"
           fill="none"
-          stroke="rgba(255,255,255,0.16)"
+          stroke="#D8D1C4"
           strokeWidth={4}
           strokeLinecap="round"
         />
@@ -31,10 +31,10 @@ export function AnalogSpeedometer({ speedKmh, maxKmh }: AnalogSpeedometerProps) 
           strokeDasharray={`${ratio * arcLength} ${arcLength}`}
           strokeLinecap="round"
         />
-        <Line x1="8" y1="34" x2="12" y2="34" stroke="#AEB7C2" strokeWidth={1.5} />
-        <Line x1="48" y1="34" x2="52" y2="34" stroke="#AEB7C2" strokeWidth={1.5} />
-        <Line x1="30" y1="34" x2={needleX} y2={needleY} stroke="#FFF1D5" strokeWidth={1.5} />
-        <Circle cx="30" cy="34" r="2.6" fill="#FFF1D5" />
+        <Line x1="8" y1="34" x2="12" y2="34" stroke="#737F86" strokeWidth={1.5} />
+        <Line x1="48" y1="34" x2="52" y2="34" stroke="#737F86" strokeWidth={1.5} />
+        <Line x1="30" y1="34" x2={needleX} y2={needleY} stroke="#27313A" strokeWidth={1.8} />
+        <Circle cx="30" cy="34" r="2.6" fill="#A87824" />
       </Svg>
     </View>
   );

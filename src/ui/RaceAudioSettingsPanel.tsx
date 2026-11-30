@@ -78,10 +78,11 @@ export function RaceAudioSettingsPanel({
 const styles = StyleSheet.create({
   panel: {
     alignSelf: "center",
-    backgroundColor: "rgba(8, 13, 24, 0.96)",
-    borderColor: "rgba(242, 210, 139, 0.58)",
-    borderRadius: 15,
+    backgroundColor: "rgba(255, 255, 255, 0.98)",
+    borderColor: "#D8C28F",
+    borderRadius: 18,
     borderWidth: 1,
+    elevation: 7,
     maxWidth: 360,
     padding: 13,
     position: "absolute",
@@ -109,13 +110,13 @@ const styles = StyleSheet.create({
   },
   muteButton: {
     alignItems: "center",
-    backgroundColor: "rgba(183, 42, 46, 0.45)",
-    borderRadius: 8,
+    backgroundColor: "#FCE9E6",
+    borderRadius: 10,
     marginBottom: 8,
     paddingVertical: 8,
   },
   muteText: {
-    color: palette.cream,
+    color: palette.red,
     fontSize: 8,
     fontWeight: "900",
     letterSpacing: 0.8,

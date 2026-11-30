@@ -41,12 +41,12 @@ export function GameScene() {
 const styles = StyleSheet.create({
   skyGlow: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "#6F9FBA",
+    backgroundColor: "#B9D9EA",
   },
   sun: {
     alignSelf: "center",
-    backgroundColor: "rgba(255, 218, 158, 0.22)",
-    borderColor: "rgba(255, 233, 190, 0.42)",
+    backgroundColor: "rgba(255, 218, 158, 0.42)",
+    borderColor: "rgba(255, 233, 190, 0.76)",
     borderRadius: 120,
     borderWidth: 1,
     height: 240,
@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
     width: 240,
   },
   bridgeDeck: {
-    backgroundColor: "#263246",
+    backgroundColor: "#8FA7AA",
     height: 3,
     left: "7%",
     opacity: 0.7,
@@ -64,14 +64,14 @@ const styles = StyleSheet.create({
     top: "58%",
   },
   building: {
-    backgroundColor: "#111B2A",
+    backgroundColor: "#657D83",
     borderTopLeftRadius: 5,
     borderTopRightRadius: 5,
     opacity: 0.9,
     position: "absolute",
   },
   horizon: {
-    backgroundColor: "#263246",
+    backgroundColor: "#A8B8B5",
     height: 1,
     left: 0,
     opacity: 0.7,
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     top: "66%",
   },
   floor: {
-    backgroundColor: "#263541",
+    backgroundColor: "#D6C7A8",
     bottom: 0,
     height: "34%",
     left: 0,
@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   },
   grid: {
     ...StyleSheet.absoluteFill,
-    borderColor: "rgba(216, 170, 85, 0.1)",
+    borderColor: "rgba(117, 137, 132, 0.12)",
     borderTopWidth: 1,
     opacity: 0.8,
   },

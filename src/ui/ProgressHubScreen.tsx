@@ -144,7 +144,11 @@ export function ProgressHubScreen() {
               setTab(item);
               setNotice(null);
             }}
-            style={[styles.tabButton, tab === item && styles.tabButtonActive]}
+            style={({ pressed }) => [
+              styles.tabButton,
+              tab === item && styles.tabButtonActive,
+              pressed && styles.pressed,
+            ]}
           >
             <Text style={[styles.tabText, tab === item && styles.tabTextActive]}>{item}</Text>
           </Pressable>
@@ -678,7 +682,7 @@ const styles = StyleSheet.create({
     minHeight: 45,
   },
   backButton: {
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: palette.panel,
     borderColor: palette.line,
     borderRadius: 10,
     borderWidth: 1,
@@ -780,7 +784,7 @@ const styles = StyleSheet.create({
   },
   summaryRow: { flexDirection: "row", gap: 10 },
   summaryCard: {
-    backgroundColor: "#111A29",
+    backgroundColor: palette.panel,
     borderColor: palette.line,
     borderRadius: 12,
     borderWidth: 1,
@@ -801,13 +805,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   summaryHint: {
-    color: "#C4CED9",
+    color: "#53616B",
     fontSize: 8,
     marginTop: 3,
   },
   periodSwitch: {
     alignSelf: "flex-start",
-    backgroundColor: "rgba(255,255,255,0.045)",
+    backgroundColor: "#F0ECE3",
     borderRadius: 9,
     flexDirection: "row",
     gap: 3,
@@ -815,7 +819,7 @@ const styles = StyleSheet.create({
     padding: 3,
   },
   periodButton: { borderRadius: 7, paddingHorizontal: 12, paddingVertical: 8 },
-  periodButtonActive: { backgroundColor: "#263347" },
+  periodButtonActive: { backgroundColor: "#E9E2D5" },
   periodText: {
     color: palette.muted,
     fontSize: 7,
@@ -843,7 +847,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   challengeCard: {
-    backgroundColor: "#111A29",
+    backgroundColor: palette.panel,
     borderColor: "rgba(242,210,139,0.17)",
     borderRadius: 12,
     borderWidth: 1,
@@ -854,7 +858,7 @@ const styles = StyleSheet.create({
   challengeTop: { alignItems: "center", flexDirection: "row", gap: 10 },
   challengeMark: {
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: "#F1EDE4",
     borderRadius: 10,
     height: 34,
     justifyContent: "center",
@@ -875,13 +879,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.25,
   },
   challengeDescription: {
-    color: "#AEB9C8",
+    color: "#53616B",
     fontSize: 8,
     lineHeight: 12,
     marginTop: 3,
   },
   progressBar: {
-    backgroundColor: "rgba(255,255,255,0.08)",
+    backgroundColor: "#E6E1D6",
     borderRadius: 99,
     height: 5,
     marginTop: 11,
@@ -959,14 +963,14 @@ const styles = StyleSheet.create({
   },
   achievementMark: {
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: "#F1EDE4",
     borderRadius: 12,
     height: 40,
     justifyContent: "center",
     width: 40,
   },
   lockedCard: { opacity: 0.78 },
-  lockedText: { color: "#A7B2C0" },
+  lockedText: { color: "#59656E" },
   claimedText: {
     color: palette.green,
     fontSize: 7,
@@ -975,7 +979,7 @@ const styles = StyleSheet.create({
   },
   trackChips: { gap: 7, paddingVertical: 11 },
   trackChip: {
-    backgroundColor: "rgba(255,255,255,0.045)",
+    backgroundColor: "#F6F3EC",
     borderColor: palette.line,
     borderRadius: 8,
     borderWidth: 1,
@@ -994,7 +998,7 @@ const styles = StyleSheet.create({
   trackChipTextActive: { color: palette.goldLight },
   leaderboardGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   leaderboardCard: {
-    backgroundColor: "#111A29",
+    backgroundColor: palette.panel,
     borderColor: palette.line,
     borderRadius: 12,
     borderWidth: 1,
@@ -1015,7 +1019,7 @@ const styles = StyleSheet.create({
   },
   scoreRow: {
     alignItems: "center",
-    borderTopColor: "rgba(255,255,255,0.07)",
+    borderTopColor: palette.line,
     borderTopWidth: 1,
     flexDirection: "row",
     gap: 9,
@@ -1047,7 +1051,7 @@ const styles = StyleSheet.create({
     textAlign: "right",
   },
   eventCard: {
-    backgroundColor: "#111A29",
+    backgroundColor: palette.panel,
     borderColor: "rgba(216,170,85,0.35)",
     borderRadius: 15,
     borderWidth: 1,
@@ -1085,7 +1089,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   eventDescription: {
-    color: "#C4CED9",
+    color: "#53616B",
     fontSize: 9,
     lineHeight: 14,
     marginTop: 5,
@@ -1113,7 +1117,7 @@ const styles = StyleSheet.create({
   pastEvents: { marginTop: 18 },
   pastEventRow: {
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.035)",
+    backgroundColor: "#FAF8F2",
     borderColor: palette.line,
     borderRadius: 10,
     borderWidth: 1,
@@ -1123,8 +1127,8 @@ const styles = StyleSheet.create({
     padding: 11,
   },
   secretCard: {
-    backgroundColor: "rgba(44,52,72,0.42)",
-    borderColor: "rgba(168,179,200,0.2)",
+    backgroundColor: "#F5EFE2",
+    borderColor: "#E1D6C2",
     borderRadius: 12,
     borderWidth: 1,
     marginTop: 18,
@@ -1137,7 +1141,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   secretDescription: {
-    color: "#AEB9C8",
+    color: "#53616B",
     fontSize: 8,
     lineHeight: 13,
     marginTop: 5,
@@ -1149,7 +1153,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   shortcutCard: {
-    backgroundColor: "rgba(255,255,255,0.035)",
+    backgroundColor: "#FAF8F2",
     borderColor: "rgba(168,179,200,0.14)",
     borderRadius: 9,
     borderWidth: 1,
@@ -1164,7 +1168,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   shortcutHint: {
-    color: "#AEB9C8",
+    color: "#53616B",
     fontSize: 7,
     lineHeight: 11,
     marginTop: 5,

@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "landscape",
     "scheme": "tulpar",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "icon": "./assets/tulpar-icon.png",
     "splash": {
       "image": "./assets/tulpar-splash.png",
@@ -19,7 +19,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/tulpar-icon.png",
-        "backgroundColor": "#080D18"
+        "backgroundColor": "#F3F0E8"
       }
     },
     "plugins": [

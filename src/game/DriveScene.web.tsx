@@ -4,7 +4,6 @@ import { StyleSheet, Text, View } from "react-native";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import type { DriveSceneProps } from "./driveSceneTypes";
 import { stepRaceField } from "./ai/raceField";
 import { stepVehicleMotion } from "./physics/arcadePhysics";
@@ -151,7 +150,7 @@ function createFacadeTexture() {
   return texture;
 }
 
-function createTintableTerrainTexture(source: THREE.Texture) {
+function createTintableTerrainTexture(source: THREE.Texture, baseLuminance = 170) {
   const image = source.image as CanvasImageSource & { width: number; height: number };
   if (typeof document === "undefined" || !image.width || !image.height) return source;
   const canvas = document.createElement("canvas");
@@ -166,7 +165,7 @@ function createTintableTerrainTexture(source: THREE.Texture) {
       pixels.data[index]! * 0.299 +
       pixels.data[index + 1]! * 0.587 +
       pixels.data[index + 2]! * 0.114;
-    const value = Math.round(170 + (luminance - 128) * 0.34);
+    const value = Math.max(0, Math.min(255, Math.round(baseLuminance + (luminance - 128) * 0.34)));
     pixels.data[index] = value;
     pixels.data[index + 1] = value;
     pixels.data[index + 2] = value;
@@ -739,8 +738,16 @@ function EventFlags({ props }: { props: DriveSceneProps }) {
 function TrackCourse(props: DriveSceneProps) {
   const { track, region, conditions } = props;
   const gl = useThree((state) => state.gl);
-  const asphaltTexture = useLoader(THREE.TextureLoader, "/textures/racing-asphalt.jpg");
-  const terrainTexture = useLoader(THREE.TextureLoader, "/textures/mediterranean-terrain.jpg");
+  const asphaltSource = useLoader(THREE.TextureLoader, "/textures/racing-asphalt.jpg");
+  const terrainSource = useLoader(THREE.TextureLoader, "/textures/mediterranean-terrain.jpg");
+  const asphaltTexture = useMemo(
+    () => createTintableTerrainTexture(asphaltSource, 198),
+    [asphaltSource],
+  );
+  const terrainTexture = useMemo(
+    () => createTintableTerrainTexture(terrainSource),
+    [terrainSource],
+  );
   const road = useMemo(
     () => createRibbonGeometry(track, -track.roadWidth / 2, track.roadWidth / 2, 0.018),
     [track],
@@ -775,13 +782,7 @@ function TrackCourse(props: DriveSceneProps) {
     if (conditions.timeOfDay === "sunset") return base.lerp(new THREE.Color("#78685C"), 0.36);
     return base;
   }, [conditions.timeOfDay, region.groundColor]);
-  const roadColor = conditions.weather === "clear"
-    ? (conditions.timeOfDay === "day"
-      ? "#46545D"
-      : SURFACE_PROFILES[props.motionRef.current.surface].color)
-    : (conditions.weather === "rain" && conditions.timeOfDay === "day"
-      ? "#3E4D57"
-      : getWeather(conditions.weather).roadColor);
+  const roadColor = getWeather(conditions.weather).roadColor;
 
   useEffect(() => () => {
     road.dispose();
@@ -807,6 +808,10 @@ function TrackCourse(props: DriveSceneProps) {
     rightGuardrail,
     road,
   ]);
+  useEffect(() => () => {
+    asphaltTexture.dispose();
+    terrainTexture.dispose();
+  }, [asphaltTexture, terrainTexture]);
   useEffect(() => {
     if (!laneMesh.current) return;
     lanes.matrices.forEach((matrix, index) => laneMesh.current?.setMatrixAt(index, matrix));
@@ -1697,13 +1702,13 @@ function FollowCamera(props: DriveSceneProps) {
       1,
     );
     const isHood = props.cameraMode === "hood";
-    const distance = (props.cameraMode === "wide" ? 14.8 : 8.9) / props.photoCamera.zoom;
-    const height = (props.cameraMode === "wide" ? 7.2 : 3.65) + props.photoCamera.height;
+    const distance = (props.cameraMode === "wide" ? 15.5 : 10.4) / props.photoCamera.zoom;
+    const height = (props.cameraMode === "wide" ? 7.8 : 4.2) + props.photoCamera.height;
     const localZ = isHood ? -0.28 : distance;
     const offsetX = Math.sin(heading) * localZ + Math.cos(heading) * props.photoCamera.side;
     const offsetZ = Math.cos(heading) * localZ - Math.sin(heading) * props.photoCamera.side;
     desired.set(x + offsetX, (isHood ? 1.65 : height) + props.photoCamera.height, z + offsetZ);
-    const lookDistance = isHood ? 13 : 6.5 + speedRatio * 1.8;
+    const lookDistance = isHood ? 13 : 4.8 + speedRatio * 1.6;
     target.set(
       x - Math.sin(heading) * lookDistance + Math.cos(heading) * props.photoCamera.side,
       0.72 + props.photoCamera.height,
@@ -1755,19 +1760,11 @@ function SkyDome({ props }: { props: DriveSceneProps }) {
   const mesh = useRef<THREE.Mesh>(null);
   const camera = useThree((state) => state.camera);
   const uniforms = useMemo(() => {
-    const night = props.conditions.timeOfDay === "night";
-    const sunset = props.conditions.timeOfDay === "sunset";
     const base = new THREE.Color(
       getRegionSky(props.region, props.conditions.timeOfDay, props.conditions.weather),
     );
-    const zenith = night
-      ? base.clone().lerp(new THREE.Color("#080D1B"), 0.38)
-      : sunset
-        ? base.clone().multiplyScalar(0.66)
-        : base.clone().lerp(new THREE.Color("#3D8FBE"), 0.38);
-    const horizon = night
-      ? base.clone().lerp(new THREE.Color("#486B88"), 0.82)
-      : base.clone().lerp(new THREE.Color(sunset ? "#F1A56F" : "#E2EEF0"), sunset ? 0.5 : 0.38);
+    const zenith = base.clone().lerp(new THREE.Color("#5CA3CF"), 0.2);
+    const horizon = base.clone().lerp(new THREE.Color("#EDF5F3"), 0.44);
     const haze = getWeather(props.conditions.weather).fogDensity > 0.35
       ? new THREE.Color(getWeather(props.conditions.weather).skyTint)
       : horizon.clone();
@@ -1885,7 +1882,6 @@ function SceneContents(props: DriveSceneProps) {
   const sky = getRegionSky(props.region, props.conditions.timeOfDay, props.conditions.weather);
   const weather = getWeather(props.conditions.weather);
   const night = props.conditions.timeOfDay === "night";
-  const sunset = props.conditions.timeOfDay === "sunset";
   return (
     <>
       <AdaptiveResolution />
@@ -1893,11 +1889,11 @@ function SceneContents(props: DriveSceneProps) {
       <color attach="background" args={[sky]} />
       <SkyDome props={props} />
       <fog attach="fog" args={[weather.fogDensity > 0.12 ? weather.skyTint : sky, weather.fogDensity > 0.5 ? 24 : 90, weather.fogDensity > 0.5 ? 145 : 360]} />
-      <ambientLight intensity={night ? 1.12 : sunset ? 1.0 : 1.08} />
-      <hemisphereLight args={[night ? "#8097B4" : sunset ? "#F2B68D" : "#B6D4E4", props.region.groundColor, night ? 0.9 : 1.15]} />
+      <ambientLight intensity={1.35} />
+      <hemisphereLight args={["#E4F3FC", props.region.groundColor, 1.35]} />
       <directionalLight
-        color={night ? "#AEC5E5" : sunset ? "#FFC178" : "#FFF0D3"}
-        intensity={night ? 1.55 : sunset ? 1.65 : 2.3}
+        color="#FFF0D3"
+        intensity={2.7}
         position={[-75, 120, -90]}
         castShadow
         shadow-mapSize-width={2048}
@@ -1952,17 +1948,17 @@ export function DriveScene(props: DriveSceneProps) {
 
 const styles = StyleSheet.create({
   scene: {
-    backgroundColor: "#101A28",
+    backgroundColor: "#D9EAF3",
     overflow: "hidden",
   },
   webGlFallback: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "#111A27",
+    backgroundColor: "#F3F0E8",
     alignItems: "center",
     justifyContent: "center",
   },
   webGlMessage: {
-    color: "#F4EAD2",
+    color: "#27313A",
     fontSize: 16,
     fontWeight: "600",
   },
