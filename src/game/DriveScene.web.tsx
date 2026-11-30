@@ -13,7 +13,6 @@ import { sampleTrackAtDistance } from "./track/splineTrack";
 import { createPixelTextGeometry } from "./track/textGeometry";
 import {
   getSteeringAngle,
-  getSteeringInput,
   VEHICLE_FIXED_STEP_SECONDS,
 } from "./vehicleMotion";
 
@@ -1518,7 +1517,7 @@ function RaceCar({
       speed = motion.speedMps;
       const steer = getSteeringAngle(
         motion.speedMps,
-        getSteeringInput(props.controlsRef.current),
+        motion.steeringInput,
       );
       for (const wheel of wheels) {
         if (wheel.name.toLowerCase().includes("front")) {
@@ -1526,7 +1525,7 @@ function RaceCar({
         }
       }
       y += motion.height + motion.suspensionOffset;
-      car.current.rotation.z = -getSteeringInput(props.controlsRef.current) * 0.04 + motion.bodyRoll;
+      car.current.rotation.z = -motion.steeringInput * 0.04 + motion.bodyRoll;
       car.current.rotation.x = motion.bodyPitch + (motion.airborne ? -motion.verticalSpeed * 0.012 : 0);
       if (nitroEffect.current) {
         nitroEffect.current.visible = motion.nitroActive;
@@ -1781,7 +1780,7 @@ function FollowCamera(props: DriveSceneProps) {
     }
     camera.position.lerp(desired, 1 - Math.exp(-delta * 5.4));
     camera.lookAt(target);
-    const lean = -getSteeringInput(props.controlsRef.current) * 0.025 + motion.bodyRoll * 0.15;
+    const lean = -motion.steeringInput * 0.025 + motion.bodyRoll * 0.15;
     camera.rotation.z = THREE.MathUtils.damp(camera.rotation.z, lean, 4.2, delta);
   });
   return null;

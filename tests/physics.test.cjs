@@ -8,7 +8,12 @@ const {
   resolveVehicleCollision,
   stepVehicleMotion,
 } = require("../src/game/physics/arcadePhysics.ts");
-const { createDriveControls, createVehicleMotion } = require("../src/game/vehicleMotion.ts");
+const {
+  createDriveControls,
+  createVehicleMotion,
+  getSteeringAngle,
+} = require("../src/game/vehicleMotion.ts");
+const { sampleTrackAtDistance } = require("../src/game/track/splineTrack.ts");
 
 test("engine torque remains positive and peaks near the tuned RPM", () => {
   const peak = calculateEngineTorque(4_250);
@@ -33,6 +38,72 @@ test("throttle accelerates and braking reduces speed", () => {
   }
   assert.ok(motion.speedMps < acceleratedSpeed);
   assert.ok(motion.speedMps >= 0);
+});
+
+test("holding brake from a stop engages reverse", () => {
+  const motion = createVehicleMotion();
+  const controls = createDriveControls();
+  controls.brake = true;
+
+  for (let index = 0; index < 60; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+  }
+
+  assert.equal(motion.reverse, true);
+  assert.ok(motion.speedMps > 0);
+});
+
+test("throttle reaches 100 km/h in about 4 to 5 seconds", () => {
+  const motion = createVehicleMotion();
+  const controls = createDriveControls();
+  controls.throttle = true;
+
+  let elapsedSeconds = 0;
+  while (motion.speedMps * 3.6 < 100 && elapsedSeconds < 8) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+    elapsedSeconds += 1 / 60;
+  }
+
+  assert.ok(elapsedSeconds >= 4 && elapsedSeconds <= 5, `${elapsedSeconds.toFixed(2)} seconds`);
+});
+
+test("steering smooths in and recenters, with less wheel angle at speed", () => {
+  const motion = createVehicleMotion();
+  const controls = createDriveControls();
+  motion.speedMps = 18;
+  controls.left = true;
+
+  for (let index = 0; index < 6; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+  }
+  assert.ok(motion.steeringInput < 0 && motion.steeringInput > -1);
+  assert.ok(motion.heading < 0);
+  assert.ok(getSteeringAngle(45, 1) < getSteeringAngle(15, 1));
+
+  controls.left = false;
+  for (let index = 0; index < 45; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+  }
+  assert.ok(Math.abs(motion.steeringInput) < 0.01);
+});
+
+test("the default car reaches 200 km/h and nitro adds a 35 percent speed reserve", () => {
+  const motion = createVehicleMotion();
+  const controls = createDriveControls();
+  controls.throttle = true;
+  for (let index = 0; index < 60 * 70; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+  }
+  assert.ok(motion.speedMps * 3.6 >= 200);
+
+  motion.speedMps = motion.tuning.maxSpeedMps;
+  motion.nitroCharge = 1;
+  controls.nitro = true;
+  for (let index = 0; index < 60 * 4; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+  }
+  assert.ok(motion.speedMps <= motion.tuning.maxSpeedMps * 1.35);
+  assert.ok(motion.speedMps > motion.tuning.maxSpeedMps * 1.25);
 });
 
 test("large frame deltas are capped to a safe simulation step", () => {
@@ -64,6 +135,7 @@ test("crossing the start line records the lap and the final lap finishes", () =>
   motion.raceStarted = true;
   motion.speedMps = 30;
   motion.distanceAlongTrack = track.length - 0.3;
+  motion.heading = sampleTrackAtDistance(track, motion.distanceAlongTrack).heading;
   motion.lapTimeSeconds = 24;
   motion.lapsCompleted = track.lapCount - 1;
 
@@ -76,8 +148,18 @@ test("crossing the start line records the lap and the final lap finishes", () =>
 });
 
 test("a hidden shortcut advances course progress and restores nitro", () => {
-  const track = ISTANBUL_BOGAZ_GECESI;
-  const shortcut = track.shortcuts[0];
+  const originalTrack = ISTANBUL_BOGAZ_GECESI;
+  const originalShortcut = originalTrack.shortcuts[0];
+  assert.ok(originalShortcut);
+  const shortcut = {
+    ...originalShortcut,
+    entryDistance: 100,
+    exitDistance: 280,
+  };
+  const track = {
+    ...originalTrack,
+    shortcuts: [shortcut],
+  };
   assert.ok(shortcut);
   const controls = createDriveControls();
   const motion = createVehicleMotion();
@@ -86,6 +168,7 @@ test("a hidden shortcut advances course progress and restores nitro", () => {
   motion.nitroCharge = 0.35;
   controls.throttle = true;
   motion.distanceAlongTrack = shortcut.entryDistance - 1;
+  motion.heading = sampleTrackAtDistance(track, motion.distanceAlongTrack).heading;
   motion.lateralOffset =
     shortcut.side * ((shortcut.minimumLateralOffset + shortcut.maximumLateralOffset) / 2);
 
@@ -109,6 +192,7 @@ test("a hidden shortcut does not activate from the normal racing line", () => {
   motion.raceStarted = true;
   motion.speedMps = 24;
   motion.distanceAlongTrack = shortcut.entryDistance - 1;
+  motion.heading = sampleTrackAtDistance(track, motion.distanceAlongTrack).heading;
 
   for (let index = 0; index < 60; index += 1) {
     stepVehicleMotion(motion, controls, 1 / 60, track);

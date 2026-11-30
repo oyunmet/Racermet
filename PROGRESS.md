@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 20:24 Europe/Istanbul
-Genel durum: Aşama 14/14 tamamlandı – açık tema ve aydınlık 3B yarış görünümü eklendi
+Son güncelleme: 2026-11-30 (Europe/Istanbul)
+Genel durum: Aşama 14/14 tamamlandı – kritik sürüş düzeltmesi 2/9 aşamada
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -21,11 +21,10 @@ Genel durum: Aşama 14/14 tamamlandı – açık tema ve aydınlık 3B yarış g
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 23 regresyon testi; özel GLB araç, 3B web sahnesi ve Expo/Android/web paketleri doğrulandı |
 
 ## Şu An Yapılan
-Açık ve sıcak renk paleti ana menü, bölge/mod seçimi, kariyer, garaj, sürüş HUD'u ve yarış panellerinde uygulanıyor. Web garaj önizlemesi de döndürülebilir 3B araca geçti. Yarış sahnesi tüm bölgelerde daha aydınlık gökyüzü, pist ve çevre ışığı kullanıyor; gerçek cihaz doğrulaması sırada.
+Pistin temiz, kesişmeyen halka olduğu üstten debug görünümünde yeniden doğrulandı. Direksiyon girdisi artık sabit adımda yumuşakça artıp bırakılınca merkeze dönüyor; hız yükseldikçe ön tekerlek açısı azalıyor. Gaz/fren/geri vites ve nitro yanıtı ölçüldü; piste ait doğrulama değişmedi.
 
 ## Sıradaki Adım
-1. Araç direksiyonu ve hızlanma/frenleme fiziğini piste bağlı biçimde düzelt.
-2. Piste bağlı dış sınır çarpışmalarını ve hasar hesabını doğrula.
+1. Piste bağlı dış sınır sürtünmesi, bariyer çarpışması ve hasar hesabını düzeltip doğrula.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -46,6 +45,7 @@ Açık ve sıcak renk paleti ana menü, bölge/mod seçimi, kariyer, garaj, sür
 - Test pistinde asfalt, ıslak asfalt, çakıl, kar/buz, kum, çim ve ıslak traverten zeminleri.
 - Sürüş HUD'unda vites, RPM, nitro, hasar ve aktif yüzey; mobil/web el freni ve nitro kontrolleri.
 - Fizik senaryoları, TypeScript, web paketi ve Android JavaScript paketi doğrulandı.
+- Sürüş düzeltmesi 2. adım: direksiyon yumuşatması ve hız duyarlı açı; 0–100 km/sa 4,4 sn, 200+ km/sa, %35 nitro hız rezervi, fren ve geri vites test edildi.
 - Kapalı centripetal Catmull–Rom spline üzerinde 3.159 km İstanbul Boğaz Gecesi pisti; 24 kontrol noktası, 1.536 örnek, 3 kontrol kapısı ve 14 m yol genişliği.
 - Otomatik pist denetimi kendi üstünden geçen çizgileri, dar paralel bölümleri ve 35 m'den sıkı virajları reddeder; 16 bölgesel rota aynı 3 km hedefi kullanır.
 - Web/native yol mesh'lerinde asfalt UV'leri, ayrık yol/kerb/çizgi yükseklikleri, dışarı taşınmış korkuluklar, tam genişlik damalı çizgi ve TULPAR başlangıç kapısı bulunur.
@@ -225,3 +225,4 @@ Açık ve sıcak renk paleti ana menü, bölge/mod seçimi, kariyer, garaj, sür
 - 2026-11-30 – Ana menüden yarış HUD'una kadar açık tema, daha okunaklı kartlar ve basılı/etkin tuş durumları uygulandı; web ve native araç önizlemeleri 3B, pist ışığı ve asfaltı aydınlık hale getirildi.
 - 2026-11-30 – Sekiz bölgenin tüm hava/zaman birleşimlerinde gökyüzü parlaklığı regresyon testi eklendi; strict TypeScript ve 24/24 test geçti, Replit önizlemesi temiz açıldı.
 - 2026-11-30 – Yarış pisti merkez çizgisi 3.159 km'lik kesintisiz bir halkaya yenilendi; 16 rotada örnekleme, viraj yarıçapı, kesişim ve yol açıklığı test edildi; üstten debug ekranı görüntülendi.
+- 2026-11-30 – Direksiyon girdisi yumuşatıldı ve hız arttıkça tekerlek açısı azaltıldı; 0–100 km/sa hızlanma, 200+ km/sa azami hız, %35 nitro rezervi, geri vites, 32/32 regresyon testi, strict TypeScript, web dışa aktarımı ve iki yarış ekranı görüntüsü doğrulandı.

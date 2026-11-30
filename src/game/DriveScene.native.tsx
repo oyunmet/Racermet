@@ -12,7 +12,6 @@ import { sampleTrackAtDistance, type SplineTrack } from "./track/splineTrack";
 import { createPixelTextGeometry } from "./track/textGeometry";
 import {
   getSteeringAngle,
-  getSteeringInput,
   VEHICLE_FIXED_STEP_SECONDS,
 } from "./vehicleMotion";
 
@@ -223,7 +222,7 @@ function Wheel({
     if (steeringPivot.current && front) {
       steeringPivot.current.rotation.y = getSteeringAngle(
         motionRef.current.speedMps,
-        getSteeringInput(controlsRef.current),
+        motionRef.current.steeringInput,
       );
     }
     if (wheel.current) {
@@ -303,7 +302,7 @@ function TulparPrototype(props: DriveSceneProps) {
       );
       car.current.rotation.y = motion.heading;
       car.current.rotation.z =
-        -getSteeringInput(controlsRef.current) * 0.055 -
+        -motion.steeringInput * 0.055 -
         motion.lateralSpeedMps * 0.006 +
         motion.bodyRoll;
       car.current.rotation.x =

@@ -254,7 +254,10 @@ export function stepVehicleMotion(
 
   const surface = SURFACE_PROFILES[motion.surface];
   const weather = getWeather(weatherCondition);
-  const steering = track && motion.finished ? 0 : getSteeringInput(controls);
+  const steeringTarget = track && motion.finished ? 0 : getSteeringInput(controls);
+  const steeringBlend = 1 - Math.exp(-10 * delta);
+  motion.steeringInput += (steeringTarget - motion.steeringInput) * steeringBlend;
+  const steering = clamp(motion.steeringInput, -1, 1);
   const speedRatio = clamp(motion.speedMps / motion.tuning.maxSpeedMps, 0, 1);
   const downforceGrip = 1 + clamp(motion.speedMps ** 2 * 0.00011, 0, 0.28);
   const damageFactor = 1 - (motion.damage / 100) * 0.42;
@@ -353,8 +356,8 @@ export function stepVehicleMotion(
 
   const speedLimit = motion.reverse
     ? VEHICLE_PHYSICS.maxReverseSpeedMps
-    : motion.tuning.maxSpeedMps +
-      (controlsBoost ? VEHICLE_PHYSICS.nitroSpeedBoostMps : 0);
+    : motion.tuning.maxSpeedMps *
+      (controlsBoost ? 1 + VEHICLE_PHYSICS.nitroSpeedBoostRatio : 1);
   const softenedSpeedLimit =
     motion.speedMps > speedLimit ? Math.max(speedLimit, motion.speedMps - 2.8 * delta) : speedLimit;
   motion.speedMps = clamp(
