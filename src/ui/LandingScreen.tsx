@@ -41,20 +41,27 @@ export function LandingScreen() {
           </View>
           <View style={styles.stageCopy}>
             <Text style={styles.stageTitle}>TULPAR KUPASI</Text>
-            <Text style={styles.stageDescription}>Bölgeler · pistler · değişen hava</Text>
+            <Text style={styles.stageDescription}>8 bölge · 8 patron · 24 etkinlik</Text>
           </View>
           <View style={styles.stageStatus}>
             <View style={styles.statusDot} />
-            <Text style={styles.statusText}>ROTA SEÇİMİ</Text>
+            <Text style={styles.statusText}>HİKÂYE KAMPA...</Text>
           </View>
         </View>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push("/regions")}
+          onPress={() => router.push("/career")}
           style={({ pressed }) => [styles.driveButton, pressed && styles.driveButtonPressed]}
         >
-          <Text style={styles.driveButtonText}>BÖLGE SEÇ</Text>
+          <Text style={styles.driveButtonText}>KARİYERE DEVAM ET</Text>
           <Text style={styles.driveButtonArrow}>→</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/regions")}
+          style={({ pressed }) => [styles.freeDriveButton, pressed && styles.driveButtonPressed]}
+        >
+          <Text style={styles.garageButtonText}>SERBEST YARIŞ · 12 MOD</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -263,8 +270,20 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     justifyContent: "center",
-    marginTop: 9,
-    minHeight: 40,
+    marginTop: 7,
+    minHeight: 36,
+    paddingHorizontal: 18,
+  },
+  freeDriveButton: {
+    alignItems: "center",
+    alignSelf: "flex-start",
+    backgroundColor: "rgba(13, 22, 37, 0.84)",
+    borderColor: "rgba(242, 210, 139, 0.2)",
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: "center",
+    marginTop: 7,
+    minHeight: 35,
     paddingHorizontal: 18,
   },
   garageButtonText: {

@@ -17,6 +17,19 @@ type RaceSummary = {
   damage: number;
   position: number;
   participantCount: number;
+  careerResult: CareerRaceResult | null;
+};
+
+export type CareerRaceResult = {
+  eventTitle: string;
+  speaker: string;
+  dialogue: string;
+  status: "completed" | "replay" | "failed" | "save-error";
+  starsAwarded: number;
+  totalStars: number;
+  nextEventTitle: string | null;
+  unlockedRegion: boolean;
+  saveError: string | null;
 };
 
 type RaceOverlaysProps = {
@@ -30,6 +43,7 @@ type RaceOverlaysProps = {
   onResume: () => void;
   onRestart: () => void;
   onMenu: () => void;
+  careerMode: boolean;
 };
 
 const TUTORIAL_STEPS = [
@@ -66,6 +80,7 @@ export function RaceOverlays({
   onResume,
   onRestart,
   onMenu,
+  careerMode,
 }: RaceOverlaysProps) {
   if (phase === "racing") return null;
 
@@ -144,6 +159,41 @@ export function RaceOverlays({
                 value={`${summary.position} / ${summary.participantCount}`}
               />
             </View>
+            {summary.careerResult && (
+              <View style={styles.careerResultCard}>
+                <View style={styles.careerResultHeader}>
+                  <Text style={styles.careerResultEyebrow}>
+                    {summary.careerResult.status === "completed"
+                      ? "KARİYER ETABI TAMAMLANDI"
+                      : summary.careerResult.status === "replay"
+                        ? "KARİYER ETABI TEKRARLANDI"
+                        : summary.careerResult.status === "save-error"
+                          ? "KARİYER KAYDI HATASI"
+                          : "KARİYER ETABI AÇIK"}
+                  </Text>
+                  <Text style={styles.careerStars}>
+                    {summary.careerResult.starsAwarded > 0
+                      ? `+${summary.careerResult.starsAwarded} ★`
+                      : `${summary.careerResult.totalStars} ★`}
+                  </Text>
+                </View>
+                <Text style={styles.careerEventTitle}>{summary.careerResult.eventTitle}</Text>
+                <Text style={styles.careerDialogueSpeaker}>{summary.careerResult.speaker}</Text>
+                <Text style={styles.careerDialogue}>{`“${summary.careerResult.dialogue}”`}</Text>
+                {summary.careerResult.unlockedRegion && (
+                  <Text style={styles.careerUnlockNotice}>YENİ BÖLGE AÇILDI</Text>
+                )}
+                {summary.careerResult.nextEventTitle &&
+                  summary.careerResult.status === "completed" && (
+                    <Text style={styles.careerNext}>
+                      {`SIRADAKİ ETAP · ${summary.careerResult.nextEventTitle}`}
+                    </Text>
+                  )}
+                {summary.careerResult.saveError && (
+                  <Text style={styles.careerSaveError}>{summary.careerResult.saveError}</Text>
+                )}
+              </View>
+            )}
             {summary.storageNotice && (
               <Text accessibilityLiveRegion="polite" style={styles.storageWarning}>
                 {summary.storageNotice}
@@ -151,7 +201,10 @@ export function RaceOverlays({
             )}
             <View style={styles.actions}>
               <ActionButton label="YENİDEN YARIŞ" onPress={onRestart} primary />
-              <ActionButton label="MENÜYE DÖN" onPress={onMenu} />
+              <ActionButton
+                label={careerMode ? "KARİYERE DÖN" : "MENÜYE DÖN"}
+                onPress={onMenu}
+              />
             </View>
           </>
         )}
@@ -235,6 +288,67 @@ const styles = StyleSheet.create({
     fontSize: 9,
     lineHeight: 14,
     marginTop: 10,
+  },
+  careerResultCard: {
+    backgroundColor: "rgba(216, 170, 85, 0.08)",
+    borderColor: "rgba(216, 170, 85, 0.28)",
+    borderRadius: 11,
+    borderWidth: 1,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  careerResultHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  careerResultEyebrow: {
+    color: palette.gold,
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
+  careerStars: {
+    color: palette.goldLight,
+    fontSize: 10,
+    fontWeight: "900",
+  },
+  careerEventTitle: {
+    color: palette.cream,
+    fontSize: 11,
+    fontWeight: "900",
+    marginTop: 5,
+  },
+  careerDialogueSpeaker: {
+    color: palette.goldLight,
+    fontSize: 8,
+    fontWeight: "800",
+    marginTop: 6,
+  },
+  careerDialogue: {
+    color: "#C4CED9",
+    fontSize: 9,
+    lineHeight: 14,
+    marginTop: 3,
+  },
+  careerUnlockNotice: {
+    color: palette.green,
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 0.8,
+    marginTop: 6,
+  },
+  careerNext: {
+    color: palette.goldLight,
+    fontSize: 8,
+    fontWeight: "800",
+    marginTop: 6,
+  },
+  careerSaveError: {
+    color: "#E8A39B",
+    fontSize: 8,
+    marginTop: 5,
   },
   actions: {
     gap: 8,

@@ -12,6 +12,7 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { FpsCounter } from "../components/FpsCounter";
 import { AI_RACERS } from "../data/aiRacers";
+import { CAREER_EVENTS, getCareerBoss, getCareerEvent, isCareerEventUnlocked } from "../data/career";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import { palette } from "../constants/palette";
 import { GARAGE_PAINTS, getVehicleById } from "../data/vehicles";
@@ -37,11 +38,12 @@ import { sampleTrackAtDistance } from "../game/track/splineTrack";
 import type { SplineTrack } from "../game/track/splineTrack";
 import type { DriveCameraMode } from "../game/vehicleMotion";
 import { AnalogSpeedometer } from "./AnalogSpeedometer";
-import { RaceOverlays, type RacePhase } from "./RaceOverlays";
+import { RaceOverlays, type CareerRaceResult, type RacePhase } from "./RaceOverlays";
 import { TrackMinimap } from "./TrackMinimap";
 import { formatRaceTime } from "../utils/formatRaceTime";
 import { loadTimeTrialRecord, saveTimeTrialRecord } from "../store/raceRecords";
 import { saveDuelVehicleUnlock } from "../store/garage";
+import { loadCareerProgress, saveCareerResult } from "../store/careerProgress";
 import {
   clamp,
   createDriveControls,
@@ -136,8 +138,14 @@ function readDrivingTelemetry(
   };
 }
 
-function createModeRaceField(modeId: string, racerCount: number, trafficCount: number) {
-  return createRaceField(AI_RACERS, {
+function createModeRaceField(
+  modeId: string,
+  racerCount: number,
+  trafficCount: number,
+  bossId?: string,
+) {
+  const boss = getCareerBoss(bossId);
+  return createRaceField(boss ? [boss.racer] : AI_RACERS, {
     racerCount,
     trafficCount,
     chaseTarget: modeId === "chase",
@@ -154,6 +162,7 @@ export function DrivingScreen() {
     timeOfDay?: string;
     dynamicWeather?: string;
     mode?: string;
+    careerEventId?: string;
   }>();
   const routeDefinition = useMemo(
     () => getRegionTrack(routeParams.trackId),
@@ -161,6 +170,14 @@ export function DrivingScreen() {
   );
   const { track, region } = routeDefinition;
   const raceMode = getRaceMode(routeParams.mode);
+  const careerEvent = useMemo(
+    () => getCareerEvent(routeParams.careerEventId),
+    [routeParams.careerEventId],
+  );
+  const careerBoss = useMemo(
+    () => getCareerBoss(careerEvent?.bossId ?? undefined),
+    [careerEvent?.bossId],
+  );
   const raceTrack = useMemo(
     () => ({
       ...track,
@@ -191,7 +208,12 @@ export function DrivingScreen() {
   const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion(vehicle, raceTrack));
   const controlsRef = useRef<DriveControls>(createDriveControls());
   const raceFieldRef = useRef<RaceFieldState>(
-    createModeRaceField(raceMode.id, raceMode.racerCount, raceMode.trafficCount),
+    createModeRaceField(
+      raceMode.id,
+      raceMode.racerCount,
+      raceMode.trafficCount,
+      careerBoss?.id,
+    ),
   );
   const ghostRecordRef = useRef<TimeTrialRecord | null>(null);
   const modeRuntimeRef = useRef<RaceModeRuntime>(createRaceModeRuntime(raceMode.id));
@@ -206,6 +228,7 @@ export function DrivingScreen() {
   const [tutorialStep, setTutorialStep] = useState(0);
   const [tutorialStorageWarning, setTutorialStorageWarning] = useState<string | null>(null);
   const [raceStorageNotice, setRaceStorageNotice] = useState<string | null>(null);
+  const [careerResult, setCareerResult] = useState<CareerRaceResult | null>(null);
   const [ghostRecordLoaded, setGhostRecordLoaded] = useState(raceMode.id !== "time-trial");
   const [tiltEnabled, setTiltEnabled] = useState(false);
   const [cameraIndex, setCameraIndex] = useState(0);
@@ -339,6 +362,55 @@ export function DrivingScreen() {
         )
         .catch(() => setRaceStorageNotice("Düello ödülü kaydedilemedi; garaj kaydını kontrol et."));
     }
+    if (careerEvent) {
+      const won = runtime.outcome === "won";
+      void saveCareerResult(careerEvent.id, won, Math.max(runtime.elapsedSeconds, 0.01))
+        .then(async (saved) => {
+          const nextEvent = saved.progress.completedEventIds.length < CAREER_EVENTS.length
+            ? CAREER_EVENTS.find(
+                (event) =>
+                  !saved.progress.completedEventIds.includes(event.id) &&
+                  isCareerEventUnlocked(event, saved.progress.completedEventIds),
+              ) ?? null
+            : null;
+          const responseLine = won
+            ? careerBoss?.victoryLine ?? "Etabı tamamladın. Yolun sonraki bölgeye açıldı."
+            : careerBoss?.defeatLine ?? "Bu etap henüz tamamlanmadı. Bir kez daha deneyebilirsin.";
+          setCareerResult({
+            eventTitle: careerEvent.title,
+            speaker: careerBoss?.name ?? careerEvent.dialogueSpeaker,
+            dialogue: responseLine,
+            status: won ? (saved.newlyCompleted ? "completed" : "replay") : "failed",
+            starsAwarded: saved.starsAwarded,
+            totalStars: saved.progress.stars,
+            nextEventTitle: nextEvent?.title ?? null,
+            unlockedRegion:
+              won && careerEvent.type === "boss" && nextEvent?.regionId !== careerEvent.regionId,
+            saveError: null,
+          });
+        })
+        .catch(async () => {
+          let totalStars = 0;
+          try {
+            totalStars = (await loadCareerProgress()).stars;
+          } catch {
+            // The error state still displays the event outcome even when storage is unavailable.
+          }
+          setCareerResult({
+            eventTitle: careerEvent.title,
+            speaker: careerBoss?.name ?? careerEvent.dialogueSpeaker,
+            dialogue: won
+              ? careerBoss?.victoryLine ?? "Etabı tamamladın."
+              : careerBoss?.defeatLine ?? "Bu etap henüz tamamlanmadı.",
+            status: won ? "save-error" : "failed",
+            starsAwarded: 0,
+            totalStars,
+            nextEventTitle: null,
+            unlockedRegion: false,
+            saveError: "Kariyer sonucu bu cihazda saklanamadı.",
+          });
+        });
+    }
   }, [racePhase, track.id]);
 
   useEffect(() => {
@@ -427,10 +499,12 @@ export function DrivingScreen() {
       raceMode.id,
       raceMode.racerCount,
       raceMode.trafficCount,
+      careerBoss?.id,
     );
     modeRuntimeRef.current = createRaceModeRuntime(raceMode.id, ghostRecordRef.current);
     resultHandledRef.current = false;
     setRaceStorageNotice(null);
+    setCareerResult(null);
     setTelemetry(
       readDrivingTelemetry(motionRef.current, raceFieldRef.current, modeRuntimeRef.current),
     );
@@ -753,6 +827,7 @@ export function DrivingScreen() {
               ? DUEL_REWARD_VEHICLE_NAME
               : null,
           storageNotice: raceStorageNotice,
+          careerResult,
           raceTimeSeconds: telemetry.raceTimeSeconds,
           bestLapTimeSeconds: telemetry.bestLapTimeSeconds,
           driftScore: telemetry.driftScore,
@@ -765,6 +840,7 @@ export function DrivingScreen() {
         onResume={resumeRace}
         onRestart={restartRace}
         onMenu={() => router.back()}
+        careerMode={!!careerEvent}
       />
     </View>
   );
