@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 11:16 Europe/Istanbul
-Genel durum: Aşama 13/14 tamamlandı – 13/14 tamamlandı (%93)
+Son güncelleme: 2026-11-30 11:32 Europe/Istanbul
+Genel durum: Aşama 14/14 tamamlandı – 14/14 tamamlandı (%100)
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -17,16 +17,16 @@ Genel durum: Aşama 13/14 tamamlandı – 13/14 tamamlandı (%93)
 | 10 | Hikâye, kariyer, patronlar, Türkiye haritası ve diyaloglar | Tamamlandı | 56 etkinlik, kayıt göçü ve Anka finali; TypeScript, web/Android paketleri ve akış senaryoları geçti |
 | 11 | Garaj, ekonomi, geliştirme ve mağaza | Tamamlandı | Yarış ödülleri, Altın/XP, alış-satış, dokuz parçada beş seviye yükseltme doğrulandı |
 | 12 | Ses, müzik, parçacık efektleri ve fotoğraf modu | Tamamlandı | TypeScript, Expo uyumluluğu, web önizlemesi ve Android JS paketi doğrulandı |
-| 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Tamamlandı | 58 başarım, günlük/haftalık görevler, giriş serisi, yerel sıralama ve mevsim etkinlikleri doğrulandı |
-| 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Bekliyor | — |
+| 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Tamamlandı | 58 başarım, günlük/haftalık görevler, giriş serisi, yerel sıralama ve dört mevsim etkinliği doğrulandı |
+| 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 15 regresyon testi; AI döngüsü optimizasyonu, adaptif çizim çözünürlüğü, ekran okuyucu etiketleri ve kurulum/test belgeleri doğrulandı |
 
 ## Şu An Yapılan
-Aşama 13 tamamlandı. Günlük/haftalık görevler, günlük giriş serisi ve yarış sonuçları cihazda saklanıyor; 58 başarım, yerel pist/drift sıralaması ve mevsim etkinlikleri görev merkezinde erişilebilir.
+Aşama 14 tamamlandı. Fizik, AI, tur sayacı, kayıt sistemi ve ekonomi için 15 regresyon testi eklendi; AI/trafik döngüsü sadeleştirildi, native çizim çözünürlüğü kare hızına göre ayarlanıyor ve Türkçe README test/çalıştırma bilgileriyle güncellendi.
 
 ## Sıradaki Adım
-1. Aşama 14 kapsamında fizik, AI, tur sayacı, kayıt sistemi ve ekonomi için odaklı testler ekle.
-2. Performans, erişilebilirlik ve hata durumlarını son kez gözden geçir.
-3. README.md'yi tamamla; TypeScript, Expo, web ve Android paketlerini yeniden doğrula.
+1. Eğim sensörü, native 3B, galeri kaydı ve ses için Expo Go gerçek cihaz testi yap.
+2. Saat/tarih özel yarışlarını, ulusal gün süslemelerini ve gizli pist kestirmelerini ekle.
+3. İstenirse eksik grafik, haptik ve erişilebilirlik tercihlerini oyun içi ayarlara ekle; orta seviye telefonda FPS'i ölç.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -96,12 +96,20 @@ Aşama 13 tamamlandı. Günlük/haftalık görevler, günlük giriş serisi ve y
 - Dört mevsim için takvim etkinliği, koşula bağlı yarış ve yerel ödül akışı; sekiz bölgede gizli başarım ipuçları görev merkezinde gösterilir.
 - Aşama 13 senaryoları: görev sayısı ve kararlılığı, 58 başarım, günlük giriş serisi, yinelenen yarış kaydının engellenmesi, etkinlik tamamlama ve tek seferlik ödül doğrulandı.
 - Aşama 13 doğrulaması: strict TypeScript, Expo bağımlılık uyumluluğu, web ve Android dışa aktarımları, Replit web önizlemesi ve tarayıcı konsolu kontrol edildi.
+- Aşama 14 için 15 Node.js regresyon testi eklendi; fizik, AI/trafik, tur sayacı, kariyer/oyuncu kaydı, eski kayıt göçü, ekonomi ve ödül eşikleri kapsanıyor.
+- AI/trafik simülasyonunda kare başına yinelenen dizi birleştirme, filtreleme ve sıralama kaldırıldı; native 3B çizim çözünürlüğü uzun süre düşük FPS'de azaltılıp toparlanınca geri yükseltiliyor.
+- Ses sessize alma ve fotoğraf filtresi kontrolleri ekran okuyucu durum/etiketleriyle tamamlandı.
+- README.md kurulum, Expo Go, tüm oyun sistemleri, kontroller, test komutları ve doğrulanmamış cihaz özellikleriyle güncellendi.
+- Aşama 14 doğrulaması: 15/15 test, strict TypeScript, Expo uyumluluk kontrolü, web/Android dışa aktarımları, Replit görev merkezi ve sürüş önizlemeleri, LSP ve tarayıcı konsolu kontrol edildi.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
 - Native 3B görünüm Expo Go ile gerçek cihazda henüz doğrulanmadı.
 - Native fotoğraf kaydı, GL sahne yakalama izinleri ve ses oynatımı gerçek cihazda doğrulanmadı.
 - Web önizlemesi 3B yerine etkileşimli 2B sürüş fallback'i gösterir.
+- Uygulama içi grafik kalite, haptik, özel kontrol hassasiyeti/ölü bölge, renk körlüğü paleti, büyük yazı anahtarı ve dil seçimi henüz yok; README'de sınırlar açıkça belgelenmiştir.
+- Mevcut etkinlik kataloğu dört mevsim yarışını içerir; belirli saatlerde Gece Yarısı Yarışı, Bayram tarih aralıkları ve Cumhuriyet/Zafer Günü pist süslemeleri henüz eklenmedi.
+- Gizli başarımlar ve düello aracı mevcut; gizli pist kestirmeleri ile bölgeye özel sürprizler henüz eklenmedi.
 
 ## Mimari Kararlar
 - Expo SDK 58.1.0, React Native 0.88.1 ve React 19.3.0: güncel Expo 58 uyumlu temel.
@@ -149,6 +157,8 @@ Aşama 13 tamamlandı. Günlük/haftalık görevler, günlük giriş serisi ve y
 | `src/data/progression.ts` | Günlük/haftalık görevler, 58 başarım ve mevsim etkinliği kataloğu |
 | `src/store/playerProgress.ts` | Günlük giriş, yarış istatistikleri, görev/başarım ilerlemesi ve yerel sonuç geçmişi |
 | `src/ui/ProgressHubScreen.tsx` | Görev, başarım, yerel sıralama ve etkinlik ekranları |
+| `tests/` | Fizik, AI, tur, ilerleme kayıtları, ekonomi ve kariyer için regresyon testleri |
+| `tests/helpers/register-typescript.cjs` | Node testlerinde TypeScript modülleri ve geçici AsyncStorage taklidi |
 | `src/data/raceModes.ts` | Mod kataloğu, oyuncu/rakip/trafik ayarları ve hedef tanımları |
 | `src/game/modes/raceModeEngine.ts` | Mod kuralları, hedef takibi, hayalet turu ve sonuç kararı |
 | `src/game/ai/raceField.ts` | AI yarışçıları, sivil trafik, slipstream, yakın geçiş ve oyuncu sıralaması |
@@ -198,3 +208,4 @@ Aşama 13 tamamlandı. Günlük/haftalık görevler, günlük giriş serisi ve y
 - 2026-11-30 – Aşama 12 başlatıldı; ses motoru yarış akışına bağlandı, ses ayarları saklanır hale getirildi, fotoğraf modu ve olay tabanlı native/web efektleri eklendi. Paket doğrulaması sürüyor.
 - 2026-11-30 – Aşama 12 tamamlandı; ses, efekt ve fotoğraf akışları TypeScript, Expo uyumluluğu, web önizlemesi ve Android JavaScript paketiyle doğrulandı.
 - 2026-11-30 – Aşama 13 tamamlandı; görev, günlük giriş serisi, 58 başarım, yerel sıralama ve mevsim etkinlikleri senaryolarla doğrulandı; TypeScript, Expo uyumluluğu, web/Android dışa aktarımları ve Replit önizlemesi geçti.
+- 2026-11-30 – Aşama 14 tamamlandı; 15 regresyon testi, AI döngüsü optimizasyonu, adaptif native çizim çözünürlüğü, erişilebilir kontrol etiketleri ve güncel README doğrulandı; TypeScript, Expo, web ve Android kontrolleri geçti.

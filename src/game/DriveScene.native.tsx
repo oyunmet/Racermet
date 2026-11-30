@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber/native";
-import { Suspense, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import * as THREE from "three";
 import type { VehicleBodyStyle } from "../data/vehicles";
@@ -910,6 +910,35 @@ function FollowCamera({
   return null;
 }
 
+function AdaptiveRenderScale() {
+  const setDpr = useThree((state) => state.setDpr);
+  const averageFrameSeconds = useRef(1 / 60);
+  const sampleSeconds = useRef(0);
+  const currentScale = useRef(1);
+
+  useEffect(() => {
+    setDpr(1);
+  }, [setDpr]);
+
+  useFrame((_, delta) => {
+    if (delta <= 0 || delta > 0.25) return;
+    averageFrameSeconds.current += (delta - averageFrameSeconds.current) * 0.08;
+    sampleSeconds.current += delta;
+    if (sampleSeconds.current < 2) return;
+    sampleSeconds.current = 0;
+
+    if (averageFrameSeconds.current > 1 / 42 && currentScale.current > 0.75) {
+      currentScale.current = 0.75;
+      setDpr(0.75);
+    } else if (averageFrameSeconds.current < 1 / 58 && currentScale.current < 1) {
+      currentScale.current = 1;
+      setDpr(1);
+    }
+  });
+
+  return null;
+}
+
 function SceneContents(props: DriveSceneProps) {
   const skyColor = getRegionSky(
     props.region,
@@ -921,6 +950,7 @@ function SceneContents(props: DriveSceneProps) {
   const sunset = props.conditions.timeOfDay === "sunset";
   return (
     <>
+      <AdaptiveRenderScale />
       <color attach="background" args={[skyColor]} />
       <fog
         attach="fog"

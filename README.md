@@ -2,14 +2,14 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Aşama 12/14 tamamlandı. 56 kariyer etkinliği, Altın/XP ekonomisi, araç geliştirmeleri, yarış sesleri, sürüş efektleri ve fotoğraf modu kullanılabilir.
+> **Geliştirme durumu:** Son kalite aşaması tamamlandı. Oyun 56 kariyer etkinliği, 12 yarış modu, 14 araç, yerel ilerleme, görevler, başarımlar, yarış sesleri ve fotoğraf modu içerir. Eksik kapsam ve gerçek cihaz denemeleri bu belgenin sonunda açıklanır.
 
 ## Geliştirme ortamı
 
 - Expo SDK 58
 - React Native 0.88
 - Node.js 24 (Expo/React Native çalışma zamanı gereksinimi)
-- AsyncStorage 2.2 (kariyer, hayalet turu, garaj, Altın/XP, araç geliştirmeleri ve kozmetik seçimleri cihazda saklar)
+- AsyncStorage 2.2 (kariyer, hayalet turu, garaj, Altın/XP, görev, başarım ve yarış geçmişi cihazda saklanır)
 - TypeScript (strict)
 - Native 3B: Three.js, React Three Fiber ve Expo GL
 - Ekran yönü: yatay
@@ -20,7 +20,7 @@ Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oyn
 Bağımlılıkları kur:
 
 ```bash
-npm install
+npm ci
 ```
 
 Replit tarayıcı önizlemesi:
@@ -45,6 +45,22 @@ TypeScript kontrolü:
 npm run typecheck
 ```
 
+Otomatik regresyon testleri:
+
+```bash
+npm test
+```
+
+Testler fizik ve tur sayacını, AI/trafik davranışını, kariyer ve oyuncu kayıtlarını,
+ödül hesaplarını ve sürücü seviyelerini kapsar. Expo bağımlılık uyumluluğunu
+kontrol etmek ve iki platformun JavaScript paketlerini üretmek için:
+
+```bash
+npx expo install --check
+npx expo export --platform web
+npx expo export --platform android
+```
+
 ## Klasör yapısı
 
 ```text
@@ -59,6 +75,7 @@ src/
   types/       TypeScript türleri
   ui/          Menü ve HUD
   utils/       Yardımcı işlevler
+tests/         Fizik, AI, tur, kayıt ve ekonomi regresyon testleri
 assets/        Kodla üretilen marka görselleri
 ```
 
@@ -72,7 +89,9 @@ assets/        Kodla üretilen marka görselleri
 
 ## Aşama 2 sürüş deneme alanı
 
-Ana ekrandaki **Sürüşü Başlat** düğmesi, Tulpar Prototip'in test alanını açar.
+Ana menüden **Kariyere Devam Et** ile hikâyeye, **Serbest Yarış · 12 Mod**
+ile pist/mod seçimine, **Garaj** ile araçlara, **Görevler** ile ilerleme
+merkezine ulaşılır. Serbest sürüş denemesi pist/mod seçiminden başlar.
 Native uygulama kodla üretilen 3B araç ve pisti gösterir; Replit web önizlemesi
 etkileşimli 2B fallback kullanır.
 
@@ -130,7 +149,7 @@ Web önizlemesi aynı yarışı etkileşimli 2B pist haritası olarak gösterir;
 
 ## Aşama 8 bölgeler, pistler ve çevre
 
-- Ana ekrandaki **Bölge Seç** düğmesi sekiz temalı bölgeyi ve her bölgedeki iki prosedürel rotayı açar (toplam 16 pist).
+- Ana menüdeki **Serbest Yarış** akışı sekiz temalı bölgeyi ve her bölgedeki iki prosedürel rotayı açar (toplam 16 pist).
 - Rota kartında uzunluk ve tur sayısı görünür; seçilen pist, bölge teması ve başlangıç koşulları sürüş sahnesine aktarılır.
 - İstanbul, Kapadokya, Ege, Pamukkale, Karadeniz, Doğu Anadolu, Güneydoğu ve Ankara için ayrı zemin, gökyüzü, renk ve prosedürel çevre ayrıntıları kullanılır.
 - Yarış öncesi açık hava, yağmur, sis, kar, toz veya rüzgâr; gündüz, gün batımı veya gece seçilebilir. Hava araç tutuşunu etkiler; ışık, sis ve yol rengi sahneyi değiştirir.
@@ -185,13 +204,35 @@ oluşturur. Düello ödülü yerel garaj açılımı olarak saklanır.
 - Sürüş ekranındaki **Fotoğraf Modu** yarışı dondurur; yakınlaştırma, kamera yüksekliği, yana kaydırma ve bakış açısı ayarlanabilir. Doğal, gün batımı, serin ve gece renk kaplamaları seçilebilir.
 - Native cihazda fotoğraf, izin verildiğinde galeriye PNG olarak kaydedilir; web önizlemesinde arayüz gizlenerek ekran PNG dosyası olarak indirilir. Native galeri izni gerçek cihazda ayrıca denenmelidir.
 
+## Aşama 13 görevler, başarımlar ve yerel etkinlikler
+
+- Her gün üç günlük, her hafta üç haftalık görev sunulur; görev ilerlemesi yarış sonuçlarından gelir ve ödül cihazda tek sefer verilir.
+- Günlük giriş Altın ve XP kazandırır; art arda girişler seriyi ve ödülü artırır. Aynı gün tekrar açmak ikinci ödül vermez.
+- Yarış, drift, temiz sürüş, bölge, mod, hava ve kariyer ilerlemesi için 58 başarım bulunur; gizli başarımlar koşula kadar ipucu olarak görünür.
+- Pist seçimine göre yerel en hızlı tur ve en yüksek drift kayıtları listelenir. Sıralamalar çevrimiçi oyuncularla paylaşılmaz.
+- Mevsim etkinlikleri belirli pist, mod, hava ve saat koşulları kullanır; tamamlanan etkinliğin ödülü ayrıca alınır.
+- Gece Yarısı Yarışı için saat aralığı, Bayram tarihleri ve Cumhuriyet/Zafer Günü pist süslemeleri henüz uygulanmadı; mevcut takvim yalnızca dört mevsim etkinliğini içerir.
+- Gizli başarımlar ve düello ile açılan araç vardır; gizli pist kestirmeleri ve bölgeye özel sürprizler henüz uygulanmadı.
+
+## Aşama 14 kalite ve performans
+
+- `npm test` 15 odaklı regresyon senaryosu çalıştırır; `npm run typecheck` strict TypeScript kontrolüdür.
+- Native 3B sürüş sahnesi kare süresi uzun süre düşük kalırsa çizim çözünürlüğünü 1.0'dan 0.75'e indirir; performans toparlanınca geri yükseltir.
+- Ekran okuyucu etiketleri ve seçili/anahtar durumları ana menü, kariyer, garaj, görevler, sürüş, fotoğraf ve ses kontrollerinde kullanılır.
+- Replit web önizlemesi 3B yerine etkileşimli 2B fallback kullanır; dokunmatik cihaz, eğim sensörü, native GL ve galeri izinleri gerçek cihazda ayrıca denenmelidir.
+
 ## Kontroller ve ayarlar
 
 Ses seviyeleri, genel sessiz ve fotoğraf modu sürüş ekranından açılır. Kontrol
-hassasiyeti, ayarlanabilir fizik profilleri ve erişilebilirlik seçenekleri
-henüz eklenmedi. Eğim sensörü, native 3B ekran görüntüsü ve galeri izni gerçek
-cihazda ayrıca doğrulanmalıdır.
+hassasiyeti, ayarlanabilir ölü bölge, grafik kalite seçimi, haptik, renk körlüğü
+paleti ve uygulama içi büyük yazı anahtarı henüz bulunmuyor. Metinler cihazın
+standart yazı ölçeklendirmesini kullanır; ekran okuyucu kontrollerinde açıklayıcı
+etiketler vardır. Eğim sensörü, native 3B ekran ve galeri izni gerçek cihazda
+ayrıca doğrulanmalıdır.
 
 ## Planlanan oyun içeriği
 
-İlerleme sırası, doğrulama notları ve bilinen eksikler için [`PROGRESS.md`](./PROGRESS.md) dosyasına bak. Hedeflenen kapsam: 8 bölge, en az 55 kariyer etkinliği, 12 yarış modu, 14 kurgusal araç ve çevrimdışı kariyer.
+Gerçek cihazda Expo Go, eğim sensörü, native GL, galeri izni ve ses doğrulaması
+henüz yapılmadı. Uygulama içi grafik kalite, haptik, özel kontrol hassasiyeti,
+renk körlüğü paleti, büyük yazı seçeneği ve dil seçimi de henüz yok. Aşama kaydı
+ve diğer bilinen eksikler için [`PROGRESS.md`](./PROGRESS.md) dosyasına bak.

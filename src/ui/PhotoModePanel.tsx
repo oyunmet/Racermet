@@ -98,7 +98,12 @@ export function PhotoModePanel({
       </View>
 
       <View style={styles.actions}>
-        <Pressable accessibilityRole="button" onPress={onCycleFilter} style={styles.filterButton}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Filtre: ${selectedFilter.label}`}
+          onPress={onCycleFilter}
+          style={styles.filterButton}
+        >
           <Text style={styles.buttonCaption}>FİLTRE</Text>
           <Text style={styles.buttonValue}>{selectedFilter.label}</Text>
         </Pressable>

@@ -45,6 +45,11 @@ export type RaceFieldOptions = {
   chaseTarget?: boolean;
 };
 
+type RaceObstacle = Pick<
+  AiRacerState,
+  "id" | "distance" | "lateralOffset" | "speedMps" | "collisionCooldownSeconds"
+>;
+
 const AI_LANE_OFFSET_M = 2.35;
 const AI_PASS_OFFSET_M = 3.4;
 const PLAYER_DRAFT_MAX_DISTANCE_M = 20;
@@ -157,21 +162,38 @@ function trafficTargetSpeed(
   traffic: readonly TrafficVehicleState[],
   racers: readonly AiRacerState[],
 ): number {
-  const obstacles = [...traffic, ...racers].filter(
-    (other) =>
+  let leadDistance = Number.POSITIVE_INFINITY;
+  let leadSpeed = vehicle.cruiseSpeedMps;
+
+  for (const other of traffic) {
+    const gap = other.distance - vehicle.distance;
+    if (
       other.id !== vehicle.id &&
-      (!("eliminated" in other) || !other.eliminated) &&
-      other.distance > vehicle.distance &&
-      other.distance - vehicle.distance < 18 &&
-      Math.abs(other.lateralOffset - vehicle.lateralOffset) < 2.3,
-  );
-  const leadVehicle = obstacles.reduce<TrafficVehicleState | AiRacerState | null>(
-    (nearest, other) =>
-      nearest === null || other.distance < nearest.distance ? other : nearest,
-    null,
-  );
-  return leadVehicle
-    ? Math.min(vehicle.cruiseSpeedMps, leadVehicle.speedMps - 2)
+      gap > 0 &&
+      gap < 18 &&
+      Math.abs(other.lateralOffset - vehicle.lateralOffset) < 2.3 &&
+      other.distance < leadDistance
+    ) {
+      leadDistance = other.distance;
+      leadSpeed = other.speedMps;
+    }
+  }
+  for (const other of racers) {
+    const gap = other.distance - vehicle.distance;
+    if (
+      !other.eliminated &&
+      gap > 0 &&
+      gap < 18 &&
+      Math.abs(other.lateralOffset - vehicle.lateralOffset) < 2.3 &&
+      other.distance < leadDistance
+    ) {
+      leadDistance = other.distance;
+      leadSpeed = other.speedMps;
+    }
+  }
+
+  return Number.isFinite(leadDistance)
+    ? Math.min(vehicle.cruiseSpeedMps, leadSpeed - 2)
     : vehicle.cruiseSpeedMps;
 }
 
@@ -195,10 +217,11 @@ export function stepRaceField(
     vehicle.distance += vehicle.speedMps * delta;
   }
 
-  const obstacles: Array<Pick<AiRacerState, "id" | "distance" | "lateralOffset" | "speedMps">> = [
-    ...field.racers.filter((racer) => !racer.eliminated),
-    ...field.traffic,
-  ];
+  const obstacles: RaceObstacle[] = [];
+  for (const racer of field.racers) {
+    if (!racer.eliminated) obstacles.push(racer);
+  }
+  for (const vehicle of field.traffic) obstacles.push(vehicle);
   const roadLimit = track.roadWidth / 2 - 1.5;
   const finishDistance = track.length * track.lapCount;
 
@@ -221,18 +244,23 @@ export function stepRaceField(
     let targetSpeed = racer.maxSpeedMps * (1 - cornerPenalty + rubberBand);
     let targetOffset = racer.preferredLane * AI_LANE_OFFSET_M;
 
-    const obstacleAhead = obstacles
-      .filter(
-        (obstacle) =>
-          obstacle.id !== racer.id &&
-          obstacle.distance > racer.distance &&
-          obstacle.distance - racer.distance < 25 &&
-          Math.abs(obstacle.lateralOffset - targetOffset) < AI_PASS_OFFSET_M,
-      )
-      .sort((first, second) => first.distance - second.distance)[0];
+    let obstacleAhead: RaceObstacle | undefined;
+    let closestGap = 25;
+    for (const obstacle of obstacles) {
+      const gap = obstacle.distance - racer.distance;
+      if (
+        obstacle.id !== racer.id &&
+        gap > 0 &&
+        gap < closestGap &&
+        Math.abs(obstacle.lateralOffset - targetOffset) < AI_PASS_OFFSET_M
+      ) {
+        closestGap = gap;
+        obstacleAhead = obstacle;
+      }
+    }
 
     if (obstacleAhead) {
-      const gap = obstacleAhead.distance - racer.distance;
+      const gap = closestGap;
       const sameLane = Math.abs(obstacleAhead.lateralOffset - targetOffset) < 2.6;
       if (sameLane && racer.aggression >= 0.5 && gap > 5) {
         const passOffset = clamp(
@@ -240,13 +268,18 @@ export function stepRaceField(
           -roadLimit,
           roadLimit,
         );
-        const passLaneBlocked = obstacles.some(
-          (obstacle) =>
+        let passLaneBlocked = false;
+        for (const obstacle of obstacles) {
+          if (
             obstacle.id !== racer.id &&
             obstacle.id !== obstacleAhead.id &&
             Math.abs(obstacle.distance - racer.distance) < 8 &&
-            Math.abs(obstacle.lateralOffset - passOffset) < 2.3,
-        );
+            Math.abs(obstacle.lateralOffset - passOffset) < 2.3
+          ) {
+            passLaneBlocked = true;
+            break;
+          }
+        }
         if (!passLaneBlocked) {
           targetOffset = passOffset;
         } else {
@@ -287,20 +320,21 @@ export function stepRaceField(
   }
 
   if (controls) {
-    updatePlayerRaceBonuses(field, player, controls);
+    updatePlayerRaceBonuses(field, player, controls, obstacles);
   }
-  resolvePlayerContacts(field, track, player, controls);
+  resolvePlayerContacts(field, track, player, controls, obstacles);
 }
 
 function updatePlayerRaceBonuses(
   field: RaceFieldState,
   player: VehicleMotionState,
   controls: DriveControls,
+  obstacles: readonly RaceObstacle[],
 ): void {
   let strongestDraft = 0;
   let nearMissDetected = false;
 
-  for (const other of [...field.racers.filter((racer) => !racer.eliminated), ...field.traffic]) {
+  for (const other of obstacles) {
     const longitudinalGap = other.distance - player.distanceAlongTrack;
     const lateralGap = Math.abs(other.lateralOffset - player.lateralOffset);
 
@@ -343,9 +377,9 @@ function resolvePlayerContacts(
   track: SplineTrack,
   player: VehicleMotionState,
   controls?: DriveControls,
+  obstacles: readonly RaceObstacle[] = [],
 ): void {
-  const others = [...field.racers.filter((racer) => !racer.eliminated), ...field.traffic];
-  for (const other of others) {
+  for (const other of obstacles) {
     const longitudinalGap = Math.abs(other.distance - player.distanceAlongTrack);
     const lateralGap = Math.abs(other.lateralOffset - player.lateralOffset);
     if (longitudinalGap >= 3.8 || lateralGap >= 1.9 || player.collisionCooldown > 0) continue;

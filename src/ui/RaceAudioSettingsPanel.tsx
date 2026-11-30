@@ -37,7 +37,13 @@ export function RaceAudioSettingsPanel({
           <Text style={styles.close}>KAPAT</Text>
         </Pressable>
       </View>
-      <Pressable accessibilityRole="button" onPress={onToggleMute} style={styles.muteButton}>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={muted ? "Tüm yarış seslerini aç" : "Tüm yarış seslerini sessize al"}
+        accessibilityState={{ checked: muted }}
+        onPress={onToggleMute}
+        style={styles.muteButton}
+      >
         <Text style={styles.muteText}>{muted ? "TÜM SESLER KAPALI" : "TÜM SESLER AÇIK"}</Text>
       </Pressable>
       {CHANNELS.map(({ key, label }) => (
