@@ -60,6 +60,7 @@ export type VehicleMotionState = {
 export type DriveControls = {
   left: boolean;
   right: boolean;
+  steering: number;
   throttle: boolean;
   brake: boolean;
   handbrake: boolean;
@@ -141,6 +142,7 @@ export function createDriveControls(): DriveControls {
   return {
     left: false,
     right: false,
+    steering: 0,
     throttle: false,
     brake: false,
     handbrake: false,
@@ -153,7 +155,7 @@ export function createDriveControls(): DriveControls {
 
 export function getSteeringInput(controls: DriveControls): number {
   const buttonSteering = Number(controls.right) - Number(controls.left);
-  return clamp(buttonSteering + controls.tilt, -1, 1);
+  return clamp(buttonSteering + controls.steering + controls.tilt, -1, 1);
 }
 
 export function getSteeringAngle(speedMps: number, steeringInput: number): number {

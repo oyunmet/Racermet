@@ -63,7 +63,7 @@ const TUTORIAL_STEPS = [
   {
     kicker: "SÜRÜŞ OKULU · 1 / 4",
     title: "Yönünü seç",
-    body: "Sola ve sağa dönüş için ekrandaki okları kullan. Bilgisayarda A ve D tuşları da çalışır.",
+    body: "Telefon ve tablette soldaki direksiyon joystick'ini kullan. Bilgisayarda A ve D tuşlarıyla dön.",
   },
   {
     kicker: "SÜRÜŞ OKULU · 2 / 4",

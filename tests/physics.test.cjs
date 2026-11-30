@@ -13,6 +13,7 @@ const {
   createVehicleMotion,
   getSteeringAngle,
 } = require("../src/game/vehicleMotion.ts");
+const { createInitialTrackMotion } = require("../src/game/track/raceStart.ts");
 const { sampleTrackAtDistance } = require("../src/game/track/splineTrack.ts");
 
 test("engine torque remains positive and peaks near the tuned RPM", () => {
@@ -38,6 +39,22 @@ test("throttle accelerates and braking reduces speed", () => {
   }
   assert.ok(motion.speedMps < acceleratedSpeed);
   assert.ok(motion.speedMps >= 0);
+});
+
+test("throttle moves the player forward along the selected track", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const motion = createInitialTrackMotion({}, track);
+  const controls = createDriveControls();
+  const startingDistance = motion.distanceAlongTrack;
+  controls.throttle = true;
+
+  for (let index = 0; index < 120; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60, track);
+  }
+
+  assert.equal(motion.reverse, false);
+  assert.ok(motion.speedMps > 0);
+  assert.ok(motion.distanceAlongTrack > startingDistance);
 });
 
 test("holding brake from a stop engages reverse", () => {
@@ -82,6 +99,25 @@ test("steering smooths in and recenters, with less wheel angle at speed", () => 
 
   controls.left = false;
   for (let index = 0; index < 45; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+  }
+  assert.ok(Math.abs(motion.steeringInput) < 0.01);
+});
+
+test("analog joystick steering turns and recenters after release", () => {
+  const motion = createVehicleMotion();
+  const controls = createDriveControls();
+  motion.speedMps = 18;
+  controls.steering = -0.8;
+
+  for (let index = 0; index < 8; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+  }
+  assert.ok(motion.steeringInput < 0);
+  assert.ok(motion.heading < 0);
+
+  controls.steering = 0;
+  for (let index = 0; index < 60; index += 1) {
     stepVehicleMotion(motion, controls, 1 / 60);
   }
   assert.ok(Math.abs(motion.steeringInput) < 0.01);

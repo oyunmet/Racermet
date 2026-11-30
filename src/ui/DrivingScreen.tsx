@@ -291,6 +291,8 @@ export function DrivingScreen() {
   const [audioMuted, setAudioMuted] = useState(false);
   const [audioPanelVisible, setAudioPanelVisible] = useState(false);
   const [hasFinePointer, setHasFinePointer] = useState(false);
+  const touchControls =
+    Platform.OS !== "web" || !hasFinePointer || compactLayout;
   const [audioStatus, setAudioStatus] = useState<string | null>(null);
   const [photoCamera, setPhotoCamera] = useState<PhotoCameraPose>({
     zoom: 1,
@@ -318,7 +320,8 @@ export function DrivingScreen() {
     Platform.OS === "web" &&
     hasFinePointer &&
     racePhase === "racing" &&
-    telemetry.raceTimeSeconds < 5;
+    telemetry.raceTimeSeconds < 5 &&
+    !compactLayout;
 
   useEffect(() => {
     if (Platform.OS !== "web") return;
@@ -568,6 +571,7 @@ export function DrivingScreen() {
     if (controlsActiveRef.current) return;
     controlsRef.current.left = false;
     controlsRef.current.right = false;
+    controlsRef.current.steering = 0;
     controlsRef.current.throttle = false;
     controlsRef.current.brake = false;
     controlsRef.current.handbrake = false;
@@ -791,6 +795,7 @@ export function DrivingScreen() {
     const releaseAll = () => {
       controlsRef.current.left = false;
       controlsRef.current.right = false;
+      controlsRef.current.steering = 0;
       controlsRef.current.throttle = false;
       controlsRef.current.brake = false;
       controlsRef.current.handbrake = false;
@@ -811,6 +816,10 @@ export function DrivingScreen() {
   const setButton = (button: DriveButton, pressed: boolean) => {
     if (!controlsActiveRef.current) return;
     controlsRef.current[button] = pressed;
+  };
+  const setSteering = (value: number) => {
+    if (!controlsActiveRef.current) return;
+    controlsRef.current.steering = value;
   };
 
   const startCountdown = () => {
@@ -1169,12 +1178,12 @@ export function DrivingScreen() {
               </Text>
             </View>
           </View>
-          {Platform.OS === "web" ? (
+          {showKeyboardHelp ? (
             <View style={[styles.helpChip, compactLayout && styles.helpChipCompact]}>
               <Text style={[styles.helpText, compactLayout && styles.helpTextCompact]}>W / ↑ GAZ · A / D DÖN · S / ↓ FREN</Text>
               <Text style={[styles.helpText, compactLayout && styles.helpTextCompact]}>SHIFT EL FRENİ · N NİTRO</Text>
             </View>
-          ) : (
+          ) : Platform.OS !== "web" ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={tiltEnabled ? "Eğimle direksiyonu kapat" : "Eğimle direksiyonu aç"}
@@ -1188,7 +1197,7 @@ export function DrivingScreen() {
               <Text style={styles.tiltCaption}>DİREKSİYON</Text>
               <Text style={styles.tiltValue}>{tiltEnabled ? "EĞİM AÇIK" : "TUŞLAR"}</Text>
             </Pressable>
-          )}
+          ) : null}
           <FpsCounter />
         </View>
 
@@ -1261,14 +1270,19 @@ export function DrivingScreen() {
           style={[
             styles.controlRow,
             compactLayout && styles.controlRowCompact,
+            touchControls && styles.controlRowTouch,
             portraitLayout && styles.controlRowPortrait,
           ]}
         >
-          <View style={styles.steeringGroup}>
-            <ControlButton label="‹" accessibilityLabel="Sola dön" onChange={(pressed) => setButton("left", pressed)} dense={compactLayout} />
-            <ControlButton label="›" accessibilityLabel="Sağa dön" onChange={(pressed) => setButton("right", pressed)} dense={compactLayout} />
-          </View>
-          <View style={styles.pedalGroup}>
+          {touchControls ? (
+            <SteeringJoystick compact={compactLayout} onChange={setSteering} />
+          ) : (
+            <View style={styles.steeringGroup}>
+              <ControlButton label="‹" accessibilityLabel="Sola dön" onChange={(pressed) => setButton("left", pressed)} dense={compactLayout} />
+              <ControlButton label="›" accessibilityLabel="Sağa dön" onChange={(pressed) => setButton("right", pressed)} dense={compactLayout} />
+            </View>
+          )}
+          <View style={[styles.pedalGroup, touchControls && styles.pedalGroupTouch]}>
             <ControlButton
               label="FREN"
               accessibilityLabel="Fren"
@@ -1371,6 +1385,7 @@ function ControlButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      onPress={() => {}}
       onPressIn={() => onChange(true)}
       onPressOut={() => onChange(false)}
       style={({ pressed }) => [
@@ -1384,7 +1399,8 @@ function ControlButton({
         pressed && styles.controlPressed,
       ]}
     >
-      <Text
+        <Text
+          pointerEvents="none"
         style={[
           styles.controlText,
           primary && styles.gasText,
@@ -1395,6 +1411,101 @@ function ControlButton({
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+function SteeringJoystick({
+  compact,
+  onChange,
+}: {
+  compact: boolean;
+  onChange: (value: number) => void;
+}) {
+  const [steering, setSteering] = useState(0);
+  const onChangeRef = useRef(onChange);
+  const activeTouchIdRef = useRef<number | null>(null);
+  const activeMousePointerIdRef = useRef<number | null>(null);
+  onChangeRef.current = onChange;
+  const updateSteering = (value: number) => {
+    const next = clamp(value, -1, 1);
+    setSteering(next);
+    onChangeRef.current(next);
+  };
+  const steeringFromX = (locationX: number) => {
+    const width = compact ? 116 : 126;
+    updateSteering((locationX - width / 2) / 42);
+  };
+
+  return (
+    <View
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel="Direksiyon joystick'i"
+      style={[styles.joystick, compact && styles.joystickCompact]}
+      onTouchStart={(event) => {
+        if (activeTouchIdRef.current !== null) return;
+        const touch = event.nativeEvent.changedTouches[0];
+        if (!touch) return;
+        activeTouchIdRef.current = touch.identifier;
+        steeringFromX(touch.locationX);
+      }}
+      onTouchMove={(event) => {
+        const activeTouchId = activeTouchIdRef.current;
+        if (activeTouchId === null) return;
+        const touch = event.nativeEvent.touches.find(
+          (entry) => entry.identifier === activeTouchId,
+        );
+        if (touch) steeringFromX(touch.locationX);
+      }}
+      onTouchEnd={(event) => {
+        const activeTouchId = activeTouchIdRef.current;
+        if (
+          activeTouchId !== null &&
+          event.nativeEvent.changedTouches.some(
+            (entry) => entry.identifier === activeTouchId,
+          )
+        ) {
+          activeTouchIdRef.current = null;
+          updateSteering(0);
+        }
+      }}
+      onTouchCancel={() => {
+        activeTouchIdRef.current = null;
+        updateSteering(0);
+      }}
+      onPointerDown={(event) => {
+        if (event.nativeEvent.pointerType !== "mouse") return;
+        activeMousePointerIdRef.current = event.nativeEvent.pointerId;
+        steeringFromX(event.nativeEvent.offsetX);
+      }}
+      onPointerMove={(event) => {
+        if (activeMousePointerIdRef.current !== event.nativeEvent.pointerId) return;
+        steeringFromX(event.nativeEvent.offsetX);
+      }}
+      onPointerUp={(event) => {
+        if (activeMousePointerIdRef.current !== event.nativeEvent.pointerId) return;
+        activeMousePointerIdRef.current = null;
+        updateSteering(0);
+      }}
+      onPointerCancel={() => {
+        activeMousePointerIdRef.current = null;
+        updateSteering(0);
+      }}
+    >
+      <View pointerEvents="none" style={styles.joystickRing}>
+        <View style={styles.joystickCenterLine} />
+        <View
+          style={[
+            styles.joystickKnob,
+            { transform: [{ translateX: steering * 31 }] },
+          ]}
+        />
+      </View>
+      <View pointerEvents="none" style={styles.joystickLabels}>
+        <Text style={styles.joystickLabel}>SOL</Text>
+        <Text style={styles.joystickLabel}>SAĞ</Text>
+      </View>
+    </View>
   );
 }
 
@@ -1936,6 +2047,13 @@ const styles = StyleSheet.create({
   controlRowPortrait: {
     paddingBottom: 1,
   },
+  controlRowTouch: {
+    ...StyleSheet.absoluteFill,
+    bottom: 12,
+    justifyContent: "space-between",
+    paddingHorizontal: 10,
+    zIndex: 8,
+  },
   utilityGroup: {
     alignItems: "flex-end",
     flexDirection: "row",
@@ -1945,12 +2063,17 @@ const styles = StyleSheet.create({
     bottom: 104,
   },
   utilityGroupCompact: {
-    bottom: 88,
+    bottom: 12,
     gap: 6,
-    right: 8,
+    left: "50%",
+    right: undefined,
+    transform: [{ translateX: -72 }],
   },
   utilityGroupPortrait: {
-    bottom: 84,
+    bottom: 160,
+    left: "50%",
+    right: undefined,
+    transform: [{ translateX: -72 }],
   },
   driftBadge: {
     alignItems: "flex-end",
@@ -2005,10 +2128,74 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 11,
   },
+  joystick: {
+    alignItems: "center",
+    backgroundColor: "rgba(25, 37, 46, 0.48)",
+    borderColor: "rgba(255, 255, 255, 0.5)",
+    borderRadius: 64,
+    borderWidth: 1,
+    height: 126,
+    justifyContent: "center",
+    width: 126,
+  },
+  joystickCompact: {
+    height: 116,
+    width: 116,
+  },
+  joystickRing: {
+    alignItems: "center",
+    backgroundColor: "rgba(20, 31, 40, 0.35)",
+    borderColor: "rgba(255, 255, 255, 0.28)",
+    borderRadius: 48,
+    borderWidth: 1,
+    height: 90,
+    justifyContent: "center",
+    overflow: "hidden",
+    width: 90,
+  },
+  joystickCenterLine: {
+    backgroundColor: "rgba(255, 255, 255, 0.24)",
+    height: 2,
+    position: "absolute",
+    width: 66,
+  },
+  joystickKnob: {
+    backgroundColor: palette.gold,
+    borderColor: "#FFF0C8",
+    borderRadius: 17,
+    borderWidth: 2,
+    elevation: 4,
+    height: 34,
+    position: "absolute",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.35,
+    shadowRadius: 4,
+    width: 34,
+  },
+  joystickLabels: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 3,
+    paddingHorizontal: 21,
+    width: "100%",
+  },
+  joystickLabel: {
+    color: "#FFFFFF",
+    fontSize: 7,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    textShadowColor: "rgba(0, 0, 0, 0.75)",
+    textShadowRadius: 3,
+  },
   pedalGroup: {
     alignItems: "flex-end",
     flexDirection: "row",
     gap: 10,
+  },
+  pedalGroupTouch: {
+    flexDirection: "column",
+    gap: 7,
   },
   controlButton: {
     alignItems: "center",

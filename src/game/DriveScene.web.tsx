@@ -95,6 +95,7 @@ const racerCabinGeometry = createVehicleProfileGeometry([
 
 type ScenicKind =
   | "city"
+  | "house"
   | "tree"
   | "olive"
   | "rock"
@@ -328,18 +329,31 @@ function createLaneDashMatrices(track: DriveSceneProps["track"]) {
 function createScenery(track: DriveSceneProps["track"], theme: string): ScenicItem[] {
   const items: ScenicItem[] = [];
   const cityTheme = theme === "istanbul" || theme === "ankara";
+  const istanbulTheme = theme === "istanbul";
   const sampleStep = cityTheme ? 8 : 7;
   for (let index = 0; index < track.samples.length; index += sampleStep) {
     const point = track.samples[index];
     if (!point) continue;
     for (const side of [-1, 1] as const) {
       const seed = (index * 73 + (side > 0 ? 37 : 11)) % 997;
-      const offset = cityTheme ? 30 + (seed % 20) : (seed % 15) + 8;
+      const offset = cityTheme
+        ? istanbulTheme
+          ? 7 + (seed % 9)
+          : 30 + (seed % 20)
+        : (seed % 15) + 8;
       const x = point.x + point.normalX * side * (track.roadWidth / 2 + offset);
       const z = point.z + point.normalZ * side * (track.roadWidth / 2 + offset);
       let kind: ScenicKind;
       if (theme === "istanbul" || theme === "ankara") {
-        kind = seed % 5 === 0 ? "tree" : "city";
+        kind = istanbulTheme
+          ? seed % 3 === 0
+            ? "tree"
+            : seed % 7 === 0
+              ? "house"
+              : "city"
+          : seed % 5 === 0
+            ? "tree"
+            : "city";
       }
       else if (theme === "cappadocia") kind = "chimney";
       else if (theme === "pamukkale") kind = "terrace";
@@ -349,9 +363,15 @@ function createScenery(track: DriveSceneProps["track"], theme: string): ScenicIt
       else kind = seed % 3 === 0 ? "olive" : "rock";
       const tones =
         kind === "city"
-          ? ["#273445", "#37404B", "#49454B", "#24333D"]
+          ? istanbulTheme
+            ? ["#78858A", "#9B9587", "#B3A58F", "#71838B"]
+            : ["#273445", "#37404B", "#49454B", "#24333D"]
+          : kind === "house"
+            ? ["#D6BE99", "#CFB49A", "#C8C2A5", "#B99778"]
           : kind === "tree"
-            ? ["#315A43", "#3B694A", "#526E45", "#294C3C"]
+            ? istanbulTheme
+              ? ["#4F825C", "#6F985E", "#93A85F", "#3C6C4A"]
+              : ["#315A43", "#3B694A", "#526E45", "#294C3C"]
             : kind === "olive"
               ? ["#526647", "#6A704A", "#768158", "#435940"]
               : kind === "mountain"
@@ -368,8 +388,18 @@ function createScenery(track: DriveSceneProps["track"], theme: string): ScenicIt
         kind,
         x,
         z,
-        scale: kind === "city" ? 0.42 + (seed % 5) * 0.06 : 0.72 + (seed % 8) * 0.12,
-        height: kind === "city" ? 6 + (seed % 13) : 6 + (seed % 20),
+        scale: kind === "city"
+          ? istanbulTheme
+            ? 0.56 + (seed % 5) * 0.07
+            : 0.42 + (seed % 5) * 0.06
+          : kind === "house"
+            ? 0.78 + (seed % 4) * 0.08
+            : 0.72 + (seed % 8) * 0.12,
+        height: kind === "city"
+          ? 6 + (seed % 13)
+          : kind === "house"
+            ? 5 + (seed % 5)
+            : 6 + (seed % 20),
         rotation: (seed % 628) / 100,
         tone: tones[seed % tones.length] ?? tones[0]!,
       });
@@ -504,14 +534,14 @@ function buildScenicLayers(items: ScenicItem[]): ScenicLayerDefinition[] {
     geometry: THREE.BufferGeometry,
     material: ScenicLayerDefinition["material"],
     item: ScenicItem,
-    transform: Omit<ScenicTransform, "color">,
+    transform: Omit<ScenicTransform, "color"> & Partial<Pick<ScenicTransform, "color">>,
   ) => {
     let layer = layers.get(id);
     if (!layer) {
       layer = { id, geometry, material, items: [] };
       layers.set(id, layer);
     }
-    layer.items.push({ ...transform, color: item.tone });
+    layer.items.push({ ...transform, color: transform.color ?? item.tone });
   };
   for (const item of items) {
     const { x, z, height, scale, rotation } = item;
@@ -520,6 +550,18 @@ function buildScenicLayers(items: ScenicItem[]): ScenicLayerDefinition[] {
       const depth = 7 + (height % 4);
       add("city", sceneryGeometry.box, { roughness: 0.82, metalness: 0.18 }, item, {
         x, y: height / 2, z, sx: width * scale, sy: height * scale, sz: depth * scale, rotation,
+      });
+    } else if (item.kind === "house") {
+      const width = 9 + (height % 3);
+      const depth = 7 + (height % 2);
+      add("houses", sceneryGeometry.box, { roughness: 0.92 }, item, {
+        x, y: height * scale / 2, z,
+        sx: width * scale, sy: height * scale, sz: depth * scale, rotation,
+      });
+      add("house-roofs", sceneryGeometry.cone, { roughness: 0.9 }, item, {
+        x, y: (height + 1.8) * scale, z,
+        sx: width * 0.72 * scale, sy: 3.6 * scale, sz: depth * 0.72 * scale,
+        rotation, color: "#9C5C45",
       });
     } else if (item.kind === "tree" || item.kind === "olive") {
       const olive = item.kind === "olive";

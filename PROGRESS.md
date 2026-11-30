@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
 Son güncelleme: 2026-11-30 (Europe/Istanbul)
-Genel durum: Aşama 14/14 tamamlandı – kritik sürüş düzeltmesi 2/9 aşamada
+Genel durum: Aşama 14/14 tamamlandı – mobil sürüş kontrolleri ve İstanbul çevresi iyileştirildi
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -21,10 +21,10 @@ Genel durum: Aşama 14/14 tamamlandı – kritik sürüş düzeltmesi 2/9 aşama
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 23 regresyon testi; özel GLB araç, 3B web sahnesi ve Expo/Android/web paketleri doğrulandı |
 
 ## Şu An Yapılan
-Pistin temiz, kesişmeyen halka olduğu üstten debug görünümünde yeniden doğrulandı. Direksiyon girdisi artık sabit adımda yumuşakça artıp bırakılınca merkeze dönüyor; hız yükseldikçe ön tekerlek açısı azalıyor. Gaz/fren/geri vites ve nitro yanıtı ölçüldü; piste ait doğrulama değişmedi.
+Mobil yatay sürüşte yön tuşları, sürüklemeli ve bırakınca merkeze dönen joystick ile değiştirildi. Gaz ve fren sağ altta dikey, birbirinden ayrı düğmeler; nitro ve el freni ekranın alt orta bölümünde. HUD yardımı sürüş alanından kaldırıldı. İstanbul'da evler, şehir blokları ve ağaçlar yol kenarına yaklaştırıldı. Gazın pisti ileri yönde ilerlettiği ve analog direksiyonun merkeze döndüğü testlerle doğrulandı.
 
 ## Sıradaki Adım
-1. Piste bağlı dış sınır sürtünmesi, bariyer çarpışması ve hasar hesabını düzeltip doğrula.
+1. Yeni joystick ve pedal basılı-tutma davranışını gerçek iPhone Safari'de doğrula; bu ortamda fiziksel cihaz testi yapılamadı.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -46,6 +46,7 @@ Pistin temiz, kesişmeyen halka olduğu üstten debug görünümünde yeniden do
 - Sürüş HUD'unda vites, RPM, nitro, hasar ve aktif yüzey; mobil/web el freni ve nitro kontrolleri.
 - Fizik senaryoları, TypeScript, web paketi ve Android JavaScript paketi doğrulandı.
 - Sürüş düzeltmesi 2. adım: direksiyon yumuşatması ve hız duyarlı açı; 0–100 km/sa 4,4 sn, 200+ km/sa, %35 nitro hız rezervi, fren ve geri vites test edildi.
+- Mobil dokunmatik sürüşte analog joystick direksiyonu, ayrı gaz/fren basılı-tutma düğmeleri ve çakışmayan HUD yerleşimi; İstanbul yol kenarında daha yakın şehir, ev ve ağaç grupları.
 - Kapalı centripetal Catmull–Rom spline üzerinde 3.159 km İstanbul Boğaz Gecesi pisti; 24 kontrol noktası, 1.536 örnek, 3 kontrol kapısı ve 14 m yol genişliği.
 - Otomatik pist denetimi kendi üstünden geçen çizgileri, dar paralel bölümleri ve 35 m'den sıkı virajları reddeder; 16 bölgesel rota aynı 3 km hedefi kullanır.
 - Web/native yol mesh'lerinde asfalt UV'leri, ayrık yol/kerb/çizgi yükseklikleri, dışarı taşınmış korkuluklar, tam genişlik damalı çizgi ve TULPAR başlangıç kapısı bulunur.
@@ -114,6 +115,7 @@ Pistin temiz, kesişmeyen halka olduğu üstten debug görünümünde yeniden do
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
 - Native 3B görünüm Expo Go ile gerçek cihazda henüz doğrulanmadı.
+- Mobil web joystick ve pedalların gerçek iPhone Safari dokunma davranışı fiziksel cihazda henüz doğrulanmadı.
 - Native fotoğraf kaydı, GL sahne yakalama izinleri ve ses oynatımı gerçek cihazda doğrulanmadı.
 - WebGL sahnesi tarayıcı önizlemesinde görüntülendi; WebGL desteklemeyen eski tarayıcılarda sahne çalışmaz.
 - Uygulama içi grafik kalite, haptik, özel kontrol hassasiyeti/ölü bölge, renk körlüğü paleti, büyük yazı anahtarı ve dil seçimi henüz yok; README'de sınırlar açıkça belgelenmiştir.
@@ -226,3 +228,4 @@ Pistin temiz, kesişmeyen halka olduğu üstten debug görünümünde yeniden do
 - 2026-11-30 – Sekiz bölgenin tüm hava/zaman birleşimlerinde gökyüzü parlaklığı regresyon testi eklendi; strict TypeScript ve 24/24 test geçti, Replit önizlemesi temiz açıldı.
 - 2026-11-30 – Yarış pisti merkez çizgisi 3.159 km'lik kesintisiz bir halkaya yenilendi; 16 rotada örnekleme, viraj yarıçapı, kesişim ve yol açıklığı test edildi; üstten debug ekranı görüntülendi.
 - 2026-11-30 – Direksiyon girdisi yumuşatıldı ve hız arttıkça tekerlek açısı azaltıldı; 0–100 km/sa hızlanma, 200+ km/sa azami hız, %35 nitro rezervi, geri vites, 32/32 regresyon testi, strict TypeScript, web dışa aktarımı ve iki yarış ekranı görüntüsü doğrulandı.
+- 2026-11-30 – Mobil direksiyon butonları analog joystick ile değiştirildi; gaz/fren etkileşimi ve HUD çakışmaları düzeltildi, İstanbul'da yol kenarı ev/ağaç/şehir yoğunluğu artırıldı; TypeScript ve 34/34 test geçti, Replit web önizlemesi açıldı.
