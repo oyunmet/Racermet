@@ -56,6 +56,7 @@ export type SplineTrackOptions = {
   roadWidth: number;
   lapCount: number;
   controlPoints: Array<Pick<TrackPoint, "x" | "z">>;
+  targetLength?: number;
   samplesPerSegment?: number;
   checkpointLabels?: string[];
   wetSurfaceSections?: Array<{
@@ -76,6 +77,15 @@ export type SplineTrackOptions = {
   };
 };
 
+export type TrackGeometryValidation = {
+  selfIntersections: Array<[number, number]>;
+  minimumSeparationSegments: [number, number] | null;
+  minimumSeparation: number;
+  requiredSeparation: number;
+  minimumTurnRadius: number;
+  minimumTurnRadiusAt: number | null;
+};
+
 type Position = Pick<TrackPoint, "x" | "z">;
 
 function itemAt<T>(items: readonly T[], index: number): T {
@@ -86,20 +96,190 @@ function itemAt<T>(items: readonly T[], index: number): T {
   return item;
 }
 
-function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
-  const t2 = t * t;
-  const t3 = t2 * t;
-  return (
-    0.5 *
-    (2 * p1 +
-      (-p0 + p2) * t +
-      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
-      (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
-  );
+function catmullRomCentripetal(
+  p0: Position,
+  p1: Position,
+  p2: Position,
+  p3: Position,
+  amount: number,
+): Position {
+  const knotStep = (left: Position, right: Position) =>
+    Math.max(1e-4, Math.sqrt(Math.hypot(right.x - left.x, right.z - left.z)));
+  const t0 = 0;
+  const t1 = t0 + knotStep(p0, p1);
+  const t2 = t1 + knotStep(p1, p2);
+  const t3 = t2 + knotStep(p2, p3);
+  const t = t1 + (t2 - t1) * amount;
+  const blend = (left: Position, right: Position, from: number, to: number): Position => {
+    const span = Math.max(1e-4, to - from);
+    const leftWeight = (to - t) / span;
+    const rightWeight = (t - from) / span;
+    return {
+      x: left.x * leftWeight + right.x * rightWeight,
+      z: left.z * leftWeight + right.z * rightWeight,
+    };
+  };
+  const a1 = blend(p0, p1, t0, t1);
+  const a2 = blend(p1, p2, t1, t2);
+  const a3 = blend(p2, p3, t2, t3);
+  const b1 = blend(a1, a2, t0, t2);
+  const b2 = blend(a2, a3, t1, t3);
+  return blend(b1, b2, t1, t2);
 }
 
 function wrappedPoint(points: Position[], index: number): Position {
   return itemAt(points, (index + points.length) % points.length);
+}
+
+function cross2D(a: Position, b: Position, c: Position): number {
+  return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
+}
+
+function pointSegmentDistance(point: Position, start: Position, end: Position): number {
+  const dx = end.x - start.x;
+  const dz = end.z - start.z;
+  const lengthSquared = dx * dx + dz * dz;
+  const amount = lengthSquared > 1e-10
+    ? Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.z - start.z) * dz) / lengthSquared))
+    : 0;
+  return Math.hypot(point.x - (start.x + dx * amount), point.z - (start.z + dz * amount));
+}
+
+function segmentsIntersect(a: Position, b: Position, c: Position, d: Position): boolean {
+  const epsilon = 1e-7;
+  const first = cross2D(a, b, c);
+  const second = cross2D(a, b, d);
+  const third = cross2D(c, d, a);
+  const fourth = cross2D(c, d, b);
+  if (
+    ((first > epsilon && second < -epsilon) || (first < -epsilon && second > epsilon)) &&
+    ((third > epsilon && fourth < -epsilon) || (third < -epsilon && fourth > epsilon))
+  ) {
+    return true;
+  }
+  const onSegment = (start: Position, end: Position, point: Position, cross: number) =>
+    Math.abs(cross) <= epsilon &&
+    point.x >= Math.min(start.x, end.x) - epsilon &&
+    point.x <= Math.max(start.x, end.x) + epsilon &&
+    point.z >= Math.min(start.z, end.z) - epsilon &&
+    point.z <= Math.max(start.z, end.z) + epsilon;
+  return (
+    onSegment(a, b, c, first) ||
+    onSegment(a, b, d, second) ||
+    onSegment(c, d, a, third) ||
+    onSegment(c, d, b, fourth)
+  );
+}
+
+function segmentDistance(a: Position, b: Position, c: Position, d: Position): number {
+  if (segmentsIntersect(a, b, c, d)) return 0;
+  return Math.min(
+    pointSegmentDistance(a, c, d),
+    pointSegmentDistance(b, c, d),
+    pointSegmentDistance(c, a, b),
+    pointSegmentDistance(d, a, b),
+  );
+}
+
+export function validateTrackGeometry(
+  samples: readonly TrackPoint[],
+  trackLength: number,
+  roadWidth: number,
+  barrierClearance = 6,
+): TrackGeometryValidation {
+  const requiredSeparation = 2 * (roadWidth / 2 + barrierClearance);
+  const cellSize = requiredSeparation;
+  const cells = new Map<string, number[]>();
+  const segments = samples.map((start, index) => ({
+    start,
+    end: itemAt(samples, (index + 1) % samples.length),
+    middleDistance:
+      start.distance +
+      Math.hypot(
+        itemAt(samples, (index + 1) % samples.length).x - start.x,
+        itemAt(samples, (index + 1) % samples.length).z - start.z,
+      ) / 2,
+  }));
+
+  const cellKey = (x: number, z: number) => `${x},${z}`;
+  segments.forEach(({ start, end }, index) => {
+    const minCellX = Math.floor(Math.min(start.x, end.x) / cellSize);
+    const maxCellX = Math.floor(Math.max(start.x, end.x) / cellSize);
+    const minCellZ = Math.floor(Math.min(start.z, end.z) / cellSize);
+    const maxCellZ = Math.floor(Math.max(start.z, end.z) / cellSize);
+    for (let x = minCellX; x <= maxCellX; x += 1) {
+      for (let z = minCellZ; z <= maxCellZ; z += 1) {
+        const key = cellKey(x, z);
+        const bucket = cells.get(key) ?? [];
+        bucket.push(index);
+        cells.set(key, bucket);
+      }
+    }
+  });
+
+  const selfIntersections: Array<[number, number]> = [];
+  let minimumSeparation = Number.POSITIVE_INFINITY;
+  let minimumSeparationSegments: [number, number] | null = null;
+  for (let index = 0; index < segments.length; index += 1) {
+    const segment = itemAt(segments, index);
+    const minCellX = Math.floor((Math.min(segment.start.x, segment.end.x) - requiredSeparation) / cellSize);
+    const maxCellX = Math.floor((Math.max(segment.start.x, segment.end.x) + requiredSeparation) / cellSize);
+    const minCellZ = Math.floor((Math.min(segment.start.z, segment.end.z) - requiredSeparation) / cellSize);
+    const maxCellZ = Math.floor((Math.max(segment.start.z, segment.end.z) + requiredSeparation) / cellSize);
+    const candidates = new Set<number>();
+    for (let x = minCellX; x <= maxCellX; x += 1) {
+      for (let z = minCellZ; z <= maxCellZ; z += 1) {
+        for (const candidate of cells.get(cellKey(x, z)) ?? []) {
+          if (candidate > index) candidates.add(candidate);
+        }
+      }
+    }
+    for (const candidateIndex of candidates) {
+      const candidate = itemAt(segments, candidateIndex);
+      let routeGap = Math.abs(segment.middleDistance - candidate.middleDistance);
+      routeGap = Math.min(routeGap, trackLength - routeGap);
+      if (routeGap <= requiredSeparation * 2) continue;
+      const distance = segmentDistance(
+        segment.start,
+        segment.end,
+        candidate.start,
+        candidate.end,
+      );
+      if (distance < minimumSeparation) {
+        minimumSeparation = distance;
+        minimumSeparationSegments = [index, candidateIndex];
+      }
+      if (distance <= 1e-6) selfIntersections.push([index, candidateIndex]);
+    }
+  }
+
+  let minimumTurnRadius = Number.POSITIVE_INFINITY;
+  let minimumTurnRadiusAt: number | null = null;
+  for (let index = 0; index < samples.length; index += 1) {
+    const previous = itemAt(samples, (index - 1 + samples.length) % samples.length);
+    const current = itemAt(samples, index);
+    const next = itemAt(samples, (index + 1) % samples.length);
+    const a = Math.hypot(current.x - previous.x, current.z - previous.z);
+    const b = Math.hypot(next.x - current.x, next.z - current.z);
+    const c = Math.hypot(next.x - previous.x, next.z - previous.z);
+    const twiceArea = Math.abs(cross2D(previous, current, next));
+    if (twiceArea > 1e-6) {
+      const radius = (a * b * c) / (2 * twiceArea);
+      if (radius < minimumTurnRadius) {
+        minimumTurnRadius = radius;
+        minimumTurnRadiusAt = index;
+      }
+    }
+  }
+
+  return {
+    selfIntersections,
+    minimumSeparationSegments,
+    minimumSeparation,
+    requiredSeparation,
+    minimumTurnRadius,
+    minimumTurnRadiusAt,
+  };
 }
 
 export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
@@ -113,11 +293,26 @@ export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
     throw new Error("Track lap count must be a positive integer.");
   }
   if (
+    options.targetLength !== undefined &&
+    (!Number.isFinite(options.targetLength) ||
+      options.targetLength < 2500 ||
+      options.targetLength > 3500)
+  ) {
+    throw new Error("Target track length must be between 2,500 and 3,500 meters.");
+  }
+  if (
     options.controlPoints.some(
       (point) => !Number.isFinite(point.x) || !Number.isFinite(point.z),
     )
   ) {
     throw new Error("Track control points must contain finite coordinates.");
+  }
+  for (let index = 0; index < options.controlPoints.length; index += 1) {
+    const current = itemAt(options.controlPoints, index);
+    const next = itemAt(options.controlPoints, (index + 1) % options.controlPoints.length);
+    if (Math.hypot(next.x - current.x, next.z - current.z) < 1) {
+      throw new Error("Track control points must be at least one meter apart.");
+    }
   }
 
   const samplesPerSegment = options.samplesPerSegment ?? 24;
@@ -174,22 +369,33 @@ export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
     for (let sample = 0; sample < samplesPerSegment; sample += 1) {
       const t = sample / samplesPerSegment;
       positions.push({
-        x: catmullRom(p0.x, p1.x, p2.x, p3.x, t),
-        z: catmullRom(p0.z, p1.z, p2.z, p3.z, t),
+        ...catmullRomCentripetal(p0, p1, p2, p3, t),
       });
     }
   }
 
-  const distances: number[] = [];
-  let length = 0;
-  for (let index = 0; index < positions.length; index += 1) {
-    distances.push(length);
-    const current = itemAt(positions, index);
-    const next = itemAt(positions, (index + 1) % positions.length);
-    length += Math.hypot(next.x - current.x, next.z - current.z);
-  }
+  const measureLength = () => {
+    const measuredDistances: number[] = [];
+    let measuredLength = 0;
+    for (let index = 0; index < positions.length; index += 1) {
+      measuredDistances.push(measuredLength);
+      const current = itemAt(positions, index);
+      const next = itemAt(positions, (index + 1) % positions.length);
+      measuredLength += Math.hypot(next.x - current.x, next.z - current.z);
+    }
+    return { distances: measuredDistances, length: measuredLength };
+  };
+  let { distances, length } = measureLength();
   if (!Number.isFinite(length) || length <= 0) {
     throw new Error("Track controls must produce a non-zero finite route.");
+  }
+  if (options.targetLength !== undefined) {
+    const scale = options.targetLength / length;
+    for (const position of positions) {
+      position.x *= scale;
+      position.z *= scale;
+    }
+    ({ distances, length } = measureLength());
   }
 
   const samples = positions.map((position, index): TrackPoint => {
@@ -210,6 +416,30 @@ export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
       heading: Math.atan2(normalizedTangentX, -normalizedTangentZ),
     };
   });
+  const geometryValidation = validateTrackGeometry(samples, length, options.roadWidth);
+  if (geometryValidation.selfIntersections.length > 0) {
+    const [first, second] = geometryValidation.selfIntersections[0]!;
+    throw new Error(
+      `Track ${options.id} centerline intersects between sample segments ${first} and ${second}.`,
+    );
+  }
+  if (geometryValidation.minimumSeparation < geometryValidation.requiredSeparation) {
+    throw new Error(
+      `Track ${options.id} sections are only ${geometryValidation.minimumSeparation.toFixed(1)}m apart; ` +
+        `${geometryValidation.requiredSeparation.toFixed(1)}m is required ` +
+        `(segments ${geometryValidation.minimumSeparationSegments?.join(", ") ?? "unknown"}).`,
+    );
+  }
+  if (geometryValidation.minimumTurnRadius < 35) {
+    const radiusSample = geometryValidation.minimumTurnRadiusAt === null
+      ? null
+      : itemAt(samples, geometryValidation.minimumTurnRadiusAt);
+    throw new Error(
+      `Track ${options.id} turn radius ${geometryValidation.minimumTurnRadius.toFixed(1)}m is below the 35m minimum ` +
+        `(near sample ${geometryValidation.minimumTurnRadiusAt ?? "unknown"}, ` +
+        `x=${radiusSample?.x.toFixed(1) ?? "?"}, z=${radiusSample?.z.toFixed(1) ?? "?"}).`,
+    );
+  }
 
   const checkpointLabels = options.checkpointLabels ?? ["KUZEY KULESİ", "KIYI YOLU", "ESKİ SURLAR"];
   const checkpoints = checkpointLabels.map((label, index) => ({

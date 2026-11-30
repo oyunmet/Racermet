@@ -10,6 +10,7 @@ import {
   ROAD_HALF_WIDTH,
   type DriveControls,
   type VehicleMotionState,
+  getSteeringAngle,
   getSteeringInput,
 } from "../vehicleMotion";
 import {
@@ -137,7 +138,7 @@ function updateTrackRace(
   delta: number,
 ): void {
   motion.lapPulseSeconds = Math.max(0, motion.lapPulseSeconds - delta);
-  motion.raceStarted ||= motion.speedMps > 1;
+  motion.raceStarted ||= !motion.reverse && motion.speedMps > 1;
   if (motion.raceStarted && !motion.finished) {
     motion.lapTimeSeconds += delta;
     motion.raceTimeSeconds += delta;
@@ -171,7 +172,7 @@ function updateTrackRace(
   }
 
   motion.distanceAlongTrack = nextDistance;
-  motion.trackProgress = (nextDistance % track.length) / track.length;
+  motion.trackProgress = ((nextDistance % track.length) + track.length) % track.length / track.length;
 }
 
 function advanceThroughShortcut(
@@ -267,7 +268,10 @@ export function stepVehicleMotion(
       VEHICLE_PHYSICS.transmissionEfficiency) /
     VEHICLE_PHYSICS.wheelRadiusM;
   const engineAcceleration =
-    controls.throttle && !controls.brake && !(track && motion.finished)
+    controls.throttle &&
+    !controls.brake &&
+    !motion.reverse &&
+    !(track && motion.finished)
       ? (drivetrainForce / motion.tuning.massKg) *
         clamp(
           surface.grip * weather.gripMultiplier * motion.tuning.gripMultiplier * 1.18,
@@ -280,7 +284,11 @@ export function stepVehicleMotion(
 
   const slipstream = clamp(controls.slipstream, 0, 1);
   const controlsBoost =
-    controls.nitro && motion.nitroCharge > 0 && motion.speedMps > 4 && !(track && motion.finished);
+    controls.nitro &&
+    motion.nitroCharge > 0 &&
+    motion.speedMps > 4 &&
+    !motion.reverse &&
+    !(track && motion.finished);
   motion.nitroActive = controlsBoost;
   const nitroAcceleration = controlsBoost
     ? VEHICLE_PHYSICS.nitroAccelerationMps2 * motion.tuning.nitroMultiplier
@@ -300,13 +308,35 @@ export function stepVehicleMotion(
     slipstreamAcceleration -
     aerodynamicDrag -
     rollingResistance;
+  if (controls.throttle && motion.reverse) {
+    if (motion.speedMps <= 0.65) {
+      motion.reverse = false;
+    } else {
+      longitudinalAcceleration -=
+        VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier;
+    }
+  }
   if (controls.brake) {
-    longitudinalAcceleration -=
-      VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier;
+    if (!motion.reverse && motion.speedMps > 0.5) {
+      longitudinalAcceleration -=
+        VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier;
+    } else {
+      motion.reverse = true;
+      longitudinalAcceleration += VEHICLE_PHYSICS.reverseAccelerationMps2;
+    }
   }
   if (track && motion.finished) {
+    motion.reverse = false;
     longitudinalAcceleration =
       -VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier;
+  }
+  if (motion.reverse && !controls.brake) {
+    longitudinalAcceleration =
+      (controls.throttle
+        ? -VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier
+        : 0) -
+      aerodynamicDrag -
+      rollingResistance;
   }
 
   const suspensionTarget = clamp(-longitudinalAcceleration * 0.004, -0.09, 0.09);
@@ -321,10 +351,16 @@ export function stepVehicleMotion(
   const pitchTarget = clamp(-longitudinalAcceleration * 0.0025, -0.06, 0.08);
   motion.bodyPitch += (pitchTarget - motion.bodyPitch) * clamp(delta * 8, 0, 1);
 
+  const speedLimit = motion.reverse
+    ? VEHICLE_PHYSICS.maxReverseSpeedMps
+    : motion.tuning.maxSpeedMps +
+      (controlsBoost ? VEHICLE_PHYSICS.nitroSpeedBoostMps : 0);
+  const softenedSpeedLimit =
+    motion.speedMps > speedLimit ? Math.max(speedLimit, motion.speedMps - 2.8 * delta) : speedLimit;
   motion.speedMps = clamp(
     motion.speedMps + longitudinalAcceleration * delta,
     0,
-    motion.tuning.maxSpeedMps,
+    softenedSpeedLimit,
   );
 
   if (controlsBoost) {
@@ -360,15 +396,18 @@ export function stepVehicleMotion(
     motion.tuning.gripMultiplier *
     handbrakeGrip *
     downforceGrip;
+  const steeringAngle = getSteeringAngle(motion.speedMps, steering);
+  const travelDirection = motion.reverse ? -1 : 1;
   const yawRate =
-    steering *
-    (0.18 + speedRatio * 1.52) *
-    (controls.handbrake ? 1.28 : 1) *
+    travelDirection *
+    (Math.max(motion.speedMps, 0.6) / VEHICLE_PHYSICS.wheelbaseM) *
+    Math.tan(steeringAngle) *
+    (controls.handbrake ? 1.18 : 1) *
     (motion.airborne ? 0.38 : clamp(tireGrip, 0.3, 1.2));
-  motion.heading += yawRate * delta;
+  motion.heading = wrapHeading(motion.heading + yawRate * delta);
 
   const lateralAcceleration =
-    steering * motion.speedMps * (controls.handbrake ? 0.68 : 0.17) -
+    steering * motion.speedMps * (controls.handbrake ? 0.52 : 0.025) -
     motion.lateralSpeedMps *
       VEHICLE_PHYSICS.lateralGripAcceleration *
       (motion.airborne ? 0.08 : tireGrip);
@@ -397,23 +436,32 @@ export function stepVehicleMotion(
     motion.driftCombo = Math.max(1, motion.driftCombo - delta * 1.5);
   }
 
-  const forwardX = Math.sin(motion.heading) * motion.speedMps;
-  const forwardZ = -Math.cos(motion.heading) * motion.speedMps;
+  const signedSpeed = motion.speedMps * travelDirection;
+  const forwardX = Math.sin(motion.heading) * signedSpeed;
+  const forwardZ = -Math.cos(motion.heading) * signedSpeed;
   const sidewaysX = Math.cos(motion.heading) * motion.lateralSpeedMps;
   const sidewaysZ = Math.sin(motion.heading) * motion.lateralSpeedMps;
   if (track) {
+    const currentPoint = sampleTrackAtDistance(track, previousTrackDistance);
+    const headingError = wrapHeading(motion.heading - currentPoint.heading);
+    const alongTrackSpeed =
+      signedSpeed * Math.cos(headingError) -
+      motion.lateralSpeedMps * Math.sin(headingError);
+    const acrossTrackSpeed =
+      signedSpeed * Math.sin(headingError) +
+      motion.lateralSpeedMps * Math.cos(headingError);
     const normalNextDistance = motion.finished
       ? previousTrackDistance
-      : previousTrackDistance + motion.speedMps * delta;
-    const nextOffset = motion.lateralOffset + motion.lateralSpeedMps * delta;
+      : Math.max(0, previousTrackDistance + alongTrackSpeed * delta);
+    const nextOffset = motion.lateralOffset + acrossTrackSpeed * delta;
     const roadLimit = getTrackBarrierLimit(track);
 
     if (nextOffset < -roadLimit || nextOffset > roadLimit) {
       const side = Math.sign(nextOffset);
       if (motion.collisionCooldown === 0) {
         resolveVehicleCollision(motion, {
-          impactSpeedMps: Math.abs(motion.lateralSpeedMps) + Math.abs(forwardX) * 0.55,
-          lateralImpulse: -side * Math.max(1.5, Math.abs(motion.lateralSpeedMps) * 0.75),
+          impactSpeedMps: Math.abs(acrossTrackSpeed) + Math.abs(forwardX) * 0.55,
+          lateralImpulse: -side * Math.max(1.5, Math.abs(acrossTrackSpeed) * 0.75),
         });
       }
       motion.lateralOffset = clamp(nextOffset, -roadLimit, roadLimit);
@@ -435,8 +483,6 @@ export function stepVehicleMotion(
     const point = sampleTrackAtDistance(track, nextDistance);
     motion.x = point.x + point.normalX * motion.lateralOffset;
     motion.z = point.z + point.normalZ * motion.lateralOffset;
-    const targetHeading = point.heading + clamp(motion.slipAngle * 0.55 + steering * 0.08, -0.48, 0.48);
-    motion.heading += wrapHeading(targetHeading - motion.heading) * clamp(delta * 9, 0, 1);
     applyRampAndAirborneMotion(
       motion,
       previousTrackDistance,

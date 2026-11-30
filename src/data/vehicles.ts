@@ -58,7 +58,7 @@ export const VEHICLES = [
     drivetrain: "Arkadan itiş",
     unlockStars: 0,
     priceGold: 0,
-    maxSpeedMps: 48,
+    maxSpeedMps: 62,
     accelerationMultiplier: 1,
     brakingMultiplier: 1,
     gripMultiplier: 1,

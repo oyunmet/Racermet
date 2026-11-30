@@ -115,7 +115,7 @@ Slipstream ve yakın geçiş bonusları, Aşama 6'da AI ve trafik araçlarının
 
 ## Aşama 4 İstanbul – Boğaz Gecesi pisti
 
-- Kapalı Catmull–Rom spline rotası: 1.164 m, 392 pist örneği, 3 tur
+- Kapalı, centripetal Catmull–Rom spline rotası: 3.159 km, 1.536 pist örneği, 3 tur
 - Native pistte yol, kırmızı-krem kerbler, bariyerler, başlangıç çizgisi, kontrol kapıları ve köprü
 - Web fallback'te aynı rota, yol sınırları, kontrol noktaları ve yüzey durumu
 - Pist mesafesine bağlı sürüş fiziği, ıslak asfalt bölümü ve bariyer çarpışma/hasarı

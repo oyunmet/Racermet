@@ -15,7 +15,7 @@ export type SurfaceProfile = {
 };
 
 export const VEHICLE_PHYSICS = {
-  maxSpeedMps: 52,
+  maxSpeedMps: 62,
   fixedStepSeconds: 1 / 60,
   roadHalfWidthM: 7.5,
   massKg: 1_280,
@@ -28,12 +28,16 @@ export const VEHICLE_PHYSICS = {
   finalDriveRatio: 3.72,
   transmissionEfficiency: 0.88,
   wheelRadiusM: 0.36,
+  wheelbaseM: 2.75,
   brakeDecelerationMps2: 31,
+  reverseAccelerationMps2: 3.2,
+  maxReverseSpeedMps: 8,
   airDensityKgM3: 1.225,
   dragAreaM2: 0.72,
   gravityMps2: 9.81,
   lateralGripAcceleration: 4.4,
   nitroAccelerationMps2: 5.6,
+  nitroSpeedBoostMps: 35 / 3.6,
   nitroDrainPerSecond: 0.34,
   nitroDriftRefillPerSecond: 0.025,
   nitroSlipstreamRefillPerSecond: 0.035,

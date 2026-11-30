@@ -16,6 +16,7 @@ export type VehicleMotionState = {
   z: number;
   heading: number;
   speedMps: number;
+  reverse: boolean;
   lateralSpeedMps: number;
   rpm: number;
   gear: number;
@@ -93,6 +94,7 @@ export function createVehicleMotion(
     z: 0,
     heading: 0,
     speedMps: 0,
+    reverse: false,
     lateralSpeedMps: 0,
     rpm: 900,
     gear: 1,
@@ -150,4 +152,9 @@ export function createDriveControls(): DriveControls {
 export function getSteeringInput(controls: DriveControls): number {
   const buttonSteering = Number(controls.right) - Number(controls.left);
   return clamp(buttonSteering + controls.tilt, -1, 1);
+}
+
+export function getSteeringAngle(speedMps: number, steeringInput: number): number {
+  const speedAdjustedAngle = 0.54 / (1 + Math.abs(speedMps) * 0.115);
+  return clamp(steeringInput, -1, 1) * speedAdjustedAngle;
 }

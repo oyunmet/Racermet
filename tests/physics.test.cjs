@@ -84,11 +84,12 @@ test("a hidden shortcut advances course progress and restores nitro", () => {
   motion.raceStarted = true;
   motion.speedMps = 32;
   motion.nitroCharge = 0.35;
+  controls.throttle = true;
   motion.distanceAlongTrack = shortcut.entryDistance - 1;
   motion.lateralOffset =
     shortcut.side * ((shortcut.minimumLateralOffset + shortcut.maximumLateralOffset) / 2);
 
-  for (let index = 0; index < 240; index += 1) {
+  for (let index = 0; index < 1200; index += 1) {
     stepVehicleMotion(motion, controls, 1 / 60, track);
     if (motion.shortcutPulseSeconds > 0) break;
   }

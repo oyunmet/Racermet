@@ -10,7 +10,12 @@ import { stepVehicleMotion } from "./physics/arcadePhysics";
 import { stepRaceMode } from "./modes/raceModeEngine";
 import { getRegionSky, getWeather } from "./track/environment";
 import { sampleTrackAtDistance } from "./track/splineTrack";
-import { getSteeringInput, VEHICLE_FIXED_STEP_SECONDS } from "./vehicleMotion";
+import { createPixelTextGeometry } from "./track/textGeometry";
+import {
+  getSteeringAngle,
+  getSteeringInput,
+  VEHICLE_FIXED_STEP_SECONDS,
+} from "./vehicleMotion";
 
 const MODEL_URL = "/models/tulpar-coupe.glb";
 const sceneryGeometry = {
@@ -221,14 +226,14 @@ function createRibbonGeometry(
 function createBarrierGeometry(track: DriveSceneProps["track"], side: -1 | 1) {
   const positions: number[] = [];
   const indices: number[] = [];
-  const inner = side * (track.roadWidth / 2 + 0.65);
-  const outer = side * (track.roadWidth / 2 + 1.05);
+  const inner = side * (track.roadWidth / 2 + 3.05);
+  const outer = side * (track.roadWidth / 2 + 3.5);
   for (const point of track.samples) {
     positions.push(
-      point.x + point.normalX * inner, 0.02, point.z + point.normalZ * inner,
-      point.x + point.normalX * outer, 0.02, point.z + point.normalZ * outer,
-      point.x + point.normalX * inner, 0.88, point.z + point.normalZ * inner,
-      point.x + point.normalX * outer, 0.88, point.z + point.normalZ * outer,
+      point.x + point.normalX * inner, 0.025, point.z + point.normalZ * inner,
+      point.x + point.normalX * outer, 0.025, point.z + point.normalZ * outer,
+      point.x + point.normalX * inner, 1.025, point.z + point.normalZ * inner,
+      point.x + point.normalX * outer, 1.025, point.z + point.normalZ * outer,
     );
   }
   for (let index = 0; index < track.samples.length; index += 1) {
@@ -251,7 +256,7 @@ function createBarrierGeometry(track: DriveSceneProps["track"], side: -1 | 1) {
 function createGuardrailGeometry(track: DriveSceneProps["track"], side: -1 | 1) {
   const positions: number[] = [];
   const indices: number[] = [];
-  const centerOffset = side * (track.roadWidth / 2 + 0.84);
+  const centerOffset = side * (track.roadWidth / 2 + 3.28);
   const inner = centerOffset - side * 0.11;
   const outer = centerOffset + side * 0.11;
   for (const point of track.samples) {
@@ -287,7 +292,7 @@ function createGuardrailPostMatrices(track: DriveSceneProps["track"]) {
     const point = track.samples[index];
     if (!point) continue;
     for (const side of [-1, 1] as const) {
-      const offset = side * (track.roadWidth / 2 + 0.84);
+      const offset = side * (track.roadWidth / 2 + 3.28);
       object.position.set(
         point.x + point.normalX * offset,
         1.14,
@@ -313,7 +318,7 @@ function createLaneDashMatrices(track: DriveSceneProps["track"]) {
     .filter((_, index) => index % 13 === 0)
     .map((point) => {
       const object = new THREE.Object3D();
-      object.position.set(point.x, 0.045, point.z);
+      object.position.set(point.x, 0.068, point.z);
       object.rotation.y = point.heading;
       object.updateMatrix();
       return object.matrix.clone();
@@ -677,13 +682,49 @@ function RegionalScenery({ track, region, conditions }: Pick<DriveSceneProps, "t
 function FinishLine({ track }: Pick<DriveSceneProps, "track">) {
   const start = useMemo(() => sampleTrackAtDistance(track, 0), [track]);
   return (
-    <group position={[start.x, 0.05, start.z]} rotation={[0, start.heading, 0]}>
-      {Array.from({ length: 18 }, (_, index) => (
-        <mesh key={index} position={[-track.roadWidth / 2 + 0.42 + index * (track.roadWidth - 0.84) / 18, 0, 0]}>
-          <boxGeometry args={[(track.roadWidth - 0.84) / 18 + 0.02, 0.035, 1.3]} />
-          <meshBasicMaterial color={index % 2 ? "#1C2229" : "#F2EDE2"} />
+    <group position={[start.x, 0.07, start.z]} rotation={[0, start.heading, 0]}>
+      {Array.from({ length: 18 }, (_, index) => {
+        const cellWidth = track.roadWidth / 18;
+        return (
+          <mesh
+            key={index}
+            position={[-track.roadWidth / 2 + cellWidth * (index + 0.5), 0, 0]}
+          >
+            <boxGeometry args={[cellWidth + 0.015, 0.02, 1.3]} />
+            <meshBasicMaterial color={index % 2 ? "#1C2229" : "#F2EDE2"} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
+function StartGate({ track }: Pick<DriveSceneProps, "track">) {
+  const start = useMemo(() => sampleTrackAtDistance(track, 0), [track]);
+  const lettering = useMemo(() => createPixelTextGeometry("TULPAR"), []);
+  useEffect(() => () => lettering.dispose(), [lettering]);
+  const postOffset = track.roadWidth / 2 + 1.75;
+  return (
+    <group position={[start.x, 0.025, start.z]} rotation={[0, start.heading, 0]}>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * postOffset, 2.65, 0]} castShadow>
+          <boxGeometry args={[0.42, 5.3, 0.48]} />
+          <meshStandardMaterial color="#75818A" metalness={0.68} roughness={0.34} />
         </mesh>
       ))}
+      <mesh position={[0, 4.95, 0]} castShadow>
+        <boxGeometry args={[postOffset * 2, 0.92, 0.62]} />
+        <meshStandardMaterial color="#1E2C3A" metalness={0.52} roughness={0.38} />
+      </mesh>
+      <mesh geometry={lettering} position={[0, 4.95, 0.32]}>
+        <meshStandardMaterial
+          color="#F0CC79"
+          emissive="#7C5520"
+          emissiveIntensity={0.35}
+          roughness={0.4}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
     </group>
   );
 }
@@ -735,7 +776,7 @@ function EventFlags({ props }: { props: DriveSceneProps }) {
   );
 }
 
-function TrackCourse(props: DriveSceneProps) {
+function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
   const { track, region, conditions } = props;
   const gl = useThree((state) => state.gl);
   const asphaltSource = useLoader(THREE.TextureLoader, "/textures/racing-asphalt.jpg");
@@ -749,15 +790,15 @@ function TrackCourse(props: DriveSceneProps) {
     [terrainSource],
   );
   const road = useMemo(
-    () => createRibbonGeometry(track, -track.roadWidth / 2, track.roadWidth / 2, 0.018),
+    () => createRibbonGeometry(track, -track.roadWidth / 2, track.roadWidth / 2, 0.025),
     [track],
   );
   const leftKerb = useMemo(
-    () => createRibbonGeometry(track, -track.roadWidth / 2 - 1.45, -track.roadWidth / 2, 0.026, true),
+    () => createRibbonGeometry(track, -track.roadWidth / 2 - 1.45, -track.roadWidth / 2, 0.045, true),
     [track],
   );
   const rightKerb = useMemo(
-    () => createRibbonGeometry(track, track.roadWidth / 2, track.roadWidth / 2 + 1.45, 0.026, true),
+    () => createRibbonGeometry(track, track.roadWidth / 2, track.roadWidth / 2 + 1.45, 0.045, true),
     [track],
   );
   const leftBarrier = useMemo(() => createBarrierGeometry(track, -1), [track]);
@@ -844,7 +885,7 @@ function TrackCourse(props: DriveSceneProps) {
         <planeGeometry args={[1400, 1400]} />
         <meshStandardMaterial color={terrainColor} map={terrainTexture} roughness={0.96} />
       </mesh>
-      <RegionalScenery track={track} region={region} conditions={conditions} />
+      {!props.debugMode && <RegionalScenery track={track} region={region} conditions={conditions} />}
       <mesh geometry={road} receiveShadow>
         <meshStandardMaterial
           color={roadColor}
@@ -892,6 +933,7 @@ function TrackCourse(props: DriveSceneProps) {
         );
       })}
       <FinishLine track={track} />
+      <StartGate track={track} />
       <EventFlags props={props} />
       {track.checkpoints.map((checkpoint) => {
         const point = sampleTrackAtDistance(track, checkpoint.distance);
@@ -1474,6 +1516,15 @@ function RaceCar({
       z = motion.z;
       heading = motion.heading;
       speed = motion.speedMps;
+      const steer = getSteeringAngle(
+        motion.speedMps,
+        getSteeringInput(props.controlsRef.current),
+      );
+      for (const wheel of wheels) {
+        if (wheel.name.toLowerCase().includes("front")) {
+          wheel.rotation.y = steer;
+        }
+      }
       y += motion.height + motion.suspensionOffset;
       car.current.rotation.z = -getSteeringInput(props.controlsRef.current) * 0.04 + motion.bodyRoll;
       car.current.rotation.x = motion.bodyPitch + (motion.airborne ? -motion.verticalSpeed * 0.012 : 0);
@@ -1523,7 +1574,11 @@ function RaceCar({
     car.current.rotation.y = heading;
     if (source !== "player") car.current.rotation.z = 0;
     car.current.scale.set(scale, scale, scale);
-    for (const wheel of wheels) wheel.rotation.x -= (speed * delta) / 0.34;
+    const wheelDirection =
+      source === "player" && props.motionRef.current.reverse ? -1 : 1;
+    for (const wheel of wheels) {
+      wheel.rotation.x -= (speed * wheelDirection * delta) / 0.34;
+    }
   });
   return (
     <group ref={car}>
@@ -1732,6 +1787,38 @@ function FollowCamera(props: DriveSceneProps) {
   return null;
 }
 
+function TrackDebugCamera({ track }: Pick<DriveSceneProps, "track">) {
+  const camera = useThree((state) => state.camera);
+  const viewport = useThree((state) => state.size);
+  const bounds = useMemo(() => {
+    const minX = Math.min(...track.samples.map((point) => point.x));
+    const maxX = Math.max(...track.samples.map((point) => point.x));
+    const minZ = Math.min(...track.samples.map((point) => point.z));
+    const maxZ = Math.max(...track.samples.map((point) => point.z));
+    return {
+      centerX: (minX + maxX) / 2,
+      centerZ: (minZ + maxZ) / 2,
+      width: maxX - minX + track.roadWidth + 80,
+      depth: maxZ - minZ + track.roadWidth + 80,
+    };
+  }, [track]);
+  useEffect(() => {
+    camera.position.set(bounds.centerX, 900, bounds.centerZ);
+    camera.up.set(0, 0, -1);
+    camera.lookAt(bounds.centerX, 0, bounds.centerZ);
+    if (camera instanceof THREE.OrthographicCamera) {
+      camera.near = 0.3;
+      camera.far = 1500;
+      camera.zoom = Math.min(viewport.width / bounds.width, viewport.height / bounds.depth) * 0.9;
+    } else if (camera instanceof THREE.PerspectiveCamera) {
+      camera.near = 0.3;
+      camera.far = 1500;
+    }
+    camera.updateProjectionMatrix();
+  }, [bounds, camera, viewport.height, viewport.width]);
+  return null;
+}
+
 const SKY_VERTEX_SHADER = `
   varying vec3 vSkyDirection;
   void main() {
@@ -1878,58 +1965,80 @@ function AdaptiveResolution() {
   return null;
 }
 
-function SceneContents(props: DriveSceneProps) {
+function SceneContents(props: DriveSceneProps & { debugMode?: boolean }) {
   const sky = getRegionSky(props.region, props.conditions.timeOfDay, props.conditions.weather);
   const weather = getWeather(props.conditions.weather);
   const night = props.conditions.timeOfDay === "night";
   return (
     <>
-      <AdaptiveResolution />
-      <SimulationLoop {...props} />
-      <color attach="background" args={[sky]} />
-      <SkyDome props={props} />
-      <fog attach="fog" args={[weather.fogDensity > 0.12 ? weather.skyTint : sky, weather.fogDensity > 0.5 ? 24 : 90, weather.fogDensity > 0.5 ? 145 : 360]} />
-      <ambientLight intensity={1.35} />
-      <hemisphereLight args={["#E4F3FC", props.region.groundColor, 1.35]} />
-      <directionalLight
-        color="#FFF0D3"
-        intensity={2.7}
-        position={[-75, 120, -90]}
-        castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
-        shadow-camera-near={1}
-        shadow-camera-far={420}
-        shadow-camera-left={-110}
-        shadow-camera-right={110}
-        shadow-camera-top={110}
-        shadow-camera-bottom={-110}
-        shadow-bias={-0.0002}
-      />
-      {night && (
+      {!props.debugMode && <AdaptiveResolution />}
+      {!props.debugMode && <SimulationLoop {...props} />}
+      <color attach="background" args={[props.debugMode ? "#DCE7DE" : sky]} />
+      {!props.debugMode && <SkyDome props={props} />}
+      {!props.debugMode && (
+        <fog
+          attach="fog"
+          args={[
+            weather.fogDensity > 0.12 ? weather.skyTint : sky,
+            weather.fogDensity > 0.5 ? 24 : 90,
+            weather.fogDensity > 0.5 ? 145 : 360,
+          ]}
+        />
+      )}
+      <ambientLight intensity={props.debugMode ? 2 : 1.35} />
+      {!props.debugMode && (
         <>
-          <mesh position={[80, 88, -130]}>
-            <sphereGeometry args={[8, 24, 18]} />
-            <meshBasicMaterial color="#E2E9EC" />
-          </mesh>
-          <pointLight position={[80, 82, -130]} color="#B9D7ED" intensity={1.4} distance={160} />
+          <hemisphereLight args={["#E4F3FC", props.region.groundColor, 1.35]} />
+          <directionalLight
+            color="#FFF0D3"
+            intensity={2.7}
+            position={[-75, 120, -90]}
+            castShadow
+            shadow-mapSize-width={2048}
+            shadow-mapSize-height={2048}
+            shadow-camera-near={1}
+            shadow-camera-far={420}
+            shadow-camera-left={-110}
+            shadow-camera-right={110}
+            shadow-camera-top={110}
+            shadow-camera-bottom={-110}
+            shadow-bias={-0.0002}
+          />
+          {night && (
+            <>
+              <mesh position={[80, 88, -130]}>
+                <sphereGeometry args={[8, 24, 18]} />
+                <meshBasicMaterial color="#E2E9EC" />
+              </mesh>
+              <pointLight position={[80, 82, -130]} color="#B9D7ED" intensity={1.4} distance={160} />
+            </>
+          )}
         </>
       )}
-      <TrackCourse {...props} />
-      <RaceFieldCars {...props} />
-      <RaceCar props={props} source="player" color={props.vehicle.color} scale={1} />
-      <NitroTrail motionRef={props.motionRef} />
-      <WeatherParticles condition={props.conditions.weather} motionRef={props.motionRef} />
-      <FollowCamera {...props} />
+      <TrackCourse {...props} debugMode={props.debugMode} />
+      {props.debugMode ? (
+        <TrackDebugCamera track={props.track} />
+      ) : (
+        <>
+          <RaceFieldCars {...props} />
+          <RaceCar props={props} source="player" color={props.vehicle.color} scale={1} />
+          <NitroTrail motionRef={props.motionRef} />
+          <WeatherParticles condition={props.conditions.weather} motionRef={props.motionRef} />
+          <FollowCamera {...props} />
+        </>
+      )}
     </>
   );
 }
 
 export function DriveScene(props: DriveSceneProps) {
+  const debugMode =
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("debug") === "1";
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scene]}>
       <Canvas
-        camera={{ position: [0, 5, 10], fov: 57, near: 0.08, far: 700 }}
+        orthographic={debugMode}
+        camera={{ position: [0, debugMode ? 900 : 5, debugMode ? 0 : 10], fov: 57, near: 0.3, far: 1500 }}
         dpr={[0.52, 1.15]}
         gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
         fallback={
@@ -1939,7 +2048,7 @@ export function DriveScene(props: DriveSceneProps) {
         }
       >
         <Suspense fallback={null}>
-          <SceneContents {...props} />
+          <SceneContents {...props} debugMode={debugMode} />
         </Suspense>
       </Canvas>
     </View>

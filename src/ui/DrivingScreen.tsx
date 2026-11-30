@@ -204,10 +204,12 @@ export function DrivingScreen() {
     weather?: string;
     timeOfDay?: string;
     dynamicWeather?: string;
+    debug?: string;
     mode?: string;
     careerEventId?: string;
     eventId?: string;
   }>();
+  const debugMode = routeParams.debug === "1";
   const routeDefinition = useMemo(
     () => getRegionTrack(routeParams.trackId),
     [routeParams.trackId],
@@ -898,7 +900,7 @@ export function DrivingScreen() {
           },
         ]}
       />
-      <View
+      {!debugMode && <View
         pointerEvents={photoCapturing ? "none" : "box-none"}
         style={[
           styles.overlay,
@@ -1225,8 +1227,8 @@ export function DrivingScreen() {
             />
           </View>
         </View>
-      </View>
-      {!photoCapturing && !photoVisible && (
+      </View>}
+      {!debugMode && !photoCapturing && !photoVisible && (
         <RaceOverlays
           phase={racePhase}
           countdownValue={countdownValue}

@@ -8,7 +8,7 @@ Genel durum: Aşama 14/14 tamamlandı – açık tema ve aydınlık 3B yarış g
 | 1 | Proje iskeleti, Expo kurulumu, landscape, boş 3D sahne, FPS, TULPAR kimliği | Tamamlandı | Web önizlemesi ve Android JS paketi doğrulandı |
 | 2 | Tulpar Prototip aracı, kamera ve temel kontroller | Tamamlandı | Native 3B model, üç kamera, sürüş kontrolleri ve web deneme alanı doğrulandı |
 | 3 | Arcade-sim fizik motoru | Tamamlandı | Motor/vites, yüzey tutuşu, drift/nitro, çarpışma/hasar, süspansiyon ve atlayış doğrulandı |
-| 4 | Spline pist, İstanbul rotası ve tur sayacı | Tamamlandı | 1.164 m kapalı spline, 3 tur, kontrol noktaları, bariyerler ve HUD doğrulandı; kullanıcı tarafından GitHub'a gönderildi |
+| 4 | Spline pist, İstanbul rotası ve tur sayacı | Tamamlandı | İstanbul rotası 3.159 km'ye çıkarıldı; halka ve viraj güvenliği otomatik doğrulanıyor |
 | 5 | HUD, yarış akışı, sonuç ekranı ve öğretici | Tamamlandı | İlk açılış öğreticisi, 3-2-1 geri sayım, minimap, duraklatma ve sonuç ekranı doğrulandı; push kullanıcıda |
 | 6 | AI rakipler ve sivil trafik | Tamamlandı | Yedi AI yarışçı, üç sivil trafik aracı, güvenli sollama, slipstream/yakın geçiş ve sıra göstergesi doğrulandı |
 | 7 | 14 araç ve özelleştirme altyapısı | Tamamlandı | 14 araç profili, sınıfa göre gövde ve fizik ayarları, kayıtlı araç seçimi ve boya garajı |
@@ -24,8 +24,8 @@ Genel durum: Aşama 14/14 tamamlandı – açık tema ve aydınlık 3B yarış g
 Açık ve sıcak renk paleti ana menü, bölge/mod seçimi, kariyer, garaj, sürüş HUD'u ve yarış panellerinde uygulanıyor. Web garaj önizlemesi de döndürülebilir 3B araca geçti. Yarış sahnesi tüm bölgelerde daha aydınlık gökyüzü, pist ve çevre ışığı kullanıyor; gerçek cihaz doğrulaması sırada.
 
 ## Sıradaki Adım
-1. Expo Go'da yatay ekranı, sensörleri, native GL sahnesini ve yeni pist flamalarını gerçek cihazda dene.
-2. Bayram tarihleri 2030 sonrasına yayımlanınca takvim tablosunu güncelle.
+1. Araç direksiyonu ve hızlanma/frenleme fiziğini piste bağlı biçimde düzelt.
+2. Piste bağlı dış sınır çarpışmalarını ve hasar hesabını doğrula.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -46,7 +46,10 @@ Açık ve sıcak renk paleti ana menü, bölge/mod seçimi, kariyer, garaj, sür
 - Test pistinde asfalt, ıslak asfalt, çakıl, kar/buz, kum, çim ve ıslak traverten zeminleri.
 - Sürüş HUD'unda vites, RPM, nitro, hasar ve aktif yüzey; mobil/web el freni ve nitro kontrolleri.
 - Fizik senaryoları, TypeScript, web paketi ve Android JavaScript paketi doğrulandı.
-- Kapalı Catmull–Rom spline üzerinde 1.164 m İstanbul Boğaz Gecesi pisti; 392 örnek, 3 tur ve 3 kontrol noktası.
+- Kapalı centripetal Catmull–Rom spline üzerinde 3.159 km İstanbul Boğaz Gecesi pisti; 24 kontrol noktası, 1.536 örnek, 3 kontrol kapısı ve 14 m yol genişliği.
+- Otomatik pist denetimi kendi üstünden geçen çizgileri, dar paralel bölümleri ve 35 m'den sıkı virajları reddeder; 16 bölgesel rota aynı 3 km hedefi kullanır.
+- Web/native yol mesh'lerinde asfalt UV'leri, ayrık yol/kerb/çizgi yükseklikleri, dışarı taşınmış korkuluklar, tam genişlik damalı çizgi ve TULPAR başlangıç kapısı bulunur.
+- `?debug=1` temiz üstten pist görünümünü açar; regresyon testleri kesişim ve yakın paralel bölüm hatalarını doğrular.
 - Native 3B ile web fallback pist çizgisi, başlangıç çizgisi, kerbler, bariyerler, köprü ve şehir siluetleri.
 - Sürüş fiziği piste bağlandı; ıslak yol bölümü, bariyer çarpışması/hasarı, tur süresi, en iyi tur ve yarış bitişi.
 - Pist oluşturucu geçersiz yol genişliği, tur sayısı, yüzey aralığı ve rampa girdilerini açık hata ile reddeder.
@@ -221,3 +224,4 @@ Açık ve sıcak renk paleti ana menü, bölge/mod seçimi, kariyer, garaj, sür
 - 2026-11-30 – Replit tarayıcı sürüşü gerçek 3B WebGL sahnesine geçirildi; özgün TULPAR GLB aracı, bölge çevreleri ve instanced AI/traffic araçları eklendi, model varlığı testi ve strict TypeScript kontrolü geçti.
 - 2026-11-30 – Ana menüden yarış HUD'una kadar açık tema, daha okunaklı kartlar ve basılı/etkin tuş durumları uygulandı; web ve native araç önizlemeleri 3B, pist ışığı ve asfaltı aydınlık hale getirildi.
 - 2026-11-30 – Sekiz bölgenin tüm hava/zaman birleşimlerinde gökyüzü parlaklığı regresyon testi eklendi; strict TypeScript ve 24/24 test geçti, Replit önizlemesi temiz açıldı.
+- 2026-11-30 – Yarış pisti merkez çizgisi 3.159 km'lik kesintisiz bir halkaya yenilendi; 16 rotada örnekleme, viraj yarıçapı, kesişim ve yol açıklığı test edildi; üstten debug ekranı görüntülendi.
