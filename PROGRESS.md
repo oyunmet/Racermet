@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 10:49 Europe/Istanbul
-Genel durum: Aşama 12/14 – %86
+Son güncelleme: 2026-11-30 11:00 Europe/Istanbul
+Genel durum: Aşama 13/14 devam ediyor – 12/14 tamamlandı (%86)
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -17,16 +17,16 @@ Genel durum: Aşama 12/14 – %86
 | 10 | Hikâye, kariyer, patronlar, Türkiye haritası ve diyaloglar | Tamamlandı | 56 etkinlik, kayıt göçü ve Anka finali; TypeScript, web/Android paketleri ve akış senaryoları geçti |
 | 11 | Garaj, ekonomi, geliştirme ve mağaza | Tamamlandı | Yarış ödülleri, Altın/XP, alış-satış, dokuz parçada beş seviye yükseltme doğrulandı |
 | 12 | Ses, müzik, parçacık efektleri ve fotoğraf modu | Tamamlandı | TypeScript, Expo uyumluluğu, web önizlemesi ve Android JS paketi doğrulandı |
-| 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Bekliyor | — |
+| 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Devam Ediyor | Çevrimdışı görev, giriş serisi, 50+ başarım, yerel sıralama ve takvim etkinlikleri bağlanıyor |
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Bekliyor | — |
 
 ## Şu An Yapılan
-Aşama 12 tamamlandı. Sentezlenmiş yarış sesleri yarış akışına ve sürüş olaylarına; kaydedilebilir ses ayarları, native/web fotoğraf modu ve sürüş efektleri ekrana bağlandı. TypeScript, Expo uyumluluğu, web önizlemesi ve Android JavaScript paketi doğrulandı. Gerçek cihazda galeri izni, 3B görüntü yakalama ve ses testi henüz yapılmadı.
+Aşama 13 üzerinde çalışılıyor. Günlük/haftalık görevler ve giriş serisi cihazda saklanacak; yarış sonuçları yerel başarımlar ile pist/drift sıralamasını güncelleyecek. Takvim temalı etkinlikler sürücü ilerlemesine göre açılacak.
 
 ## Sıradaki Adım
-1. Aşama 13: günlük/haftalık görevleri, giriş ödül serisini ve en az 50 başarımı ekle.
-2. Yerel pist ve drift liderlik tablolarını, gizli içerikleri ve takvim temalı etkinlikleri bağla.
-3. Kayıt göçü ve ödül akışlarını test et; web ve Android paketlerini doğrula.
+1. Görev/başarım kayıtlarını yarış bitişine ve günlük girişe bağla.
+2. Görevler, başarımlar, pist/drift sıralaması ve sezon etkinlikleri için erişilebilir ekran ekle.
+3. TypeScript, Expo, web/Android paketlerini ve kayıt senaryolarını doğrula.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.

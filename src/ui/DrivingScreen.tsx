@@ -62,6 +62,7 @@ import {
   saveDuelVehicleUnlock,
   type AwardedRaceReward,
 } from "../store/garage";
+import { recordRaceProgress } from "../store/playerProgress";
 import { loadCareerProgress, saveCareerResult } from "../store/careerProgress";
 import {
   clamp,
@@ -196,6 +197,7 @@ export function DrivingScreen() {
     dynamicWeather?: string;
     mode?: string;
     careerEventId?: string;
+    eventId?: string;
   }>();
   const routeDefinition = useMemo(
     () => getRegionTrack(routeParams.trackId),
@@ -543,6 +545,30 @@ export function DrivingScreen() {
         )
         .catch(() => setRaceStorageNotice("Düello ödülü kaydedilemedi; garaj kaydını kontrol et."));
     }
+    void recordRaceProgress({
+      id: `${track.id}:${Date.now()}`,
+      trackId: track.id,
+      regionId: region.id,
+      modeId: runtime.modeId,
+      weather: conditions.weather,
+      timeOfDay: conditions.timeOfDay,
+      won: runtime.outcome === "won",
+      raceTimeSeconds: Math.max(runtime.elapsedSeconds, 0.01),
+      bestLapTimeSeconds: telemetry.bestLapTimeSeconds,
+      driftScore: motionRef.current.driftScore,
+      damage: motionRef.current.damage,
+      position: telemetry.position,
+      participantCount: Math.max(telemetry.participantCount, telemetry.position),
+      nearMissCount: runtime.nearMissCount,
+      careerEventId: careerEvent?.id ?? null,
+      eventId: routeParams.eventId ?? null,
+    }).catch((error: unknown) => {
+      setRaceStorageNotice(
+        error instanceof Error
+          ? `Görev/başarım kaydı yapılamadı: ${error.message}`
+          : "Görev ve sıralama kaydı yapılamadı.",
+      );
+    });
     void awardRaceReward(
       calculateRaceReward({
         won: runtime.outcome === "won",
@@ -619,7 +645,12 @@ export function DrivingScreen() {
   }, [
     careerBoss,
     careerEvent,
+    conditions.timeOfDay,
+    conditions.weather,
     racePhase,
+    region.id,
+    routeParams.eventId,
+    telemetry.bestLapTimeSeconds,
     telemetry.participantCount,
     telemetry.position,
     track.id,

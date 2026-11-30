@@ -44,6 +44,7 @@ export type GarageProgress = {
   ownedVinylIds: GarageVinylId[];
   ownedRimIds: GarageRimId[];
   upgradesByVehicleId: Record<string, VehicleUpgradeLevels>;
+  rewardReceipts?: string[];
 };
 
 export type AwardedRaceReward = RaceReward & {
@@ -77,6 +78,7 @@ function parseGarageProgress(value: string): GarageProgress {
     ownedRimIds,
     upgradesByVehicleId,
   } = parsed;
+  const rewardReceipts = parsed.rewardReceipts === undefined ? [] : parsed.rewardReceipts;
   if (
     !Number.isSafeInteger(gold) ||
     (gold as number) < 0 ||
@@ -96,7 +98,10 @@ function parseGarageProgress(value: string): GarageProgress {
     ownedRimIds.some((id) => typeof id !== "string" || !RIM_IDS.has(id)) ||
     new Set(ownedRimIds).size !== ownedRimIds.length ||
     !ownedRimIds.includes("silver") ||
-    !isRecord(upgradesByVehicleId)
+    !isRecord(upgradesByVehicleId) ||
+    !Array.isArray(rewardReceipts) ||
+    rewardReceipts.some((receipt) => typeof receipt !== "string" || receipt.length < 1) ||
+    new Set(rewardReceipts).size !== rewardReceipts.length
   ) {
     throw new Error("Garaj ilerleme kaydı geçersiz.");
   }
@@ -129,6 +134,7 @@ function parseGarageProgress(value: string): GarageProgress {
     ownedVinylIds: ownedVinylIds as GarageVinylId[],
     ownedRimIds: ownedRimIds as GarageRimId[],
     upgradesByVehicleId: upgrades,
+    rewardReceipts: rewardReceipts as string[],
   };
 }
 
@@ -266,6 +272,55 @@ export async function awardRaceReward(reward: RaceReward): Promise<AwardedRaceRe
     level: nextRank.level,
     rankTitle: nextRank.title,
     leveledUp: nextRank.level > previousRank.level,
+  };
+}
+
+export async function awardRaceRewardOnce(
+  receiptId: string,
+  reward: RaceReward,
+): Promise<AwardedRaceReward & { alreadyApplied: boolean }> {
+  if (
+    receiptId.length < 1 ||
+    receiptId.length > 200 ||
+    !Number.isSafeInteger(reward.gold) ||
+    reward.gold < 0 ||
+    !Number.isSafeInteger(reward.experience) ||
+    reward.experience < 0
+  ) {
+    throw new Error("Ödül kaydı geçersiz.");
+  }
+  const progress = await loadGarageProgress();
+  const receipts = progress.rewardReceipts ?? [];
+  const previousRank = getDriverRank(progress.experience);
+  if (receipts.includes(receiptId)) {
+    const rank = getDriverRank(progress.experience);
+    return {
+      ...reward,
+      totalGold: progress.gold,
+      totalExperience: progress.experience,
+      level: rank.level,
+      rankTitle: rank.title,
+      leveledUp: false,
+      alreadyApplied: true,
+    };
+  }
+
+  progress.gold += reward.gold;
+  progress.experience += reward.experience;
+  if (!Number.isSafeInteger(progress.gold) || !Number.isSafeInteger(progress.experience)) {
+    throw new Error("Kayıtlı Altın veya deneyim sınırını aşıyor.");
+  }
+  progress.rewardReceipts = [...receipts, receiptId];
+  await persistGarageProgress(progress);
+  const nextRank = getDriverRank(progress.experience);
+  return {
+    ...reward,
+    totalGold: progress.gold,
+    totalExperience: progress.experience,
+    level: nextRank.level,
+    rankTitle: nextRank.title,
+    leveledUp: nextRank.level > previousRank.level,
+    alreadyApplied: false,
   };
 }
 

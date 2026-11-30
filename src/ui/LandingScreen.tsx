@@ -1,13 +1,24 @@
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { FpsCounter } from "../components/FpsCounter";
 import { TulparMark } from "../components/TulparMark";
 import { palette } from "../constants/palette";
 import { GameScene } from "../game/GameScene";
+import { recordDailyLogin } from "../store/playerProgress";
 
 export function LandingScreen() {
   const router = useRouter();
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void recordDailyLogin().catch((error: unknown) => {
+      setLoginError(
+        error instanceof Error ? `Günlük giriş kaydedilemedi: ${error.message}` : "Günlük giriş kaydedilemedi.",
+      );
+    });
+  }, []);
 
   return (
     <View style={styles.screen}>
@@ -23,9 +34,18 @@ export function LandingScreen() {
             <Text style={styles.brandCaption}>ANADOLU'NUN HIZ EFSANESİ</Text>
           </View>
         </View>
-        <View style={styles.locationTag}>
-          <View style={styles.locationDot} />
-          <Text style={styles.locationText}>8 BÖLGE · 16 PİST</Text>
+        <View style={styles.topActions}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/progress")}
+            style={({ pressed }) => [styles.progressButton, pressed && styles.driveButtonPressed]}
+          >
+            <Text style={styles.progressButtonText}>GÖREVLER</Text>
+          </Pressable>
+          <View style={styles.locationTag}>
+            <View style={styles.locationDot} />
+            <Text style={styles.locationText}>8 BÖLGE · 16 PİST</Text>
+          </View>
         </View>
       </View>
 
@@ -70,6 +90,7 @@ export function LandingScreen() {
         >
           <Text style={styles.garageButtonText}>GARAJ · 14 ARAÇ</Text>
         </Pressable>
+        {loginError && <Text accessibilityLiveRegion="polite" style={styles.loginError}>{loginError}</Text>}
       </View>
 
       <View style={styles.bottomBar}>
@@ -105,6 +126,25 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     zIndex: 1,
+  },
+  topActions: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 9,
+  },
+  progressButton: {
+    backgroundColor: "rgba(13, 22, 37, 0.84)",
+    borderColor: "rgba(242, 210, 139, 0.3)",
+    borderRadius: 99,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+  },
+  progressButtonText: {
+    color: palette.goldLight,
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1,
   },
   brandLockup: {
     alignItems: "center",
@@ -291,6 +331,12 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 1.4,
+  },
+  loginError: {
+    color: "#F0B98E",
+    fontSize: 8,
+    lineHeight: 12,
+    marginTop: 6,
   },
   bottomBar: {
     alignItems: "flex-end",
