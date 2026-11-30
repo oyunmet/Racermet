@@ -14,7 +14,28 @@ export type VehicleProfile = VehicleTuning & {
   secondaryColor: string;
   drivetrain: VehicleDriveType;
   unlockStars: number;
+  priceGold: number;
+  vinylId?: GarageVinylId;
+  rimId?: GarageRimId;
 };
+
+export const GARAGE_VINYLS = [
+  { id: "stock", name: "Stok", priceGold: 0, stripeColor: null },
+  { id: "tulpar", name: "Tulpar kanadı", priceGold: 180, stripeColor: "#F2D28B" },
+  { id: "rally", name: "Ralli şeridi", priceGold: 260, stripeColor: "#F5EFE0" },
+  { id: "night", name: "Gece çizgisi", priceGold: 340, stripeColor: "#71D0D4" },
+] as const;
+
+export type GarageVinylId = (typeof GARAGE_VINYLS)[number]["id"];
+
+export const GARAGE_RIMS = [
+  { id: "silver", name: "Alüminyum", priceGold: 0, color: "#C7D0DA" },
+  { id: "gold", name: "Şampanya", priceGold: 140, color: "#D8AA55" },
+  { id: "black", name: "Gece siyahı", priceGold: 220, color: "#586273" },
+  { id: "red", name: "Kızıl", priceGold: 300, color: "#D85B50" },
+] as const;
+
+export type GarageRimId = (typeof GARAGE_RIMS)[number]["id"];
 
 export const GARAGE_PAINTS = [
   "#C93235",
@@ -36,6 +57,7 @@ export const VEHICLES = [
     secondaryColor: "#8E2028",
     drivetrain: "Arkadan itiş",
     unlockStars: 0,
+    priceGold: 0,
     maxSpeedMps: 48,
     accelerationMultiplier: 1,
     brakingMultiplier: 1,
@@ -53,6 +75,7 @@ export const VEHICLES = [
     secondaryColor: "#28515A",
     drivetrain: "Arkadan itiş",
     unlockStars: 4,
+    priceGold: 450,
     maxSpeedMps: 45,
     accelerationMultiplier: 0.98,
     brakingMultiplier: 1.02,
@@ -70,6 +93,7 @@ export const VEHICLES = [
     secondaryColor: "#315940",
     drivetrain: "Dört çeker",
     unlockStars: 8,
+    priceGold: 760,
     maxSpeedMps: 47,
     accelerationMultiplier: 1.04,
     brakingMultiplier: 1.04,
@@ -87,6 +111,7 @@ export const VEHICLES = [
     secondaryColor: "#74351F",
     drivetrain: "Arkadan itiş",
     unlockStars: 12,
+    priceGold: 930,
     maxSpeedMps: 50,
     accelerationMultiplier: 1.18,
     brakingMultiplier: 1.12,
@@ -104,6 +129,7 @@ export const VEHICLES = [
     secondaryColor: "#756633",
     drivetrain: "Dört çeker",
     unlockStars: 16,
+    priceGold: 1_250,
     maxSpeedMps: 53,
     accelerationMultiplier: 1.12,
     brakingMultiplier: 1.06,
@@ -121,6 +147,7 @@ export const VEHICLES = [
     secondaryColor: "#303B4A",
     drivetrain: "Dört çeker",
     unlockStars: 20,
+    priceGold: 1_650,
     maxSpeedMps: 56,
     accelerationMultiplier: 1.2,
     brakingMultiplier: 1.12,
@@ -138,6 +165,7 @@ export const VEHICLES = [
     secondaryColor: "#63314C",
     drivetrain: "Dört çeker",
     unlockStars: 48,
+    priceGold: 2_400,
     maxSpeedMps: 62,
     accelerationMultiplier: 1.28,
     brakingMultiplier: 1.16,
@@ -155,6 +183,7 @@ export const VEHICLES = [
     secondaryColor: "#9F292D",
     drivetrain: "Dört çeker",
     unlockStars: 10,
+    priceGold: 850,
     maxSpeedMps: 46,
     accelerationMultiplier: 1.06,
     brakingMultiplier: 1.08,
@@ -172,6 +201,7 @@ export const VEHICLES = [
     secondaryColor: "#51442D",
     drivetrain: "Arkadan itiş",
     unlockStars: 18,
+    priceGold: 1_150,
     maxSpeedMps: 52,
     accelerationMultiplier: 1.22,
     brakingMultiplier: 0.95,
@@ -189,6 +219,7 @@ export const VEHICLES = [
     secondaryColor: "#586674",
     drivetrain: "Önden çekiş",
     unlockStars: 7,
+    priceGold: 650,
     maxSpeedMps: 46,
     accelerationMultiplier: 1.02,
     brakingMultiplier: 1.06,
@@ -206,6 +237,7 @@ export const VEHICLES = [
     secondaryColor: "#1E4F56",
     drivetrain: "Dört çeker",
     unlockStars: 28,
+    priceGold: 1_900,
     maxSpeedMps: 57,
     accelerationMultiplier: 1.2,
     brakingMultiplier: 1.1,
@@ -223,6 +255,7 @@ export const VEHICLES = [
     secondaryColor: "#424F6B",
     drivetrain: "Dört çeker",
     unlockStars: 14,
+    priceGold: 1_050,
     maxSpeedMps: 44,
     accelerationMultiplier: 1.04,
     brakingMultiplier: 1.02,
@@ -240,6 +273,7 @@ export const VEHICLES = [
     secondaryColor: "#8C4235",
     drivetrain: "Arkadan itiş",
     unlockStars: 24,
+    priceGold: 1_500,
     maxSpeedMps: 55,
     accelerationMultiplier: 1.1,
     brakingMultiplier: 1.2,
@@ -257,6 +291,7 @@ export const VEHICLES = [
     secondaryColor: "#715A2D",
     drivetrain: "Dört çeker",
     unlockStars: 60,
+    priceGold: 3_000,
     maxSpeedMps: 64,
     accelerationMultiplier: 1.3,
     brakingMultiplier: 1.2,

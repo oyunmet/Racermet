@@ -1,41 +1,69 @@
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useRouter } from "expo-router";
-import { GARAGE_PAINTS, getVehicleById, getVehicleSpeedKmh, VEHICLES } from "../data/vehicles";
+import {
+  GARAGE_PAINTS,
+  GARAGE_RIMS,
+  GARAGE_VINYLS,
+  getVehicleById,
+  VEHICLES,
+} from "../data/vehicles";
 import type { VehicleProfile } from "../data/vehicles";
 import { palette } from "../constants/palette";
+import { formatGold, getDriverRank } from "../data/economy";
 import {
+  getVehicleUpgradeCost,
+  MAX_VEHICLE_UPGRADE_LEVEL,
+  getUpgradedVehicleTuning,
+  VEHICLE_UPGRADES,
+  type VehicleUpgradeId,
+} from "../data/vehicleUpgrades";
+import {
+  buyGarageCosmetic,
+  buyGarageVehicle,
+  loadGarageProgress,
   loadCareerStars,
-  loadDuelVehicleUnlocks,
   loadGarageSelection,
   saveGarageSelection,
+  sellGarageVehicle,
+  upgradeGarageVehicle,
+  type GarageProgress,
+  type GarageSelection,
 } from "../store/garage";
+import { GarageVehiclePreview } from "./GarageVehiclePreview";
+
+type GarageTab = "vehicle" | "upgrades";
 
 export function GarageScreen() {
   const router = useRouter();
-  const [selection, setSelection] = useState({
+  const [selection, setSelection] = useState<GarageSelection>({
     vehicleId: VEHICLES[0]!.id,
     color: VEHICLES[0]!.color,
+    vinylId: "stock",
+    rimId: "silver",
   });
   const [previewId, setPreviewId] = useState(VEHICLES[0]!.id);
   const [careerStars, setCareerStars] = useState(0);
-  const [duelUnlocks, setDuelUnlocks] = useState<string[]>([]);
-  const [notice, setNotice] = useState("Araçlar ve renk seçenekleri cihazında saklanır.");
+  const [progress, setProgress] = useState<GarageProgress | null>(null);
+  const [tab, setTab] = useState<GarageTab>("vehicle");
+  const [previewRotation, setPreviewRotation] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("Garaj ilerlemesi yükleniyor.");
 
   useEffect(() => {
     let active = true;
-    Promise.all([loadGarageSelection(), loadCareerStars(), loadDuelVehicleUnlocks()])
-      .then(([savedSelection, stars, rewards]) => {
+    Promise.all([loadGarageSelection(), loadCareerStars(), loadGarageProgress()])
+      .then(([savedSelection, stars, savedProgress]) => {
         if (!active) return;
         setSelection(savedSelection);
         setPreviewId(savedSelection.vehicleId);
         setCareerStars(stars);
-        setDuelUnlocks(rewards);
+        setProgress(savedProgress);
+        setNotice("Yarış ödülleriyle Altın kazan; aracını ve parçalarını geliştir.");
       })
       .catch(() => {
-        if (active) setNotice("Garaj kaydı okunamadı; başlangıç aracı gösteriliyor.");
+        if (active) setNotice("Garaj kaydı okunamadı. Satın alma ve sürüş kilitli.");
       });
     return () => {
       active = false;
@@ -44,20 +72,46 @@ export function GarageScreen() {
 
   const previewVehicle = useMemo(() => getVehicleById(previewId), [previewId]);
   const selectedVehicle = getVehicleById(selection.vehicleId);
-  const isUnlocked = (vehicle: VehicleProfile) =>
-    careerStars >= vehicle.unlockStars || duelUnlocks.includes(vehicle.id);
-  const unlocked = isUnlocked(previewVehicle);
+  const isOwned = (vehicle: VehicleProfile) =>
+    progress?.ownedVehicleIds.includes(vehicle.id) ?? false;
+  const canBuyVehicle = (vehicle: VehicleProfile) =>
+    !isOwned(vehicle) && careerStars >= vehicle.unlockStars;
+  const unlocked = isOwned(previewVehicle);
+  const previewTuning = useMemo(
+    () =>
+      getUpgradedVehicleTuning(
+        previewVehicle,
+        progress?.upgradesByVehicleId[previewVehicle.id] ?? {},
+      ),
+    [previewVehicle, progress],
+  );
   const visibleColor =
     previewVehicle.id === selection.vehicleId ? selection.color : previewVehicle.color;
+  const rank = getDriverRank(progress?.experience ?? 0);
+  const previewAppearance = {
+    ...previewVehicle,
+    color: visibleColor,
+    vinylId: selection.vinylId,
+    rimId: selection.rimId,
+  };
 
   const selectVehicle = async (vehicle: VehicleProfile) => {
     setPreviewId(vehicle.id);
-    if (!isUnlocked(vehicle)) {
-      setNotice(`${vehicle.name}, ${vehicle.unlockStars} yıldızla açılır.`);
+    setPreviewRotation(0);
+    if (!isOwned(vehicle)) {
+      setNotice(
+        careerStars < vehicle.unlockStars
+          ? `${vehicle.name} için ${vehicle.unlockStars} kariyer yıldızı gerekiyor.`
+          : `${vehicle.name} satın alınmayı bekliyor.`,
+      );
       return;
     }
 
-    const nextSelection = { vehicleId: vehicle.id, color: vehicle.color };
+    const nextSelection: GarageSelection = {
+      ...selection,
+      vehicleId: vehicle.id,
+      color: vehicle.id === selection.vehicleId ? selection.color : vehicle.color,
+    };
     try {
       await saveGarageSelection(nextSelection);
       setSelection(nextSelection);
@@ -68,7 +122,7 @@ export function GarageScreen() {
   };
 
   const selectPaint = async (color: string) => {
-    if (!unlocked || previewVehicle.id !== selection.vehicleId) return;
+    if (!unlocked || previewVehicle.id !== selection.vehicleId || busy) return;
     const nextSelection = { ...selection, color };
     try {
       await saveGarageSelection(nextSelection);
@@ -79,10 +133,93 @@ export function GarageScreen() {
     }
   };
 
+  const selectCosmetic = async (kind: "vinyl" | "rim", cosmeticId: string) => {
+    if (!progress || !unlocked || previewVehicle.id !== selection.vehicleId || busy) return;
+    const ownedIds = kind === "vinyl" ? progress.ownedVinylIds : progress.ownedRimIds;
+    let nextProgress = progress;
+    if (!ownedIds.includes(cosmeticId as never)) {
+      setBusy(true);
+      try {
+        nextProgress = await buyGarageCosmetic(kind, cosmeticId);
+        setProgress(nextProgress);
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Özelleştirme alınamadı.");
+        setBusy(false);
+        return;
+      }
+      setBusy(false);
+    }
+    const nextSelection = kind === "vinyl"
+      ? { ...selection, vinylId: cosmeticId as GarageSelection["vinylId"] }
+      : { ...selection, rimId: cosmeticId as GarageSelection["rimId"] };
+    try {
+      await saveGarageSelection(nextSelection);
+      setSelection(nextSelection);
+      setNotice(kind === "vinyl" ? "Gövde deseni uygulandı." : "Jant rengi uygulandı.");
+    } catch {
+      setNotice("Görünüm kaydedilemedi. Depolama alanını kontrol et.");
+    }
+  };
+
+  const buyPreviewVehicle = async () => {
+    if (!progress || !canBuyVehicle(previewVehicle) || busy) return;
+    setBusy(true);
+    try {
+      const nextProgress = await buyGarageVehicle(previewVehicle.id);
+      setProgress(nextProgress);
+      const nextSelection = {
+        ...selection,
+        vehicleId: previewVehicle.id,
+        color: previewVehicle.color,
+      };
+      await saveGarageSelection(nextSelection);
+      setSelection(nextSelection);
+      setNotice(`${previewVehicle.name} satın alındı ve seçildi.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Araç satın alınamadı.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sellPreviewVehicle = async () => {
+    if (!progress || !isOwned(previewVehicle) || busy) return;
+    setBusy(true);
+    try {
+      const result = await sellGarageVehicle(previewVehicle.id);
+      setProgress(result.progress);
+      setNotice(`${previewVehicle.name} satıldı. ${formatGold(result.goldReceived)} Altın eklendi.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Araç satılamadı.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const upgradePreviewVehicle = async (upgradeId: VehicleUpgradeId) => {
+    if (!progress || !isOwned(previewVehicle) || busy) return;
+    setBusy(true);
+    try {
+      const result = await upgradeGarageVehicle(previewVehicle.id, upgradeId);
+      setProgress(result.progress);
+      setNotice(`${VEHICLE_UPGRADES.find((item) => item.id === upgradeId)?.name} ${result.newLevel}. seviyeye yükseltildi.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Parça yükseltilemedi.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const startDrive = () => {
+    if (!isOwned(selectedVehicle)) return;
     router.push({
       pathname: "/drive",
-      params: { vehicleId: selection.vehicleId, vehicleColor: selection.color },
+      params: {
+        vehicleId: selection.vehicleId,
+        vehicleColor: selection.color,
+        vinylId: selection.vinylId,
+        rimId: selection.rimId,
+      },
     });
   };
 
@@ -99,12 +236,22 @@ export function GarageScreen() {
           <Text style={styles.backText}>‹ MENÜ</Text>
         </Pressable>
         <View style={styles.headerCopy}>
-          <Text style={styles.eyebrow}>TULPAR KUPASI</Text>
+          <Text style={styles.eyebrow}>SÜRÜCÜ · {rank.title.toLocaleUpperCase("tr-TR")}</Text>
           <Text style={styles.title}>GARAJ</Text>
         </View>
-        <View style={styles.starBadge}>
-          <Text style={styles.starLabel}>YILDIZ</Text>
-          <Text style={styles.starValue}>{careerStars}</Text>
+        <View style={styles.headerBadges}>
+          <View style={styles.goldBadge}>
+            <Text style={styles.starLabel}>ALTIN</Text>
+            <Text style={styles.goldValue}>{formatGold(progress?.gold ?? 0)}</Text>
+          </View>
+          <View style={styles.starBadge}>
+            <Text style={styles.starLabel}>SEVİYE {rank.level}</Text>
+            <Text style={styles.starValue}>{formatGold(progress?.experience ?? 0)} XP</Text>
+          </View>
+          <View style={styles.starBadge}>
+            <Text style={styles.starLabel}>YILDIZ</Text>
+            <Text style={styles.starValue}>{careerStars}</Text>
+          </View>
         </View>
       </View>
 
@@ -114,7 +261,7 @@ export function GarageScreen() {
           showsVerticalScrollIndicator={false}
         >
           {VEHICLES.map((vehicle) => {
-            const vehicleUnlocked = isUnlocked(vehicle);
+            const vehicleOwned = isOwned(vehicle);
             const isPreviewed = previewVehicle.id === vehicle.id;
             return (
               <Pressable
@@ -132,97 +279,253 @@ export function GarageScreen() {
                   <Text numberOfLines={1} style={styles.vehicleName}>{vehicle.name}</Text>
                   <Text style={styles.vehicleMeta}>{vehicle.vehicleClass} SINIFI</Text>
                 </View>
-                <Text style={vehicleUnlocked ? styles.vehicleState : styles.lockedState}>
-                  {duelUnlocks.includes(vehicle.id) &&
-                  careerStars < vehicle.unlockStars
-                    ? "DÜELLO"
-                    : vehicleUnlocked
-                      ? "AÇIK"
-                      : `${vehicle.unlockStars}★`}
+                <Text style={vehicleOwned ? styles.vehicleState : styles.lockedState}>
+                  {vehicleOwned
+                    ? "SAHİP"
+                    : careerStars < vehicle.unlockStars
+                      ? `${vehicle.unlockStars}★`
+                      : `${formatGold(vehicle.priceGold)} A`}
                 </Text>
               </Pressable>
             );
           })}
         </ScrollView>
 
-        <View style={styles.previewPanel}>
-          <View style={styles.previewHeading}>
-            <View>
-              <Text style={styles.vehicleClass}>
-                {previewVehicle.vehicleClass.toUpperCase()} SINIFI · {previewVehicle.drivetrain.toUpperCase()}
+        <ScrollView
+          style={styles.previewPanel}
+          contentContainerStyle={styles.panelContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.panelTabs}>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === "vehicle" }}
+              onPress={() => setTab("vehicle")}
+              style={[styles.panelTab, tab === "vehicle" && styles.panelTabActive]}
+            >
+              <Text style={[styles.panelTabText, tab === "vehicle" && styles.panelTabTextActive]}>
+                ARAÇ VE GÖRÜNÜM
               </Text>
-              <Text style={styles.vehicleTitle}>{previewVehicle.name}</Text>
-            </View>
-            <Text style={styles.speedCap}>{getVehicleSpeedKmh(previewVehicle)} KM/SA</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === "upgrades" }}
+              onPress={() => setTab("upgrades")}
+              style={[styles.panelTab, tab === "upgrades" && styles.panelTabActive]}
+            >
+              <Text style={[styles.panelTabText, tab === "upgrades" && styles.panelTabTextActive]}>
+                PARÇA GELİŞTİR
+              </Text>
+            </Pressable>
           </View>
 
-          <View style={styles.carPreview}>
-            <View style={styles.previewGlow} />
-            <Svg width="100%" height="100%" viewBox="0 0 420 150" preserveAspectRatio="xMidYMid meet">
-              <Path
-                d="M57 101 73 76q5-9 17-12l64-10 39-32q8-7 20-7h65q13 0 22 9l36 33 39 10q13 3 17 15l8 19v14H57z"
-                fill={visibleColor}
-                stroke="#F5D8A1"
-                strokeWidth="2"
-              />
-              <Path d="m166 64 33-34q4-4 12-4h24v38z" fill="#78A8B2" opacity=".85" />
-              <Path d="M242 26h35q7 0 13 6l31 32h-79z" fill="#78A8B2" opacity=".85" />
-              <Rect x="65" y="99" width="337" height="12" rx="5" fill={previewVehicle.secondaryColor} />
-              <Rect x="70" y="82" width="20" height="7" rx="3" fill="#FFF0C9" />
-              <Rect x="379" y="82" width="17" height="7" rx="3" fill="#E74A42" />
-              <Circle cx="128" cy="108" r="24" fill="#121820" stroke="#B7C2CD" strokeWidth="4" />
-              <Circle cx="128" cy="108" r="9" fill="#D8AA55" />
-              <Circle cx="337" cy="108" r="24" fill="#121820" stroke="#B7C2CD" strokeWidth="4" />
-              <Circle cx="337" cy="108" r="9" fill="#D8AA55" />
-            </Svg>
-          </View>
+          {tab === "vehicle" ? (
+            <>
+              <View style={styles.previewHeading}>
+                <View>
+                  <Text style={styles.vehicleClass}>
+                    {previewVehicle.vehicleClass.toUpperCase()} SINIFI · {previewVehicle.drivetrain.toUpperCase()}
+                  </Text>
+                  <Text style={styles.vehicleTitle}>{previewVehicle.name}</Text>
+                </View>
+                <Text style={styles.speedCap}>{Math.round(previewTuning.maxSpeedMps * 3.6)} KM/SA</Text>
+              </View>
 
-          <Text style={styles.description}>{previewVehicle.description}</Text>
-          <View style={styles.statsGrid}>
-            <StatBar label="HIZ" value={previewVehicle.maxSpeedMps / 64} text={`${getVehicleSpeedKmh(previewVehicle)}`} />
-            <StatBar label="İVMELENME" value={previewVehicle.accelerationMultiplier / 1.3} text={`${Math.round(previewVehicle.accelerationMultiplier * 100)}%`} />
-            <StatBar label="FREN" value={previewVehicle.brakingMultiplier / 1.2} text={`${Math.round(previewVehicle.brakingMultiplier * 100)}%`} />
-            <StatBar label="TUTUŞ" value={previewVehicle.gripMultiplier / 1.28} text={`${Math.round(previewVehicle.gripMultiplier * 100)}%`} />
-            <StatBar label="NİTRO" value={previewVehicle.nitroMultiplier / 1.25} text={`${Math.round(previewVehicle.nitroMultiplier * 100)}%`} />
-          </View>
+              <View style={styles.carPreview}>
+                <GarageVehiclePreview vehicle={previewAppearance} rotation={previewRotation} />
+                <View style={styles.rotationControls}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Aracı 45 derece sola döndür"
+                    onPress={() => setPreviewRotation((rotation) => rotation - Math.PI / 4)}
+                    style={styles.rotateButton}
+                  >
+                    <Text style={styles.rotateText}>↶</Text>
+                  </Pressable>
+                  <Text style={styles.rotateHint}>360° ÖNİZLEME</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Aracı 45 derece sağa döndür"
+                    onPress={() => setPreviewRotation((rotation) => rotation + Math.PI / 4)}
+                    style={styles.rotateButton}
+                  >
+                    <Text style={styles.rotateText}>↷</Text>
+                  </Pressable>
+                </View>
+              </View>
 
-          <View style={styles.paintSection}>
-            <Text style={styles.paintLabel}>BOYA · {selectedVehicle.id === previewVehicle.id ? "SEÇİLİ ARAÇ" : "ÖNİZLEME"}</Text>
-            <View style={styles.paintRow}>
-              {GARAGE_PAINTS.map((color) => (
-                <Pressable
-                  key={color}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Boya rengi ${color}`}
-                  disabled={!unlocked || previewVehicle.id !== selection.vehicleId}
-                  onPress={() => void selectPaint(color)}
-                  style={[
-                    styles.paintOption,
-                    { backgroundColor: color },
-                    visibleColor === color && styles.paintOptionActive,
-                    (!unlocked || previewVehicle.id !== selection.vehicleId) && styles.paintDisabled,
-                  ]}
-                />
-              ))}
-            </View>
-          </View>
+              <Text style={styles.description}>{previewVehicle.description}</Text>
+              <View style={styles.statsGrid}>
+                <StatBar label="HIZ" value={previewTuning.maxSpeedMps / 72} text={`${Math.round(previewTuning.maxSpeedMps * 3.6)} KM/SA`} />
+                <StatBar label="İVMELENME" value={previewTuning.accelerationMultiplier / 1.55} text={`${Math.round(previewTuning.accelerationMultiplier * 100)}%`} />
+                <StatBar label="FREN" value={previewTuning.brakingMultiplier / 1.55} text={`${Math.round(previewTuning.brakingMultiplier * 100)}%`} />
+                <StatBar label="TUTUŞ" value={previewTuning.gripMultiplier / 1.65} text={`${Math.round(previewTuning.gripMultiplier * 100)}%`} />
+                <StatBar label="NİTRO" value={previewTuning.nitroMultiplier / 1.55} text={`${Math.round(previewTuning.nitroMultiplier * 100)}%`} />
+                <StatBar label="AĞIRLIK" value={1 - (previewTuning.massKg - 850) / 1_200} text={`${Math.round(previewTuning.massKg)} KG`} />
+              </View>
 
-          <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>
-          <Pressable
-            accessibilityRole="button"
-            disabled={!isUnlocked(selectedVehicle)}
-            onPress={startDrive}
-            style={[
-              styles.driveButton,
-              !isUnlocked(selectedVehicle) && styles.driveButtonDisabled,
-            ]}
-          >
-            <Text style={styles.driveButtonText}>
-              {!isUnlocked(selectedVehicle) ? "ARAÇ KİLİTLİ" : "BU ARAÇLA SÜR"}
-            </Text>
-            <Text style={styles.driveArrow}>→</Text>
-          </Pressable>
-        </View>
+              <View style={styles.paintSection}>
+                <Text style={styles.paintLabel}>BOYA · {selectedVehicle.id === previewVehicle.id ? "SEÇİLİ ARAÇ" : "ÖNİZLEME"}</Text>
+                <View style={styles.paintRow}>
+                  {GARAGE_PAINTS.map((color) => (
+                    <Pressable
+                      key={color}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Boya rengi ${color}`}
+                      disabled={!unlocked || previewVehicle.id !== selection.vehicleId || busy}
+                      onPress={() => void selectPaint(color)}
+                      style={[
+                        styles.paintOption,
+                        { backgroundColor: color },
+                        visibleColor === color && styles.paintOptionActive,
+                        (!unlocked || previewVehicle.id !== selection.vehicleId) && styles.paintDisabled,
+                      ]}
+                    />
+                  ))}
+                </View>
+              </View>
+
+              <View style={styles.cosmeticSection}>
+                <Text style={styles.paintLabel}>GÖVDE DESENİ · SATIN AL VEYA UYGULA</Text>
+                <View style={styles.cosmeticRow}>
+                  {GARAGE_VINYLS.map((vinyl) => {
+                    const owned = progress?.ownedVinylIds.includes(vinyl.id) ?? false;
+                    const active = selection.vinylId === vinyl.id;
+                    return (
+                      <Pressable
+                        key={vinyl.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        disabled={!unlocked || previewVehicle.id !== selection.vehicleId || busy}
+                        onPress={() => void selectCosmetic("vinyl", vinyl.id)}
+                        style={[styles.cosmeticOption, active && styles.cosmeticOptionActive]}
+                      >
+                        <View style={[styles.cosmeticSwatch, { backgroundColor: vinyl.stripeColor ?? "#596273" }]} />
+                        <Text numberOfLines={1} style={styles.cosmeticText}>
+                          {owned ? vinyl.name : `${formatGold(vinyl.priceGold)} A`}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.cosmeticSection}>
+                <Text style={styles.paintLabel}>JANT · SATIN AL VEYA UYGULA</Text>
+                <View style={styles.cosmeticRow}>
+                  {GARAGE_RIMS.map((rim) => {
+                    const owned = progress?.ownedRimIds.includes(rim.id) ?? false;
+                    const active = selection.rimId === rim.id;
+                    return (
+                      <Pressable
+                        key={rim.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        disabled={!unlocked || previewVehicle.id !== selection.vehicleId || busy}
+                        onPress={() => void selectCosmetic("rim", rim.id)}
+                        style={[styles.cosmeticOption, active && styles.cosmeticOptionActive]}
+                      >
+                        <View style={[styles.cosmeticSwatch, { backgroundColor: rim.color }]} />
+                        <Text numberOfLines={1} style={styles.cosmeticText}>
+                          {owned ? rim.name : `${formatGold(rim.priceGold)} A`}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>
+              <View style={styles.actionRow}>
+                {unlocked ? (
+                  <>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={startDrive}
+                      style={styles.driveButton}
+                    >
+                      <Text style={styles.driveButtonText}>BU ARAÇLA SÜR</Text>
+                      <Text style={styles.driveArrow}>→</Text>
+                    </Pressable>
+                    {previewVehicle.id !== VEHICLES[0]!.id && (
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={previewVehicle.id === selection.vehicleId || busy}
+                        onPress={() => void sellPreviewVehicle()}
+                        style={[
+                          styles.sellButton,
+                          (previewVehicle.id === selection.vehicleId || busy) && styles.disabledButton,
+                        ]}
+                      >
+                        <Text style={styles.sellButtonText}>SAT · {formatGold(Math.floor(previewVehicle.priceGold * 0.55))} A</Text>
+                      </Pressable>
+                    )}
+                  </>
+                ) : canBuyVehicle(previewVehicle) ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={!progress || busy}
+                    onPress={() => void buyPreviewVehicle()}
+                    style={[styles.driveButton, (!progress || busy) && styles.driveButtonDisabled]}
+                  >
+                    <Text style={styles.driveButtonText}>
+                      {busy ? "İŞLENİYOR" : `SATIN AL · ${formatGold(previewVehicle.priceGold)} ALTIN`}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <View style={styles.lockNotice}>
+                    <Text style={styles.sellButtonText}>{previewVehicle.unlockStars} YILDIZ GEREKİYOR</Text>
+                  </View>
+                )}
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.upgradeHeading}>
+                <View>
+                  <Text style={styles.vehicleClass}>SEÇİLİ ARAÇ</Text>
+                  <Text style={styles.vehicleTitle}>{previewVehicle.name}</Text>
+                </View>
+                <Text style={styles.goldValue}>{formatGold(progress?.gold ?? 0)} A</Text>
+              </View>
+              <View style={styles.upgradeGrid}>
+                {VEHICLE_UPGRADES.map((upgrade) => {
+                  const level =
+                    progress?.upgradesByVehicleId[previewVehicle.id]?.[upgrade.id] ?? 0;
+                  const owned = isOwned(previewVehicle);
+                  const maxed = level >= MAX_VEHICLE_UPGRADE_LEVEL;
+                  const cost = maxed ? 0 : getVehicleUpgradeCost(upgrade.id, level);
+                  return (
+                    <View key={upgrade.id} style={styles.upgradeCard}>
+                      <View style={styles.upgradeCardHeader}>
+                        <Text style={styles.upgradeName}>{upgrade.name}</Text>
+                        <Text style={styles.upgradeLevel}>{level}/{MAX_VEHICLE_UPGRADE_LEVEL}</Text>
+                      </View>
+                      <Text numberOfLines={1} style={styles.upgradeDescription}>{upgrade.description}</Text>
+                      <View style={styles.levelTrack}>
+                        <View style={[styles.levelFill, { width: `${(level / MAX_VEHICLE_UPGRADE_LEVEL) * 100}%` }]} />
+                      </View>
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={!owned || maxed || busy}
+                        onPress={() => void upgradePreviewVehicle(upgrade.id)}
+                        style={[
+                          styles.upgradeButton,
+                          (!owned || maxed || busy) && styles.disabledButton,
+                        ]}
+                      >
+                        <Text style={styles.upgradeButtonText}>
+                          {!owned ? "ÖNCE SATIN AL" : maxed ? "TAM SEVİYE" : `${formatGold(cost)} ALTIN`}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
+              <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>
+            </>
+          )}
+        </ScrollView>
       </View>
     </View>
   );
@@ -307,6 +610,27 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     marginTop: 2,
   },
+  headerBadges: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 6,
+  },
+  goldBadge: {
+    alignItems: "center",
+    backgroundColor: "rgba(216,170,85,0.16)",
+    borderColor: "rgba(216,170,85,0.48)",
+    borderRadius: 10,
+    borderWidth: 1,
+    minWidth: 74,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  goldValue: {
+    color: palette.goldLight,
+    fontSize: 10,
+    fontWeight: "900",
+    marginTop: 2,
+  },
   content: {
     flex: 1,
     flexDirection: "row",
@@ -375,6 +699,39 @@ const styles = StyleSheet.create({
     minWidth: 0,
     padding: 16,
   },
+  panelContent: {
+    gap: 8,
+    paddingBottom: 12,
+  },
+  panelTabs: {
+    flexDirection: "row",
+    gap: 6,
+    marginBottom: 4,
+  },
+  panelTab: {
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.04)",
+    borderColor: "rgba(255,255,255,0.1)",
+    borderRadius: 8,
+    borderWidth: 1,
+    flex: 1,
+    minHeight: 32,
+    justifyContent: "center",
+    paddingHorizontal: 8,
+  },
+  panelTabActive: {
+    backgroundColor: "rgba(216,170,85,0.13)",
+    borderColor: "rgba(216,170,85,0.52)",
+  },
+  panelTabText: {
+    color: palette.muted,
+    fontSize: 7,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
+  panelTabTextActive: {
+    color: palette.goldLight,
+  },
   previewHeading: {
     alignItems: "center",
     flexDirection: "row",
@@ -403,17 +760,40 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,255,255,0.07)",
     borderRadius: 12,
     borderWidth: 1,
-    height: 144,
+    height: 154,
     justifyContent: "center",
     marginTop: 10,
     overflow: "hidden",
   },
-  previewGlow: {
-    backgroundColor: "rgba(216,170,85,0.1)",
-    borderRadius: 100,
-    height: 120,
+  rotationControls: {
+    alignItems: "center",
+    bottom: 7,
+    flexDirection: "row",
+    gap: 10,
     position: "absolute",
-    width: "70%",
+    right: 8,
+  },
+  rotateButton: {
+    alignItems: "center",
+    backgroundColor: "rgba(10,16,24,0.86)",
+    borderColor: "rgba(242,210,139,0.45)",
+    borderRadius: 15,
+    borderWidth: 1,
+    height: 28,
+    justifyContent: "center",
+    width: 28,
+  },
+  rotateText: {
+    color: palette.goldLight,
+    fontSize: 17,
+    fontWeight: "900",
+    lineHeight: 20,
+  },
+  rotateHint: {
+    color: palette.cream,
+    fontSize: 6,
+    fontWeight: "900",
+    letterSpacing: 1,
   },
   description: {
     color: "#C4CED9",
@@ -473,6 +853,44 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 7,
   },
+  cosmeticSection: {
+    marginTop: 3,
+  },
+  cosmeticRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 6,
+  },
+  cosmeticOption: {
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.035)",
+    borderColor: "rgba(255,255,255,0.1)",
+    borderRadius: 7,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 5,
+    minHeight: 26,
+    paddingHorizontal: 6,
+    width: "23.5%",
+  },
+  cosmeticOptionActive: {
+    backgroundColor: "rgba(216,170,85,0.14)",
+    borderColor: "rgba(216,170,85,0.58)",
+  },
+  cosmeticSwatch: {
+    borderColor: "rgba(255,255,255,0.35)",
+    borderRadius: 5,
+    borderWidth: 1,
+    height: 12,
+    width: 12,
+  },
+  cosmeticText: {
+    color: palette.cream,
+    flex: 1,
+    fontSize: 6,
+    fontWeight: "800",
+  },
   paintOption: {
     borderColor: "rgba(255,255,255,0.3)",
     borderRadius: 7,
@@ -521,5 +939,112 @@ const styles = StyleSheet.create({
     color: palette.goldLight,
     fontSize: 16,
     fontWeight: "700",
+  },
+  actionRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 4,
+  },
+  sellButton: {
+    alignItems: "center",
+    backgroundColor: "rgba(216,170,85,0.1)",
+    borderColor: "rgba(216,170,85,0.38)",
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: "center",
+    minHeight: 38,
+    paddingHorizontal: 12,
+  },
+  sellButtonText: {
+    color: palette.goldLight,
+    fontSize: 7,
+    fontWeight: "900",
+    letterSpacing: 0.8,
+  },
+  disabledButton: {
+    opacity: 0.4,
+  },
+  lockNotice: {
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.04)",
+    borderColor: palette.line,
+    borderRadius: 9,
+    borderWidth: 1,
+    minHeight: 38,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+  },
+  upgradeHeading: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginVertical: 6,
+  },
+  upgradeGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  upgradeCard: {
+    backgroundColor: "rgba(255,255,255,0.035)",
+    borderColor: "rgba(255,255,255,0.1)",
+    borderRadius: 10,
+    borderWidth: 1,
+    minHeight: 104,
+    padding: 8,
+    width: "31%",
+  },
+  upgradeCardHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 4,
+  },
+  upgradeName: {
+    color: palette.cream,
+    flex: 1,
+    fontSize: 8,
+    fontWeight: "900",
+  },
+  upgradeLevel: {
+    color: palette.goldLight,
+    fontSize: 8,
+    fontWeight: "900",
+  },
+  upgradeDescription: {
+    color: palette.muted,
+    fontSize: 6,
+    marginTop: 4,
+  },
+  levelTrack: {
+    backgroundColor: "rgba(255,255,255,0.1)",
+    borderRadius: 4,
+    height: 4,
+    marginTop: 7,
+    overflow: "hidden",
+  },
+  levelFill: {
+    backgroundColor: palette.gold,
+    borderRadius: 4,
+    height: "100%",
+  },
+  upgradeButton: {
+    alignItems: "center",
+    backgroundColor: "rgba(216,170,85,0.14)",
+    borderColor: "rgba(216,170,85,0.35)",
+    borderRadius: 6,
+    borderWidth: 1,
+    justifyContent: "center",
+    marginTop: 7,
+    minHeight: 24,
+    paddingHorizontal: 4,
+  },
+  upgradeButtonText: {
+    color: palette.goldLight,
+    fontSize: 6,
+    fontWeight: "900",
+    textAlign: "center",
   },
 });

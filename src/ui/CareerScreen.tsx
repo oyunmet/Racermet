@@ -147,6 +147,8 @@ export function CareerScreen() {
           dynamicWeather: "false",
           vehicleId: selection.vehicleId,
           vehicleColor: selection.color,
+          vinylId: selection.vinylId,
+          rimId: selection.rimId,
           careerEventId: selectedEvent.id,
         },
       });

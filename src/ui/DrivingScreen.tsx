@@ -21,7 +21,14 @@ import {
 } from "../data/career";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import { palette } from "../constants/palette";
-import { GARAGE_PAINTS, getVehicleById } from "../data/vehicles";
+import {
+  GARAGE_PAINTS,
+  GARAGE_RIMS,
+  GARAGE_VINYLS,
+  getVehicleById,
+} from "../data/vehicles";
+import { calculateRaceReward } from "../data/economy";
+import { getUpgradedVehicleTuning } from "../data/vehicleUpgrades";
 import { getRegionTrack } from "../data/regions";
 import { getRaceMode } from "../data/raceModes";
 import { DriveScene } from "../game/DriveScene";
@@ -42,13 +49,18 @@ import {
 } from "../game/track/environment";
 import { sampleTrackAtDistance } from "../game/track/splineTrack";
 import type { SplineTrack } from "../game/track/splineTrack";
-import type { DriveCameraMode } from "../game/vehicleMotion";
+import type { DriveCameraMode, VehicleTuning } from "../game/vehicleMotion";
 import { AnalogSpeedometer } from "./AnalogSpeedometer";
 import { RaceOverlays, type CareerRaceResult, type RacePhase } from "./RaceOverlays";
 import { TrackMinimap } from "./TrackMinimap";
 import { formatRaceTime } from "../utils/formatRaceTime";
 import { loadTimeTrialRecord, saveTimeTrialRecord } from "../store/raceRecords";
-import { saveDuelVehicleUnlock } from "../store/garage";
+import {
+  awardRaceReward,
+  loadGarageProgress,
+  saveDuelVehicleUnlock,
+  type AwardedRaceReward,
+} from "../store/garage";
 import { loadCareerProgress, saveCareerResult } from "../store/careerProgress";
 import {
   clamp,
@@ -163,6 +175,8 @@ export function DrivingScreen() {
   const routeParams = useLocalSearchParams<{
     vehicleId?: string;
     vehicleColor?: string;
+    vinylId?: string;
+    rimId?: string;
     trackId?: string;
     weather?: string;
     timeOfDay?: string;
@@ -193,12 +207,19 @@ export function DrivingScreen() {
   );
   const vehicle = useMemo(() => {
     const profile = getVehicleById(routeParams.vehicleId);
-    return GARAGE_PAINTS.includes(
-      routeParams.vehicleColor as (typeof GARAGE_PAINTS)[number],
-    )
-      ? { ...profile, color: routeParams.vehicleColor! }
-      : profile;
-  }, [routeParams.vehicleColor, routeParams.vehicleId]);
+    const vinylId = GARAGE_VINYLS.find((item) => item.id === routeParams.vinylId)?.id ?? "stock";
+    const rimId = GARAGE_RIMS.find((item) => item.id === routeParams.rimId)?.id ?? "silver";
+    return {
+      ...profile,
+      color: GARAGE_PAINTS.includes(
+        routeParams.vehicleColor as (typeof GARAGE_PAINTS)[number],
+      )
+        ? routeParams.vehicleColor!
+        : profile.color,
+      vinylId,
+      rimId,
+    };
+  }, [routeParams.rimId, routeParams.vehicleColor, routeParams.vehicleId, routeParams.vinylId]);
   const initialConditions = useMemo(
     () => ({
       weather:
@@ -212,6 +233,7 @@ export function DrivingScreen() {
   );
   const dynamicWeatherEnabled = routeParams.dynamicWeather !== "false";
   const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion(vehicle, raceTrack));
+  const tuningRef = useRef<VehicleTuning>(vehicle);
   const controlsRef = useRef<DriveControls>(createDriveControls());
   const raceFieldRef = useRef<RaceFieldState>(
     createModeRaceField(
@@ -235,6 +257,9 @@ export function DrivingScreen() {
   const [tutorialStorageWarning, setTutorialStorageWarning] = useState<string | null>(null);
   const [raceStorageNotice, setRaceStorageNotice] = useState<string | null>(null);
   const [careerResult, setCareerResult] = useState<CareerRaceResult | null>(null);
+  const [garageTuningReady, setGarageTuningReady] = useState(false);
+  const [garageTuningError, setGarageTuningError] = useState<string | null>(null);
+  const [economyReward, setEconomyReward] = useState<AwardedRaceReward | null>(null);
   const [ghostRecordLoaded, setGhostRecordLoaded] = useState(raceMode.id !== "time-trial");
   const [tiltEnabled, setTiltEnabled] = useState(false);
   const [cameraIndex, setCameraIndex] = useState(0);

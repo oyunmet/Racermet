@@ -29,6 +29,8 @@ export function ModeSelectScreen() {
         params: {
           vehicleId: garage.vehicleId,
           vehicleColor: garage.color,
+          vinylId: garage.vinylId,
+          rimId: garage.rimId,
           trackId: route.track.id,
           weather: params.weather ?? route.recommendedWeather,
           timeOfDay: params.timeOfDay ?? route.defaultTime,
@@ -43,6 +45,8 @@ export function ModeSelectScreen() {
         params: {
           vehicleId: STARTER_VEHICLE.id,
           vehicleColor: STARTER_VEHICLE.color,
+          vinylId: "stock",
+          rimId: "silver",
           trackId: route.track.id,
           weather: params.weather ?? route.recommendedWeather,
           timeOfDay: params.timeOfDay ?? route.defaultTime,
