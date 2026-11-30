@@ -18,15 +18,15 @@ Genel durum: Aşama 14/14 tamamlandı – 14/14 tamamlandı (%100)
 | 11 | Garaj, ekonomi, geliştirme ve mağaza | Tamamlandı | Yarış ödülleri, Altın/XP, alış-satış, dokuz parçada beş seviye yükseltme doğrulandı |
 | 12 | Ses, müzik, parçacık efektleri ve fotoğraf modu | Tamamlandı | TypeScript, Expo uyumluluğu, web önizlemesi ve Android JS paketi doğrulandı |
 | 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Tamamlandı | 58 başarım, günlük/haftalık görevler, giriş serisi, yerel sıralama ve dört mevsim etkinliği doğrulandı |
-| 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 15 regresyon testi; AI döngüsü optimizasyonu, adaptif çizim çözünürlüğü, ekran okuyucu etiketleri ve kurulum/test belgeleri doğrulandı |
+| 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 15 regresyon testi; AI döngüsü optimizasyonu, adaptif çizim çözünürlüğü, erişilebilirlik, kurulum belgeleri ve Vercel uyumlu NPM kilidi doğrulandı |
 
 ## Şu An Yapılan
-Aşama 14 tamamlandı. Fizik, AI, tur sayacı, kayıt sistemi ve ekonomi için 15 regresyon testi eklendi; AI/trafik döngüsü sadeleştirildi, native çizim çözünürlüğü kare hızına göre ayarlanıyor ve Türkçe README test/çalıştırma bilgileriyle güncellendi.
+Vercel kurulum hatası giderildi: kilit dosyasındaki 626 paket adresi Replit iç sunucusu yerine HTTPS npmjs adreslerine yönlendirildi; paket sürümleri ve bütünlük kayıtları korunuyor. Kilit dosyası için taşınabilirlik regresyon testi eklendi. Sıradaki iş, eksik takvim etkinliklerini ve gizli kestirmeleri eklemek.
 
 ## Sıradaki Adım
-1. Eğim sensörü, native 3B, galeri kaydı ve ses için Expo Go gerçek cihaz testi yap.
-2. Saat/tarih özel yarışlarını, ulusal gün süslemelerini ve gizli pist kestirmelerini ekle.
-3. İstenirse eksik grafik, haptik ve erişilebilirlik tercihlerini oyun içi ayarlara ekle; orta seviye telefonda FPS'i ölç.
+1. Saat/tarih özel yarışlarını ve ulusal gün pist temalarını ekle.
+2. Farklı bölgelerde gizli kestirmeler ve keşif ipuçları oluştur.
+3. Etkinlik tarihleri, ödül tekilliği ve kestirme/tur ilerlemesini regresyon testleriyle doğrula.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -209,3 +209,4 @@ Aşama 14 tamamlandı. Fizik, AI, tur sayacı, kayıt sistemi ve ekonomi için 1
 - 2026-11-30 – Aşama 12 tamamlandı; ses, efekt ve fotoğraf akışları TypeScript, Expo uyumluluğu, web önizlemesi ve Android JavaScript paketiyle doğrulandı.
 - 2026-11-30 – Aşama 13 tamamlandı; görev, günlük giriş serisi, 58 başarım, yerel sıralama ve mevsim etkinlikleri senaryolarla doğrulandı; TypeScript, Expo uyumluluğu, web/Android dışa aktarımları ve Replit önizlemesi geçti.
 - 2026-11-30 – Aşama 14 tamamlandı; 15 regresyon testi, AI döngüsü optimizasyonu, adaptif native çizim çözünürlüğü, erişilebilir kontrol etiketleri ve güncel README doğrulandı; TypeScript, Expo, web ve Android kontrolleri geçti.
+- 2026-11-30 – Vercel npm install hatasının nedeni olan 626 Replit iç registry adresi taşınabilir HTTPS npm adreslerine çevrildi; sürüm/integrity değerleri korundu ve kilit dosyası testi eklendi.
