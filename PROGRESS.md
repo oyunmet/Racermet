@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 09:30 Europe/Istanbul
-Genel durum: Aşama 10/14 – %71
+Son güncelleme: 2026-11-30 10:01 Europe/Istanbul
+Genel durum: Aşama 11/14 – %79
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -15,17 +15,17 @@ Genel durum: Aşama 10/14 – %71
 | 8 | 8 bölge/pist, hava ve gün-gece döngüsü | Tamamlandı | 8 bölge, 16 rota; seçilen pist oyuna bağlandı, dinamik koşullar doğrulandı |
 | 9 | 12 yarış modu ve kuralları | Tamamlandı | 12 mod, özgün hedef/sonuç kuralları, hayalet tur ve düello ödülü doğrulandı |
 | 10 | Hikâye, kariyer, patronlar, Türkiye haritası ve diyaloglar | Tamamlandı | 56 etkinlik, kayıt göçü ve Anka finali; TypeScript, web/Android paketleri ve akış senaryoları geçti |
-| 11 | Garaj, ekonomi, geliştirme ve mağaza | Bekliyor | — |
+| 11 | Garaj, ekonomi, geliştirme ve mağaza | Tamamlandı | Yarış ödülleri, Altın/XP, alış-satış, dokuz parçada beş seviye yükseltme doğrulandı |
 | 12 | Ses, müzik, parçacık efektleri ve fotoğraf modu | Bekliyor | — |
 | 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Bekliyor | — |
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Bekliyor | — |
 
 ## Şu An Yapılan
-Aşama 10 tamamlandı. Sekiz bölgede altışar ön etap ve birer patron düellosu (56 etkinlik), tekrar açılabilir hikâye girişi, patrona özgü AI profilleri, kayıtlı yıldız ilerlemesi ve Anka finali çalışıyor. Eski kayıt göçü ile etkinlik zinciri doğrulandı.
+Aşama 11 tamamlandı. Garajdaki araç sahipliği, Altın/XP ekonomisi, yarış ödülleri, araç alış-satışı ve dokuz parça türündeki beş seviyeli geliştirmeler çalışıyor. Araç yükseltmeleri sürüş fiziğine uygulanıyor; web/Android paketleri doğrulandı.
 
 ## Sıradaki Adım
-1. Aşama 11: garajı kariyer ilerlemesine bağla; Altın ekonomisi ve sürücü seviyesini ekle.
-2. Beş seviyeli parça geliştirmelerini ve araç alış/satış akışını kur.
+1. Aşama 12: cihazda sentezlenen motor/yarış sesleri ve dinamik müzik katmanlarını ekle.
+2. Parçacık ve görsel efektleri sürüş olaylarına bağla; fotoğraf modu için desteklenen ekran görüntüsü akışını kur.
 3. Değişiklikleri TypeScript, web önizlemesi ve Android JS paketiyle doğrula.
 
 ## Tamamlanan Özellikler
@@ -81,6 +81,11 @@ Aşama 10 tamamlandı. Sekiz bölgede altışar ön etap ve birer patron düello
 - Yarış zaferi etkinlik ilerlemesini ve garaj yıldızlarını açar; başarısızlık ilerlemeyi kaydetmez; final düellosu kupa kapanışını gösterir.
 - Önceki kariyer kaydı sürüm 2'ye yükseltilirken tamamlanmış eski patron zaferlerinin yeni önkoşulları ve karşılık gelen yıldızları korunur.
 - Aşama 10 senaryoları: 56 etkinlik/8 bölge, sıra-kilit kuralları, 72 toplam yıldız, eski kayıt göçü ve hikâye kaydı geçti; TypeScript, Expo uyumluluk kontrolü, web ve Android paketleri geçti.
+- Yarış bitiminde derece, drift puanı ve hasara göre Altın/XP hesaplanır; ödül ve yeni sürücü seviyesi cihazda saklanır ve sonuç ekranında gösterilir.
+- Garaj 14 araç için satın alma ve satış akışını sunar; Tulpar Prototip satılamaz, seçili araç satışa kapalıdır.
+- Motor, turbo, şanzıman, fren, lastik, süspansiyon, aerodinamik, nitro ve hafifletme araç başına beş seviyede yükseltilir; değerler yarış fiziğine uygulanır.
+- Boya, satın alınabilir gövde desenleri ve jantlar saklanır; native 3B önizleme ve web SVG fallback'i çalışır.
+- Aşama 11 doğrulaması: strict TypeScript, Expo bağımlılık uyumluluk kontrolü, web önizleme ve Android JavaScript paketi geçti.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
@@ -103,6 +108,7 @@ Aşama 10 tamamlandı. Sekiz bölgede altışar ön etap ve birer patron düello
 - AsyncStorage'ın Expo SDK 58 uyumlu 2.2.0 sürümü ilk sürüş öğreticisinin tamamlanma bilgisini kalıcı tutar.
 - Yarış modu kuralları render katmanından ayrı, sabit simülasyon adımında çalışır; pist başına hayalet turu ve düello araç açılımı yerel AsyncStorage kayıtlarıdır.
 - Kariyer verisi her bölge için altı ön etap ve bir patron düellosunu tek bağımlılık zincirinde tutar; eski kariyer kayıtları sürüm 2 biçimine taşınırken tamamlanmış patronların yeni önkoşulları eklenir.
+- Garaj ilerlemesi sürümlü AsyncStorage kaydıdır; araç geliştirmeleri araca göre saklanır ve sürüş başında fizik ayarlarına uygulanır.
 
 ## Önemli Dosyalar
 | Yol | Görevi |
@@ -122,6 +128,11 @@ Aşama 10 tamamlandı. Sekiz bölgede altışar ön etap ve birer patron düello
 | `src/ui/CareerScreen.tsx` | Türkiye kariyer haritası, etkinlik akışı ve ilerleme |
 | `src/ui/CareerStoryOverlay.tsx` | İlk açılış ve tekrar izlenebilir hikâye girişi |
 | `src/store/careerProgress.ts` | Kariyer yıldızları, etap sonuçları ve kayıt geçişi |
+| `src/data/economy.ts` | Yarış Altın/XP ödülleri ve sürücü seviyeleri |
+| `src/data/vehicleUpgrades.ts` | Dokuz geliştirme türü, seviye maliyeti ve yükseltilmiş araç ayarları |
+| `src/store/garage.ts` | Garaj ilerlemesi, Altın/XP, alış-satış, kozmetik ve parça kayıtları |
+| `src/ui/GarageScreen.tsx` | Araç mağazası, önizleme, kozmetik ve parça geliştirmeleri |
+| `src/ui/RaceOverlays.tsx` | Yarış sonucu, ekonomi ödülü ve sürücü seviyesi bildirimi |
 | `src/data/raceModes.ts` | Mod kataloğu, oyuncu/rakip/trafik ayarları ve hedef tanımları |
 | `src/game/modes/raceModeEngine.ts` | Mod kuralları, hedef takibi, hayalet turu ve sonuç kararı |
 | `src/game/ai/raceField.ts` | AI yarışçıları, sivil trafik, slipstream, yakın geçiş ve oyuncu sıralaması |
@@ -162,3 +173,4 @@ Aşama 10 tamamlandı. Sekiz bölgede altışar ön etap ve birer patron düello
 - 2026-11-30 – Aşama 8 tamamlandı; sekiz bölge ve 16 rota ana menüden seçilebilir hale getirildi, yarış hava/zaman geçişleri piste ve sürüş fiziğine bağlandı; web ve Android paketleri doğrulandı.
 - 2026-11-30 – Aşama 9 tamamlandı; 12 yarış modu, mod hedefleri/sonuçları, kişisel hayalet turu ve düello araç ödülü eklendi; kural senaryoları ile web/Android paketleri doğrulandı.
 - 2026-11-30 – Aşama 10 tamamlandı; 56 etkinlik, sekiz patron, hikâye girişi, ilerleme/kayıt göçü ve Anka finali eklendi; TypeScript, web/Android paketleri ve senaryolar geçti.
+- 2026-11-30 – Aşama 11 tamamlandı; yarış ödülleri ve Altın/XP, araç alış-satışı, kozmetik mağazası ve dokuz parçada beş seviyeli yükseltme bağlandı; TypeScript, Expo uyumluluğu, web önizlemesi ve Android paketi doğrulandı.

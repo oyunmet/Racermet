@@ -15,7 +15,6 @@ export function GarageVehiclePreview({
       <Canvas
         camera={{ position: [4.1, 2.35, 5.1], fov: 39 }}
         shadows
-        dpr={[1, 1.5]}
       >
         <color attach="background" args={["#111C2B"]} />
         <ambientLight intensity={0.72} />
@@ -41,6 +40,6 @@ export function GarageVehiclePreview({
 
 const styles = StyleSheet.create({
   preview: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
 });

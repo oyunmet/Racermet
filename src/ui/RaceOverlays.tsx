@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { palette } from "../constants/palette";
 import { CAREER_FINALE_TEXT } from "../data/career";
+import { formatGold } from "../data/economy";
 import { formatRaceTime } from "../utils/formatRaceTime";
 
 export type RacePhase = "tutorial" | "countdown" | "racing" | "paused" | "finished";
@@ -12,6 +13,16 @@ type RaceSummary = {
   trackName: string;
   duelReward: string | null;
   storageNotice: string | null;
+  economyReward: {
+    gold: number;
+    experience: number;
+    totalGold: number;
+    totalExperience: number;
+    level: number;
+    rankTitle: string;
+    leveledUp: boolean;
+  } | null;
+  economyRewardError: string | null;
   raceTimeSeconds: number;
   bestLapTimeSeconds: number | null;
   driftScore: number;
@@ -104,7 +115,11 @@ export function RaceOverlays({
 
   return (
     <View style={styles.backdrop}>
-      <View style={styles.card}>
+      <ScrollView
+        style={styles.cardScroll}
+        contentContainerStyle={styles.card}
+        showsVerticalScrollIndicator={false}
+      >
         {phase === "tutorial" ? (
           <>
             <Text style={styles.kicker}>{step.kicker}</Text>
@@ -167,6 +182,21 @@ export function RaceOverlays({
                 value={`${summary.position} / ${summary.participantCount}`}
               />
             </View>
+            {summary.economyReward && (
+              <View style={styles.economyRewardCard}>
+                <Text style={styles.economyRewardTitle}>YARIŞ ÖDÜLÜ</Text>
+                <Text style={styles.economyRewardMain}>
+                  +{formatGold(summary.economyReward.gold)} ALTIN · +
+                  {formatGold(summary.economyReward.experience)} XP
+                </Text>
+                <Text style={styles.economyRewardDetail}>
+                  {`${formatGold(summary.economyReward.totalGold)} Altın · ${formatGold(summary.economyReward.totalExperience)} XP toplam · ${summary.economyReward.rankTitle} · Seviye ${summary.economyReward.level}`}
+                </Text>
+                {summary.economyReward.leveledUp && (
+                  <Text style={styles.economyLevelUp}>SÜRÜCÜ SEVİYESİ YÜKSELDİ</Text>
+                )}
+              </View>
+            )}
             {summary.careerResult && (
               <View style={styles.careerResultCard}>
                 <View style={styles.careerResultHeader}>
@@ -212,6 +242,11 @@ export function RaceOverlays({
                 {summary.storageNotice}
               </Text>
             )}
+            {summary.economyRewardError && (
+              <Text accessibilityLiveRegion="polite" style={styles.storageWarning}>
+                {summary.economyRewardError}
+              </Text>
+            )}
             <View style={styles.actions}>
               <ActionButton label="YENİDEN YARIŞ" onPress={onRestart} primary />
               <ActionButton
@@ -221,7 +256,7 @@ export function RaceOverlays({
             </View>
           </>
         )}
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -268,12 +303,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     zIndex: 10,
   },
+  cardScroll: {
+    flexGrow: 0,
+    maxHeight: "92%",
+    maxWidth: 520,
+    width: "100%",
+  },
   card: {
     backgroundColor: "#111A29",
     borderColor: "rgba(242, 210, 139, 0.42)",
     borderRadius: 20,
     borderWidth: 1,
-    maxWidth: 520,
     padding: 22,
     width: "100%",
   },
@@ -310,6 +350,39 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
+  },
+  economyRewardCard: {
+    backgroundColor: "rgba(216, 170, 85, 0.08)",
+    borderColor: "rgba(216, 170, 85, 0.28)",
+    borderRadius: 11,
+    borderWidth: 1,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  economyRewardTitle: {
+    color: palette.gold,
+    fontSize: 7,
+    fontWeight: "900",
+    letterSpacing: 1.1,
+  },
+  economyRewardMain: {
+    color: palette.goldLight,
+    fontSize: 11,
+    fontWeight: "900",
+    marginTop: 4,
+  },
+  economyRewardDetail: {
+    color: "#C4CED9",
+    fontSize: 8,
+    marginTop: 3,
+  },
+  economyLevelUp: {
+    color: palette.green,
+    fontSize: 7,
+    fontWeight: "900",
+    letterSpacing: 0.8,
+    marginTop: 4,
   },
   careerResultHeader: {
     alignItems: "center",

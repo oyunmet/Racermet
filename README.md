@@ -2,14 +2,14 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Aşama 10/14 tamamlandı. Sekiz bölgede 56 kariyer etkinliği, sekiz kişiye özel patron, kayıtlı hikâye girişi ve kupa finali var; kariyer yarışları harita, yıldızlar ve garaj kilitleriyle bağlantılı.
+> **Geliştirme durumu:** Aşama 11/14 tamamlandı. 56 kariyer etkinliğine ek olarak Altın/XP ekonomisi, araç mağazası ve sürüş fiziğine bağlı parça geliştirmeleri var.
 
 ## Geliştirme ortamı
 
 - Expo SDK 58
 - React Native 0.88
 - Node.js 24 (Expo/React Native çalışma zamanı gereksinimi)
-- AsyncStorage 2.2 (öğretici, kariyer hikâyesi/ilerlemesi, hayalet turu ve düello araç ödülünü saklar)
+- AsyncStorage 2.2 (kariyer, hayalet turu, garaj, Altın/XP, araç geliştirmeleri ve kozmetik seçimleri cihazda saklar)
 - TypeScript (strict)
 - Native 3B: Three.js, React Three Fiber ve Expo GL
 - Ekran yönü: yatay
@@ -168,6 +168,14 @@ oluşturur. Düello ödülü yerel garaj açılımı olarak saklanır.
 - Yarış sonucu başarı durumuna göre cihazda saklanır; kazanılan yıldızlar garajdaki araç açılma eşiklerine yansır. Etkinlik zinciri tamamlanmadan sonraki etap açılmaz.
 - Son bölgedeki Anka düellosu kampanyayı kapatır ve tamamlama sahnesini gösterir.
 - Önceki kariyer kayıtları okunurken eski patron zaferlerinin önkoşulları genişletilmiş etap zincirine taşınır; mevcut ilerleme ve yıldızlar korunur.
+
+## Aşama 11 ekonomi, garaj ve geliştirme
+
+- Yarış sonunda derece, drift puanı ve hasara göre Altın ile XP kazanılır; bakiye ve sürücü seviyesi sonuç ekranında görünür.
+- Sürücü ünvanları XP ile Çırak, Usta, Sokak Yıldızı, Şampiyon ve Efsane olarak ilerler.
+- Kariyer yıldızı eşiğini geçen araçlar Altın karşılığında alınabilir; seçili olmayan araçlar alış fiyatının %55'i karşılığında satılabilir. Tulpar Prototip satılamaz.
+- Motor, turbo, şanzıman, fren, lastik, süspansiyon, aerodinamik, nitro ve hafifletmenin her biri beş seviyede yükseltilir; iyileştirmeler sürüş fiziğine uygulanır.
+- Boya, satın alınabilir gövde desenleri ve jant renkleri cihazda saklanır; garaj önizlemesi native uygulamada 3B, web önizlemesinde etkileşimli SVG'dir.
 
 ## Kontroller ve ayarlar
 

@@ -260,6 +260,7 @@ export function DrivingScreen() {
   const [garageTuningReady, setGarageTuningReady] = useState(false);
   const [garageTuningError, setGarageTuningError] = useState<string | null>(null);
   const [economyReward, setEconomyReward] = useState<AwardedRaceReward | null>(null);
+  const [economyRewardError, setEconomyRewardError] = useState<string | null>(null);
   const [ghostRecordLoaded, setGhostRecordLoaded] = useState(raceMode.id !== "time-trial");
   const [tiltEnabled, setTiltEnabled] = useState(false);
   const [cameraIndex, setCameraIndex] = useState(0);
@@ -274,6 +275,38 @@ export function DrivingScreen() {
   );
   const currentCamera = CAMERA_OPTIONS[cameraIndex] ?? { mode: "chase" as const, label: "TAKİP" };
   const cameraMode = currentCamera.mode;
+
+  useEffect(() => {
+    let active = true;
+    loadGarageProgress()
+      .then((progress) => {
+        if (!active) return;
+        if (!progress.ownedVehicleIds.includes(vehicle.id)) {
+          setGarageTuningError("Seçili araç garajında olmadığı için yarış başlatılamadı.");
+          setGarageTuningReady(true);
+          return;
+        }
+        const tuning = getUpgradedVehicleTuning(
+          vehicle,
+          progress.upgradesByVehicleId[vehicle.id] ?? {},
+        );
+        tuningRef.current = tuning;
+        motionRef.current = createInitialTrackMotion(tuning, raceTrack);
+        setGarageTuningReady(true);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setGarageTuningError(
+          error instanceof Error
+            ? `Garaj geliştirmeleri yüklenemedi: ${error.message}`
+            : "Garaj geliştirmeleri yüklenemedi.",
+        );
+        setGarageTuningReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [raceTrack, vehicle]);
 
   useEffect(() => {
     if (raceMode.id !== "time-trial") {
@@ -393,6 +426,27 @@ export function DrivingScreen() {
         )
         .catch(() => setRaceStorageNotice("Düello ödülü kaydedilemedi; garaj kaydını kontrol et."));
     }
+    void awardRaceReward(
+      calculateRaceReward({
+        won: runtime.outcome === "won",
+        driftScore: motionRef.current.driftScore,
+        damage: motionRef.current.damage,
+        position: telemetry.position,
+        participantCount: telemetry.participantCount,
+      }),
+    )
+      .then((reward) => {
+        setEconomyReward(reward);
+        setEconomyRewardError(null);
+      })
+      .catch((error: unknown) => {
+        setEconomyRewardError(
+          error instanceof Error
+            ? `Yarış ödülü kaydedilemedi: ${error.message}`
+            : "Yarış ödülü kaydedilemedi.",
+        );
+      });
+
     if (careerEvent) {
       const won = runtime.outcome === "won";
       void saveCareerResult(careerEvent.id, won, Math.max(runtime.elapsedSeconds, 0.01))
@@ -445,7 +499,14 @@ export function DrivingScreen() {
           });
         });
     }
-  }, [careerBoss, careerEvent, racePhase, track.id]);
+  }, [
+    careerBoss,
+    careerEvent,
+    racePhase,
+    telemetry.participantCount,
+    telemetry.position,
+    track.id,
+  ]);
 
   useEffect(() => {
     if (Platform.OS === "web" || !tiltEnabled) {
@@ -527,7 +588,8 @@ export function DrivingScreen() {
   };
 
   const startCountdown = () => {
-    motionRef.current = createInitialTrackMotion(vehicle, raceTrack);
+    if (!garageTuningReady || garageTuningError) return;
+    motionRef.current = createInitialTrackMotion(tuningRef.current, raceTrack);
     controlsRef.current = createDriveControls();
     raceFieldRef.current = createModeRaceField(
       raceMode.id,
@@ -539,6 +601,8 @@ export function DrivingScreen() {
     resultHandledRef.current = false;
     setRaceStorageNotice(null);
     setCareerResult(null);
+    setEconomyReward(null);
+    setEconomyRewardError(null);
     setTelemetry(
       readDrivingTelemetry(motionRef.current, raceFieldRef.current, modeRuntimeRef.current),
     );
@@ -848,7 +912,11 @@ export function DrivingScreen() {
         phase={racePhase}
         countdownValue={countdownValue}
         tutorialStep={tutorialStep}
-        tutorialStorageWarning={tutorialStorageWarning}
+        tutorialStorageWarning={
+          tutorialStorageWarning ??
+          garageTuningError ??
+          (!garageTuningReady ? "Garaj ve araç geliştirmeleri yükleniyor." : null)
+        }
         summary={{
           modeTitle: telemetry.modeHud.title,
           modeObjective: telemetry.modeHud.objective,
@@ -861,6 +929,8 @@ export function DrivingScreen() {
               ? DUEL_REWARD_VEHICLE_NAME
               : null,
           storageNotice: raceStorageNotice,
+          economyReward,
+          economyRewardError,
           careerResult,
           raceTimeSeconds: telemetry.raceTimeSeconds,
           bestLapTimeSeconds: telemetry.bestLapTimeSeconds,

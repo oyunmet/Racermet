@@ -267,7 +267,7 @@ export function GarageScreen() {
               <Pressable
                 key={vehicle.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${vehicle.name}${vehicleUnlocked ? "" : ", kilitli"}`}
+                accessibilityLabel={`${vehicle.name}${vehicleOwned ? "" : ", kilitli"}`}
                 onPress={() => void selectVehicle(vehicle)}
                 style={[
                   styles.vehicleRow,

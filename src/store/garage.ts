@@ -224,8 +224,8 @@ export async function loadGarageProgress(): Promise<GarageProgress> {
           ...VEHICLES.filter((vehicle) => stars >= vehicle.unlockStars).map((vehicle) => vehicle.id),
         ]),
       ],
-      ownedVinylIds: [...new Set(["stock", selection.vinylId])],
-      ownedRimIds: [...new Set(["silver", selection.rimId])],
+      ownedVinylIds: [...new Set<GarageVinylId>(["stock", selection.vinylId])],
+      ownedRimIds: [...new Set<GarageRimId>(["silver", selection.rimId])],
       upgradesByVehicleId: {},
     };
     await persistGarageProgress(progress);

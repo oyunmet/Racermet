@@ -48,7 +48,7 @@ export function GarageVehiclePreview({
 
 const styles = StyleSheet.create({
   preview: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
   },
