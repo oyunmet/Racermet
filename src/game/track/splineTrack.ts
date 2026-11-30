@@ -22,6 +22,19 @@ export type TrackCheckpoint = {
   label: string;
 };
 
+export type TrackShortcut = {
+  id: string;
+  title: string;
+  hint: string;
+  entryDistance: number;
+  exitDistance: number;
+  side: -1 | 1;
+  minimumLateralOffset: number;
+  maximumLateralOffset: number;
+  progressMultiplier: number;
+  nitroReward: number;
+};
+
 export type SplineTrack = {
   id: string;
   name: string;
@@ -33,6 +46,7 @@ export type SplineTrack = {
   checkpoints: TrackCheckpoint[];
   surfaceZones: TrackSurfaceZone[];
   rampDistances: number[];
+  shortcuts: TrackShortcut[];
 };
 
 export type SplineTrackOptions = {
@@ -50,6 +64,16 @@ export type SplineTrackOptions = {
     surface: SurfaceType;
   }>;
   rampFractions?: number[];
+  shortcut?: {
+    id: string;
+    title: string;
+    hint: string;
+    entryFraction: number;
+    exitFraction: number;
+    side: -1 | 1;
+    progressMultiplier?: number;
+    nitroReward?: number;
+  };
 };
 
 type Position = Pick<TrackPoint, "x" | "z">;
@@ -114,6 +138,30 @@ export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
   for (const fraction of options.rampFractions ?? []) {
     if (!Number.isFinite(fraction) || fraction < 0 || fraction >= 1) {
       throw new Error("Ramp fractions must be within [0, 1).");
+    }
+  }
+  if (options.shortcut) {
+    const shortcut = options.shortcut;
+    if (
+      !shortcut.id.trim() ||
+      !shortcut.title.trim() ||
+      !shortcut.hint.trim() ||
+      !Number.isFinite(shortcut.entryFraction) ||
+      !Number.isFinite(shortcut.exitFraction) ||
+      shortcut.entryFraction < 0 ||
+      shortcut.exitFraction > 1 ||
+      shortcut.entryFraction >= shortcut.exitFraction ||
+      (shortcut.side !== -1 && shortcut.side !== 1) ||
+      (shortcut.progressMultiplier !== undefined &&
+        (!Number.isFinite(shortcut.progressMultiplier) ||
+          shortcut.progressMultiplier < 1 ||
+          shortcut.progressMultiplier > 2)) ||
+      (shortcut.nitroReward !== undefined &&
+        (!Number.isFinite(shortcut.nitroReward) ||
+          shortcut.nitroReward < 0 ||
+          shortcut.nitroReward > 1))
+    ) {
+      throw new Error("Shortcut settings must use valid ids, route fractions, and rewards.");
     }
   }
   const positions: Position[] = [];
@@ -184,6 +232,20 @@ export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
       surface: section.surface,
     })),
     rampDistances: (options.rampFractions ?? []).map((fraction) => fraction * length),
+    shortcuts: options.shortcut
+      ? [{
+          id: options.shortcut.id,
+          title: options.shortcut.title,
+          hint: options.shortcut.hint,
+          entryDistance: options.shortcut.entryFraction * length,
+          exitDistance: options.shortcut.exitFraction * length,
+          side: options.shortcut.side,
+          minimumLateralOffset: options.roadWidth / 2 - 3.4,
+          maximumLateralOffset: options.roadWidth / 2 - 1.2,
+          progressMultiplier: options.shortcut.progressMultiplier ?? 1.22,
+          nitroReward: options.shortcut.nitroReward ?? 0.18,
+        }]
+      : [],
   };
 }
 

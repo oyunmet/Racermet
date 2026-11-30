@@ -210,13 +210,14 @@ oluşturur. Düello ödülü yerel garaj açılımı olarak saklanır.
 - Günlük giriş Altın ve XP kazandırır; art arda girişler seriyi ve ödülü artırır. Aynı gün tekrar açmak ikinci ödül vermez.
 - Yarış, drift, temiz sürüş, bölge, mod, hava ve kariyer ilerlemesi için 58 başarım bulunur; gizli başarımlar koşula kadar ipucu olarak görünür.
 - Pist seçimine göre yerel en hızlı tur ve en yüksek drift kayıtları listelenir. Sıralamalar çevrimiçi oyuncularla paylaşılmaz.
-- Mevsim etkinlikleri belirli pist, mod, hava ve saat koşulları kullanır; tamamlanan etkinliğin ödülü ayrıca alınır.
-- Gece Yarısı Yarışı için saat aralığı, Bayram tarihleri ve Cumhuriyet/Zafer Günü pist süslemeleri henüz uygulanmadı; mevcut takvim yalnızca dört mevsim etkinliğini içerir.
-- Gizli başarımlar ve düello ile açılan araç vardır; gizli pist kestirmeleri ve bölgeye özel sürprizler henüz uygulanmadı.
+- Mevsim etkinlikleri, yerel saatle her gün 22.00–02.00 arasındaki Gece Yarısı Yarışı, Cumhuriyet/Zafer günü yarışları ve Bayram rotaları takvim ekranından açılır.
+- Cumhuriyet ve Zafer günlerinde pist kenarlarında kırmızı-beyaz bayrak süsleri; Bayram etkinliklerinde sade kırmızı-altın yol flamaları görünür. Bayram tarihleri çevrimdışı kullanım için Diyanet'in [2026](https://vakithesaplama.diyanet.gov.tr/icerik.php?icerik=153), [2027](https://vakithesaplama.diyanet.gov.tr/icerik.php?icerik=154), [2028](https://vakithesaplama.diyanet.gov.tr/icerik.php?icerik=185), [2029](https://vakithesaplama.diyanet.gov.tr/icerik.php?icerik=186) ve [2030](https://vakithesaplama.diyanet.gov.tr/icerik.php?icerik=187) takvimlerinden tanımlanmıştır; bu tarihler oyun içinde dini anlatı veya içerik oluşturmaz.
+- Her pistte bir gizli kestirme bulunur. İpucu, o rotada ilk yarış tamamlandıktan sonra açılır; kestirme iç çizgiyi takip ederek tur ilerlemesini artırır, nitro kazandırır ve ilk keşifte 100 Altın/60 XP verir.
+- Etkinlikler ve kestirme keşifleri yerel kayda işlenir; ödüller yalnızca bir kez alınabilir.
 
 ## Aşama 14 kalite ve performans
 
-- `npm test` 15 odaklı regresyon senaryosu çalıştırır; `npm run typecheck` strict TypeScript kontrolüdür.
+- `npm test` 21 odaklı regresyon senaryosu çalıştırır; `npm run typecheck` strict TypeScript kontrolüdür.
 - Native 3B sürüş sahnesi kare süresi uzun süre düşük kalırsa çizim çözünürlüğünü 1.0'dan 0.75'e indirir; performans toparlanınca geri yükseltir.
 - Ekran okuyucu etiketleri ve seçili/anahtar durumları ana menü, kariyer, garaj, görevler, sürüş, fotoğraf ve ses kontrollerinde kullanılır.
 - Replit web önizlemesi 3B yerine etkileşimli 2B fallback kullanır; dokunmatik cihaz, eğim sensörü, native GL ve galeri izinleri gerçek cihazda ayrıca denenmelidir.
@@ -234,5 +235,6 @@ ayrıca doğrulanmalıdır.
 
 Gerçek cihazda Expo Go, eğim sensörü, native GL, galeri izni ve ses doğrulaması
 henüz yapılmadı. Uygulama içi grafik kalite, haptik, özel kontrol hassasiyeti,
-renk körlüğü paleti, büyük yazı seçeneği ve dil seçimi de henüz yok. Aşama kaydı
-ve diğer bilinen eksikler için [`PROGRESS.md`](./PROGRESS.md) dosyasına bak.
+renk körlüğü paleti, büyük yazı seçeneği ve dil seçimi de henüz yok. Bayram
+tarihleri 2030 sonrasına henüz eklenmedi. Aşama kaydı ve diğer bilinen eksikler
+için [`PROGRESS.md`](./PROGRESS.md) dosyasına bak.

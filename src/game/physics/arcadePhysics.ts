@@ -17,6 +17,7 @@ import {
   getTrackSurfaceAtDistance,
   sampleTrackAtDistance,
   type SplineTrack,
+  type TrackShortcut,
 } from "../track/splineTrack";
 import { getWeather, type WeatherCondition } from "../track/environment";
 
@@ -173,6 +174,64 @@ function updateTrackRace(
   motion.trackProgress = (nextDistance % track.length) / track.length;
 }
 
+function advanceThroughShortcut(
+  motion: VehicleMotionState,
+  track: SplineTrack,
+  previousDistance: number,
+  normalNextDistance: number,
+  lateralOffset: number,
+): number {
+  if (track.shortcuts.length === 0) {
+    motion.activeShortcutId = null;
+    return normalNextDistance;
+  }
+
+  const lapStart = Math.floor(previousDistance / track.length) * track.length;
+  let shortcut: TrackShortcut | undefined = track.shortcuts.find(
+    (candidate) => candidate.id === motion.activeShortcutId,
+  );
+  if (!shortcut) {
+    shortcut = track.shortcuts.find((candidate) => {
+      const entryDistance = lapStart + candidate.entryDistance;
+      return (
+        previousDistance < entryDistance &&
+        normalNextDistance >= entryDistance &&
+        candidate.side * lateralOffset >= candidate.minimumLateralOffset &&
+        candidate.side * lateralOffset <= candidate.maximumLateralOffset
+      );
+    });
+    if (shortcut) {
+      motion.activeShortcutId = shortcut.id;
+      motion.shortcutDistanceSavedMeters = 0;
+    }
+  }
+
+  if (
+    !shortcut ||
+    shortcut.side * lateralOffset < shortcut.minimumLateralOffset ||
+    shortcut.side * lateralOffset > shortcut.maximumLateralOffset
+  ) {
+    motion.activeShortcutId = null;
+    return normalNextDistance;
+  }
+
+  const acceleratedDistance =
+    previousDistance + (normalNextDistance - previousDistance) * shortcut.progressMultiplier;
+  motion.shortcutDistanceSavedMeters += Math.max(
+    0,
+    acceleratedDistance - normalNextDistance,
+  );
+  if (acceleratedDistance >= lapStart + shortcut.exitDistance) {
+    motion.activeShortcutId = null;
+    motion.shortcutPulseSeconds = 3.5;
+    motion.nitroCharge = clamp(motion.nitroCharge + shortcut.nitroReward, 0, 1);
+    if (!motion.shortcutIdsUsed.includes(shortcut.id)) {
+      motion.shortcutIdsUsed.push(shortcut.id);
+    }
+  }
+  return acceleratedDistance;
+}
+
 export function stepVehicleMotion(
   motion: VehicleMotionState,
   controls: DriveControls,
@@ -188,6 +247,7 @@ export function stepVehicleMotion(
   motion.surface = track
     ? getTrackSurfaceAtDistance(track, previousTrackDistance)
     : getTestTrackSurface(motion.z);
+  motion.shortcutPulseSeconds = Math.max(0, motion.shortcutPulseSeconds - delta);
   motion.collisionCooldown = Math.max(0, motion.collisionCooldown - delta);
   updateTransmission(motion, delta);
 
@@ -342,7 +402,7 @@ export function stepVehicleMotion(
   const sidewaysX = Math.cos(motion.heading) * motion.lateralSpeedMps;
   const sidewaysZ = Math.sin(motion.heading) * motion.lateralSpeedMps;
   if (track) {
-    const nextDistance = motion.finished
+    const normalNextDistance = motion.finished
       ? previousTrackDistance
       : previousTrackDistance + motion.speedMps * delta;
     const nextOffset = motion.lateralOffset + motion.lateralSpeedMps * delta;
@@ -362,6 +422,15 @@ export function stepVehicleMotion(
       motion.lateralOffset = nextOffset;
     }
 
+    const nextDistance = motion.finished
+      ? normalNextDistance
+      : advanceThroughShortcut(
+          motion,
+          track,
+          previousTrackDistance,
+          normalNextDistance,
+          motion.lateralOffset,
+        );
     updateTrackRace(motion, track, previousTrackDistance, nextDistance, delta);
     const point = sampleTrackAtDistance(track, nextDistance);
     motion.x = point.x + point.normalX * motion.lateralOffset;

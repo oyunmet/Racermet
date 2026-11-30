@@ -3,6 +3,7 @@ import {
   ACHIEVEMENTS,
   getActiveSeasonalEvent,
   getChallengeDefinitions,
+  getProgressEventByPeriodId,
   type AchievementMetric,
   type ChallengeDefinition,
   type ChallengeMetric,
@@ -33,6 +34,7 @@ export type RaceProgressInput = {
   nearMissCount: number;
   careerEventId: string | null;
   eventId: string | null;
+  shortcutIdsUsed?: string[];
   playedAt?: string;
 };
 
@@ -76,6 +78,7 @@ export type PlayerProgress = {
   unlockedAchievements: Record<string, string>;
   claimedRewardIds: string[];
   completedEventIds: string[];
+  discoveredShortcutIds: string[];
   races: RaceProgressRecord[];
 };
 
@@ -131,6 +134,7 @@ function createInitialProgress(now: Date): PlayerProgress {
     unlockedAchievements: {},
     claimedRewardIds: [],
     completedEventIds: [],
+    discoveredShortcutIds: [],
     races: [],
   };
 }
@@ -227,6 +231,8 @@ function parsePlayerProgress(raw: string): PlayerProgress {
     !Object.values(unlockedAchievements).every((date) => typeof date === "string") ||
     !isStringArray(parsed.claimedRewardIds) ||
     !isStringArray(parsed.completedEventIds) ||
+    (parsed.discoveredShortcutIds !== undefined &&
+      !isStringArray(parsed.discoveredShortcutIds)) ||
     !Array.isArray(parsed.races) ||
     parsed.races.length > MAX_RACE_HISTORY ||
     !parsed.races.every(isRaceProgressRecord)
@@ -269,6 +275,9 @@ function parsePlayerProgress(raw: string): PlayerProgress {
     unlockedAchievements: unlockedAchievements as Record<string, string>,
     claimedRewardIds: parsed.claimedRewardIds,
     completedEventIds: parsed.completedEventIds,
+    discoveredShortcutIds: isStringArray(parsed.discoveredShortcutIds)
+      ? parsed.discoveredShortcutIds
+      : [],
     races: parsed.races,
   };
 }
@@ -409,7 +418,15 @@ export async function recordRaceProgress(input: RaceProgressInput): Promise<Play
     !Number.isSafeInteger(input.participantCount) ||
     input.position > input.participantCount ||
     !Number.isSafeInteger(input.nearMissCount) ||
-    input.nearMissCount < 0
+    input.nearMissCount < 0 ||
+    (input.shortcutIdsUsed !== undefined &&
+      (!Array.isArray(input.shortcutIdsUsed) ||
+        input.shortcutIdsUsed.some(
+          (id) => typeof id !== "string" ||
+            !REGION_TRACKS.some((route) =>
+              route.track.shortcuts.some((shortcut) => shortcut.id === id),
+            ),
+        )))
   ) {
     throw new Error("Yarış ilerleme verisi geçersiz.");
   }
@@ -447,6 +464,13 @@ export async function recordRaceProgress(input: RaceProgressInput): Promise<Play
     ) {
       progress.completedEventIds.push(event.periodId);
     }
+  }
+  const newShortcutIds = [...new Set(input.shortcutIdsUsed ?? [])].filter(
+    (id) => !progress.discoveredShortcutIds.includes(id),
+  );
+  for (const id of newShortcutIds) {
+    await awardRaceRewardOnce(`shortcut:${id}`, { gold: 100, experience: 60 });
+    progress.discoveredShortcutIds.push(id);
   }
   unlockNewAchievements(progress, now);
   await persist(progress);
@@ -490,21 +514,12 @@ function findChallenge(
   );
 }
 
-function getEventByPeriodId(periodId: string): ReturnType<typeof getActiveSeasonalEvent> | null {
-  const match = /^(\d{4})-(winter|spring|summer|autumn)$/.exec(periodId);
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = match[2] === "winter" ? 11 : match[2] === "spring" ? 2 : match[2] === "summer" ? 5 : 8;
-  const event = getActiveSeasonalEvent(new Date(year, month, 1));
-  return event.periodId === periodId ? event : null;
-}
-
 export function getClaimableSeasonalEvents(
   progress: PlayerProgress,
 ): ReturnType<typeof getActiveSeasonalEvent>[] {
   return progress.completedEventIds
     .filter((periodId) => !progress.claimedRewardIds.includes(`event:${periodId}`))
-    .map(getEventByPeriodId)
+    .map(getProgressEventByPeriodId)
     .filter((event): event is ReturnType<typeof getActiveSeasonalEvent> => event !== null);
 }
 
@@ -533,7 +548,7 @@ export async function claimProgressReward(
     receiptId = `achievement:${id}`;
     reward = achievement.reward;
   } else {
-    const event = getEventByPeriodId(id);
+    const event = getProgressEventByPeriodId(id);
     if (!event || !progress.completedEventIds.includes(id)) {
       throw new Error("Etkinlik henüz tamamlanmadı.");
     }

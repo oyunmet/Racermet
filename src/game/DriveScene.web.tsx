@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Path, Polygon, Rect } from "react-native-svg";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
@@ -47,6 +47,7 @@ export function DriveScene({
   region,
   conditions,
   photoCamera,
+  eventDecoration,
 }: DriveSceneProps) {
   const [snapshot, setSnapshot] = useState<SceneSnapshot>({
     x: 0,
@@ -64,6 +65,23 @@ export function DriveScene({
   const path = useMemo(
     () =>
       `${track.samples.map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.z}`).join(" ")} Z`,
+    [track],
+  );
+  const shortcutPaths = useMemo(
+    () =>
+      track.shortcuts.map((shortcut) => {
+        const segments = Math.max(12, Math.ceil((shortcut.exitDistance - shortcut.entryDistance) / 5));
+        return Array.from({ length: segments + 1 }, (_, index) => {
+          const distance =
+            shortcut.entryDistance +
+            ((shortcut.exitDistance - shortcut.entryDistance) * index) / segments;
+          const point = sampleTrackAtDistance(track, distance);
+          const offset = shortcut.side * (track.roadWidth / 2 - 2.2);
+          const x = point.x + point.normalX * offset;
+          const z = point.z + point.normalZ * offset;
+          return `${index === 0 ? "M" : "L"}${x},${z}`;
+        }).join(" ");
+      }),
     [track],
   );
   const startLine = useMemo(() => sampleTrackAtDistance(track, 0), [track]);
@@ -216,11 +234,59 @@ export function DriveScene({
           strokeDasharray="4 10"
           strokeLinecap="round"
         />
+        {shortcutPaths.map((shortcutPath, index) => (
+          <Path
+            key={track.shortcuts[index]?.id ?? index}
+            d={shortcutPath}
+            fill="none"
+            stroke="#E5C372"
+            strokeWidth={1.1}
+            strokeDasharray="1.5 3"
+            opacity={0.55}
+            strokeLinecap="round"
+          />
+        ))}
         <Path
           d={`M${startLine.x - track.roadWidth / 2},${startLine.z} L${startLine.x + track.roadWidth / 2},${startLine.z}`}
           stroke="#FFF1D5"
           strokeWidth={2}
         />
+        {eventDecoration && track.checkpoints.flatMap((checkpoint) => {
+          const point = sampleTrackAtDistance(track, checkpoint.distance);
+          return [-1, 1].map((side) => {
+            const x = point.x + point.normalX * side * (track.roadWidth / 2 + 4);
+            const z = point.z + point.normalZ * side * (track.roadWidth / 2 + 4);
+            return (
+              <Fragment key={`event-${checkpoint.label}-${side}`}>
+                <Path
+                  d={`M${x},${z} L${x},${z - 4.2}`}
+                  stroke="#D8CBA9"
+                  strokeWidth={0.35}
+                />
+                <Rect
+                  x={x}
+                  y={z - 4}
+                  width={2.5}
+                  height={1.35}
+                  fill={eventDecoration === "national" ? "#D52D3B" : "#B48A3B"}
+                  stroke="#F3D58A"
+                  strokeWidth={0.12}
+                  transform={`rotate(${point.heading * (180 / Math.PI)} ${x} ${z - 3.3})`}
+                />
+                {eventDecoration === "national" && (
+                  <>
+                    <Circle cx={x + 0.78} cy={z - 3.32} r={0.26} fill="#FFF4E4" />
+                    <Circle cx={x + 0.88} cy={z - 3.27} r={0.21} fill="#D52D3B" />
+                    <Path
+                      d={`M${x + 1.48},${z - 3.18} l0.11,-0.26 0.11,0.26 0.27,0.02 -0.21,0.16 0.08,0.26 -0.25,-0.15 -0.23,0.15 0.07,-0.26 -0.2,-0.16z`}
+                      fill="#FFF4E4"
+                    />
+                  </>
+                )}
+              </Fragment>
+            );
+          });
+        })}
         {track.checkpoints.map((checkpoint) => {
           const point = sampleTrackAtDistance(track, checkpoint.distance);
           return (

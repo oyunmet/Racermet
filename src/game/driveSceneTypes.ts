@@ -14,6 +14,7 @@ export type PhotoCameraPose = {
 };
 
 export type PhotoFilter = "natural" | "warm" | "cool" | "noir";
+export type TrackEventDecoration = "bayram" | "national" | null;
 
 export type DriveSceneProps = {
   motionRef: MutableRefObject<VehicleMotionState>;
@@ -27,4 +28,5 @@ export type DriveSceneProps = {
   vehicle: VehicleProfile;
   region: RegionEnvironmentProfile;
   conditions: TrackConditions;
+  eventDecoration: TrackEventDecoration;
 };

@@ -74,3 +74,45 @@ test("crossing the start line records the lap and the final lap finishes", () =>
   assert.ok(motion.bestLapTimeSeconds >= 24);
   assert.equal(motion.lapTimeSeconds, 0);
 });
+
+test("a hidden shortcut advances course progress and restores nitro", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const shortcut = track.shortcuts[0];
+  assert.ok(shortcut);
+  const controls = createDriveControls();
+  const motion = createVehicleMotion();
+  motion.raceStarted = true;
+  motion.speedMps = 32;
+  motion.nitroCharge = 0.35;
+  motion.distanceAlongTrack = shortcut.entryDistance - 1;
+  motion.lateralOffset =
+    shortcut.side * ((shortcut.minimumLateralOffset + shortcut.maximumLateralOffset) / 2);
+
+  for (let index = 0; index < 240; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60, track);
+    if (motion.shortcutPulseSeconds > 0) break;
+  }
+
+  assert.ok(motion.shortcutIdsUsed.includes(shortcut.id));
+  assert.ok(motion.shortcutDistanceSavedMeters > 0);
+  assert.ok(motion.nitroCharge > 0.35);
+  assert.equal(motion.activeShortcutId, null);
+});
+
+test("a hidden shortcut does not activate from the normal racing line", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const shortcut = track.shortcuts[0];
+  assert.ok(shortcut);
+  const controls = createDriveControls();
+  const motion = createVehicleMotion();
+  motion.raceStarted = true;
+  motion.speedMps = 24;
+  motion.distanceAlongTrack = shortcut.entryDistance - 1;
+
+  for (let index = 0; index < 60; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60, track);
+  }
+
+  assert.deepEqual(motion.shortcutIdsUsed, []);
+  assert.equal(motion.shortcutDistanceSavedMeters, 0);
+});

@@ -278,7 +278,54 @@ export type SeasonalEventDefinition = {
 export type ActiveSeasonalEvent = SeasonalEventDefinition & {
   periodId: string;
   seasonLabel: string;
+  kind: "seasonal" | "midnight" | "bayram" | "national";
+  decoration: "bayram" | "national" | null;
+  availabilityLabel?: string;
 };
+
+type HolidaySchedule = {
+  key: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+};
+
+const NATIONAL_DAY_EVENTS = [
+  {
+    key: "victory-day",
+    month: 7,
+    day: 30,
+    title: "Zafer Kupası",
+    description: "Ankara pistinde kısa ve temiz bir sprint kazan.",
+    regionId: "ankara",
+    modeId: "sprint",
+    reward: { gold: 500, experience: 300 },
+  },
+  {
+    key: "republic-day",
+    month: 9,
+    day: 29,
+    title: "Cumhuriyet Kupası",
+    description: "Ankara çevre yolunda bir klasik yarışı kazan.",
+    regionId: "ankara",
+    modeId: "classic",
+    reward: { gold: 600, experience: 360 },
+  },
+] as const;
+
+// Diyanet's published 2026–2030 dates keep these offline events aligned with the local calendar.
+const BAYRAM_SCHEDULES: readonly HolidaySchedule[] = [
+  { key: "ramadan-2026", label: "BAYRAM ROTASI", startDate: "2026-03-20", endDate: "2026-03-22" },
+  { key: "sacrifice-2026", label: "BAYRAM ROTASI", startDate: "2026-05-27", endDate: "2026-05-30" },
+  { key: "ramadan-2027", label: "BAYRAM ROTASI", startDate: "2027-03-09", endDate: "2027-03-11" },
+  { key: "sacrifice-2027", label: "BAYRAM ROTASI", startDate: "2027-05-16", endDate: "2027-05-19" },
+  { key: "ramadan-2028", label: "BAYRAM ROTASI", startDate: "2028-02-26", endDate: "2028-02-28" },
+  { key: "sacrifice-2028", label: "BAYRAM ROTASI", startDate: "2028-05-05", endDate: "2028-05-08" },
+  { key: "ramadan-2029", label: "BAYRAM ROTASI", startDate: "2029-02-14", endDate: "2029-02-16" },
+  { key: "sacrifice-2029", label: "BAYRAM ROTASI", startDate: "2029-04-24", endDate: "2029-04-27" },
+  { key: "ramadan-2030", label: "BAYRAM ROTASI", startDate: "2030-02-04", endDate: "2030-02-06" },
+  { key: "sacrifice-2030", label: "BAYRAM ROTASI", startDate: "2030-04-13", endDate: "2030-04-16" },
+];
 
 const SEASONS = [
   {
@@ -339,17 +386,160 @@ const SEASONS = [
   },
 ] as const;
 
+function formatLocalDate(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function getRoute(regionId: string) {
+  const route = REGION_TRACKS.find((item) => item.region.id === regionId);
+  if (!route) throw new Error(`Etkinlik için ${regionId} pisti bulunamadı.`);
+  return route;
+}
+
+function createCalendarEvent(
+  template: Omit<SeasonalEventDefinition, "trackId" | "trackName">,
+  options: {
+    periodId: string;
+    seasonLabel: string;
+    kind: ActiveSeasonalEvent["kind"];
+    decoration: ActiveSeasonalEvent["decoration"];
+    availabilityLabel?: string;
+  },
+): ActiveSeasonalEvent {
+  const route = getRoute(template.regionId);
+  return {
+    ...template,
+    trackId: route.track.id,
+    trackName: route.track.name,
+    ...options,
+  };
+}
+
+function getDatedEvent(now: Date): ActiveSeasonalEvent | null {
+  const date = formatLocalDate(now);
+  const nationalDay = NATIONAL_DAY_EVENTS.find(
+    (event) => now.getMonth() === event.month && now.getDate() === event.day,
+  );
+  if (nationalDay) {
+    const periodId = `calendar:${date}:${nationalDay.key}`;
+    return createCalendarEvent(
+      {
+        ...nationalDay,
+        description: nationalDay.description,
+        weather: "clear",
+        timeOfDay: "day",
+        condition: "win",
+        target: 1,
+      },
+      {
+        periodId,
+        seasonLabel: nationalDay.key === "victory-day" ? "ZAFER BAYRAMI" : "CUMHURİYET BAYRAMI",
+        kind: "national",
+        decoration: "national",
+      },
+    );
+  }
+
+  const holiday = BAYRAM_SCHEDULES.find(
+    (schedule) => date >= schedule.startDate && date <= schedule.endDate,
+  );
+  if (!holiday) return null;
+  return createCalendarEvent(
+    {
+      key: holiday.key,
+      title: "Bayram Yol Buluşması",
+      description: "Güneydoğu rotasında konvoy yarışını tamamla.",
+      regionId: "southeast",
+      modeId: "convoy",
+      weather: "clear",
+      timeOfDay: "day",
+      condition: "win",
+      target: 1,
+      reward: { gold: 520, experience: 320 },
+    },
+    {
+      periodId: `calendar:${holiday.startDate}:${holiday.key}`,
+      seasonLabel: holiday.label,
+      kind: "bayram",
+      decoration: "bayram",
+    },
+  );
+}
+
+function getMidnightEvent(now: Date): ActiveSeasonalEvent | null {
+  const hour = now.getHours();
+  if (hour < 22 && hour >= 2) return null;
+  const startDate = new Date(now);
+  if (hour < 2) startDate.setDate(startDate.getDate() - 1);
+  const date = formatLocalDate(startDate);
+  return createCalendarEvent(
+    {
+      key: "midnight",
+      title: "Gece Yarısı Yarışı",
+      description: "İstanbul'da gece koşullarında bir düello kazan.",
+      regionId: "istanbul",
+      modeId: "duel",
+      weather: "clear",
+      timeOfDay: "night",
+      condition: "win",
+      target: 1,
+      reward: { gold: 580, experience: 360 },
+    },
+    {
+      periodId: `calendar:${date}:midnight`,
+      seasonLabel: "GECE YARIŞI · 22.00–02.00",
+      kind: "midnight",
+      decoration: null,
+      availabilityLabel: "22.00–02.00",
+    },
+  );
+}
+
 export function getActiveSeasonalEvent(now = new Date()): ActiveSeasonalEvent {
+  const datedEvent = getDatedEvent(now);
+  if (datedEvent) return datedEvent;
+  const midnightEvent = getMidnightEvent(now);
+  if (midnightEvent) return midnightEvent;
+
   const month = now.getMonth();
   const season = SEASONS.find((item) => item.months.some((seasonMonth: number) => seasonMonth === month));
   if (!season) throw new Error("Bu tarih için sezon etkinliği tanımlanmamış.");
-  const route = REGION_TRACKS.find((item) => item.region.id === season.regionId);
-  if (!route) throw new Error(`Sezon etkinliği için ${season.regionId} pisti bulunamadı.`);
+  const route = getRoute(season.regionId);
   return {
     ...season,
     trackId: route.track.id,
     trackName: route.track.name,
     periodId: `${now.getFullYear()}-${season.key}`,
     seasonLabel: season.label,
+    kind: "seasonal",
+    decoration: null,
   };
+}
+
+export function getProgressEventByPeriodId(
+  periodId: string,
+): ActiveSeasonalEvent | null {
+  const seasonalMatch = /^(\d{4})-(winter|spring|summer|autumn)$/.exec(periodId);
+  if (seasonalMatch) {
+    const year = Number(seasonalMatch[1]);
+    const month = seasonalMatch[2] === "winter" ? 11 : seasonalMatch[2] === "spring" ? 2 : seasonalMatch[2] === "summer" ? 5 : 8;
+    const event = getActiveSeasonalEvent(new Date(year, month, 15, 12));
+    return event.kind === "seasonal" && event.periodId === periodId ? event : null;
+  }
+
+  const calendarMatch = /^calendar:(\d{4}-\d{2}-\d{2}):([a-z0-9-]+)$/.exec(periodId);
+  if (!calendarMatch) return null;
+  const [, date, key] = calendarMatch;
+  if (!date || !key) return null;
+
+  if (key === "midnight") {
+    const startDate = new Date(`${date}T23:00:00`);
+    const event = getMidnightEvent(startDate);
+    return event?.periodId === periodId ? event : null;
+  }
+
+  const eventDate = new Date(`${date}T12:00:00`);
+  if (!Number.isFinite(eventDate.getTime()) || formatLocalDate(eventDate) !== date) return null;
+  const event = getDatedEvent(eventDate);
+  return event?.periodId === periodId ? event : null;
 }

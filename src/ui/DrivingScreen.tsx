@@ -20,6 +20,7 @@ import {
   getCareerEventResultDialogue,
   isCareerEventUnlocked,
 } from "../data/career";
+import { getProgressEventByPeriodId } from "../data/progression";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import { palette } from "../constants/palette";
 import {
@@ -104,6 +105,8 @@ type DrivingTelemetry = {
   position: number;
   participantCount: number;
   nearMissSeconds: number;
+  shortcutPulseSeconds: number;
+  shortcutDistanceSavedMeters: number;
   modeHud: RaceModeHud;
 };
 
@@ -166,6 +169,8 @@ function readDrivingTelemetry(
     position: getPlayerRacePosition(motion, raceField),
     participantCount: raceField.racers.filter((racer) => !racer.eliminated).length + 1,
     nearMissSeconds: raceField.nearMissPulseSeconds,
+    shortcutPulseSeconds: motion.shortcutPulseSeconds,
+    shortcutDistanceSavedMeters: motion.shortcutDistanceSavedMeters,
     modeHud: getRaceModeHud(modeRuntime, motion, raceField),
   };
 }
@@ -212,6 +217,10 @@ export function DrivingScreen() {
   const careerBoss = useMemo(
     () => getCareerBoss(careerEvent?.bossId ?? undefined),
     [careerEvent?.bossId],
+  );
+  const raceEvent = useMemo(
+    () => routeParams.eventId ? getProgressEventByPeriodId(routeParams.eventId) : null,
+    [routeParams.eventId],
   );
   const raceTrack = useMemo(
     () => ({
@@ -545,50 +554,55 @@ export function DrivingScreen() {
         )
         .catch(() => setRaceStorageNotice("Düello ödülü kaydedilemedi; garaj kaydını kontrol et."));
     }
-    void recordRaceProgress({
-      id: `${track.id}:${Date.now()}`,
-      trackId: track.id,
-      regionId: region.id,
-      modeId: runtime.modeId,
-      weather: conditions.weather,
-      timeOfDay: conditions.timeOfDay,
-      won: runtime.outcome === "won",
-      raceTimeSeconds: Math.max(runtime.elapsedSeconds, 0.01),
-      bestLapTimeSeconds: telemetry.bestLapTimeSeconds,
-      driftScore: motionRef.current.driftScore,
-      damage: motionRef.current.damage,
-      position: telemetry.position,
-      participantCount: Math.max(telemetry.participantCount, telemetry.position),
-      nearMissCount: runtime.nearMissCount,
-      careerEventId: careerEvent?.id ?? null,
-      eventId: routeParams.eventId ?? null,
-    }).catch((error: unknown) => {
-      setRaceStorageNotice(
-        error instanceof Error
-          ? `Görev/başarım kaydı yapılamadı: ${error.message}`
-          : "Görev ve sıralama kaydı yapılamadı.",
-      );
-    });
-    void awardRaceReward(
-      calculateRaceReward({
-        won: runtime.outcome === "won",
-        driftScore: motionRef.current.driftScore,
-        damage: motionRef.current.damage,
-        position: telemetry.position,
-        participantCount: telemetry.participantCount,
-      }),
-    )
-      .then((reward) => {
+    void (async () => {
+      try {
+        await recordRaceProgress({
+          id: `${track.id}:${Date.now()}`,
+          trackId: track.id,
+          regionId: region.id,
+          modeId: runtime.modeId,
+          weather: conditions.weather,
+          timeOfDay: conditions.timeOfDay,
+          won: runtime.outcome === "won",
+          raceTimeSeconds: Math.max(runtime.elapsedSeconds, 0.01),
+          bestLapTimeSeconds: telemetry.bestLapTimeSeconds,
+          driftScore: motionRef.current.driftScore,
+          damage: motionRef.current.damage,
+          position: telemetry.position,
+          participantCount: Math.max(telemetry.participantCount, telemetry.position),
+          nearMissCount: runtime.nearMissCount,
+          careerEventId: careerEvent?.id ?? null,
+          eventId: routeParams.eventId ?? null,
+          shortcutIdsUsed: motionRef.current.shortcutIdsUsed,
+        });
+      } catch (error) {
+        setRaceStorageNotice(
+          error instanceof Error
+            ? `Görev/başarım kaydı yapılamadı: ${error.message}`
+            : "Görev ve sıralama kaydı yapılamadı.",
+        );
+      }
+
+      try {
+        const reward = await awardRaceReward(
+          calculateRaceReward({
+            won: runtime.outcome === "won",
+            driftScore: motionRef.current.driftScore,
+            damage: motionRef.current.damage,
+            position: telemetry.position,
+            participantCount: telemetry.participantCount,
+          }),
+        );
         setEconomyReward(reward);
         setEconomyRewardError(null);
-      })
-      .catch((error: unknown) => {
+      } catch (error) {
         setEconomyRewardError(
           error instanceof Error
             ? `Yarış ödülü kaydedilemedi: ${error.message}`
             : "Yarış ödülü kaydedilemedi.",
         );
-      });
+      }
+    })();
 
     if (careerEvent) {
       const won = runtime.outcome === "won";
@@ -866,6 +880,7 @@ export function DrivingScreen() {
         vehicle={vehicle}
         region={region}
         conditions={conditions}
+        eventDecoration={raceEvent?.decoration ?? null}
       />
       <View
         pointerEvents="none"
@@ -1083,6 +1098,15 @@ export function DrivingScreen() {
           )}
           <FpsCounter />
         </View>
+
+        {telemetry.shortcutPulseSeconds > 0 && (
+          <View pointerEvents="none" style={styles.shortcutToast}>
+            <Text style={styles.shortcutToastTitle}>GİZLİ KESTİRME BULUNDU</Text>
+            <Text style={styles.shortcutToastDetail}>
+              +{Math.round(telemetry.shortcutDistanceSavedMeters)} M İLERLEME · NİTRO DOLDU
+            </Text>
+          </View>
+        )}
 
         {(telemetry.lapPulseSeconds > 0 || telemetry.finished) && (
           <View style={styles.lapToast}>
@@ -1675,6 +1699,31 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 1,
     marginTop: 4,
+  },
+  shortcutToast: {
+    alignItems: "center",
+    alignSelf: "center",
+    backgroundColor: "rgba(11, 29, 39, 0.91)",
+    borderColor: "rgba(115, 229, 240, 0.68)",
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    position: "absolute",
+    top: "24%",
+  },
+  shortcutToastTitle: {
+    color: "#A5F6FF",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+  },
+  shortcutToastDetail: {
+    color: palette.cream,
+    fontSize: 8,
+    fontWeight: "800",
+    letterSpacing: 0.7,
+    marginTop: 3,
   },
   controlRow: {
     alignItems: "flex-end",

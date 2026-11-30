@@ -37,6 +37,10 @@ export type VehicleMotionState = {
   shiftCooldown: number;
   collisionCooldown: number;
   rampCooldown: number;
+  activeShortcutId: string | null;
+  shortcutPulseSeconds: number;
+  shortcutDistanceSavedMeters: number;
+  shortcutIdsUsed: string[];
   distanceAlongTrack: number;
   lateralOffset: number;
   lapTimeSeconds: number;
@@ -110,6 +114,10 @@ export function createVehicleMotion(
     shiftCooldown: 0,
     collisionCooldown: 0,
     rampCooldown: 0,
+    activeShortcutId: null,
+    shortcutPulseSeconds: 0,
+    shortcutDistanceSavedMeters: 0,
+    shortcutIdsUsed: [],
     distanceAlongTrack: 0,
     lateralOffset: 0,
     lapTimeSeconds: 0,

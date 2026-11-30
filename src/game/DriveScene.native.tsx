@@ -58,6 +58,53 @@ function createRoadRibbonGeometry(
   return geometry;
 }
 
+function createShortcutRibbonGeometry(
+  track: SplineTrack,
+  shortcut: SplineTrack["shortcuts"][number],
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const ribbonWidth = 1.15;
+  const laneOffset = shortcut.side * (track.roadWidth / 2 - 2.2);
+  const segments = Math.max(12, Math.ceil((shortcut.exitDistance - shortcut.entryDistance) / 5));
+
+  for (let index = 0; index <= segments; index += 1) {
+    const distance =
+      shortcut.entryDistance +
+      ((shortcut.exitDistance - shortcut.entryDistance) * index) / segments;
+    const point = sampleTrackAtDistance(track, distance);
+    for (const side of [-1, 1]) {
+      const offset = laneOffset + side * ribbonWidth / 2;
+      positions.push(point.x + point.normalX * offset, 0.035, point.z + point.normalZ * offset);
+    }
+  }
+
+  for (let index = 0; index < segments; index += 1) {
+    const start = index * 2;
+    indices.push(start, start + 2, start + 1, start + 1, start + 2, start + 3);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createFivePointStarGeometry(): THREE.ShapeGeometry {
+  const shape = new THREE.Shape();
+  for (let point = 0; point < 10; point += 1) {
+    const angle = -Math.PI / 2 + point * Math.PI / 5;
+    const radius = point % 2 === 0 ? 0.23 : 0.1;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    if (point === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  return new THREE.ShapeGeometry(shape);
+}
+
 function createBarrierGeometry(track: SplineTrack, side: -1 | 1): THREE.BufferGeometry {
   const roadHalfWidth = track.roadWidth / 2;
   const innerOffset = side * (roadHalfWidth + 0.55);
@@ -722,7 +769,8 @@ function TrackCourse({
   track,
   region,
   conditions,
-}: Pick<DriveSceneProps, "motionRef" | "track" | "region" | "conditions">) {
+  eventDecoration,
+}: Pick<DriveSceneProps, "motionRef" | "track" | "region" | "conditions" | "eventDecoration">) {
   const roadGeometry = useMemo(
     () => createRoadRibbonGeometry(track, -track.roadWidth / 2, track.roadWidth / 2, 0.008),
     [track],
@@ -737,7 +785,20 @@ function TrackCourse({
   );
   const leftBarrier = useMemo(() => createBarrierGeometry(track, -1), [track]);
   const rightBarrier = useMemo(() => createBarrierGeometry(track, 1), [track]);
+  const shortcutRibbons = useMemo(
+    () => track.shortcuts.map((shortcut) => createShortcutRibbonGeometry(track, shortcut)),
+    [track],
+  );
+  const flagStar = useMemo(createFivePointStarGeometry, []);
   const startLine = useMemo(() => sampleTrackAtDistance(track, 0), [track]);
+
+  useEffect(
+    () => () => {
+      shortcutRibbons.forEach((geometry) => geometry.dispose());
+      flagStar.dispose();
+    },
+    [flagStar, shortcutRibbons],
+  );
 
   return (
     <group>
@@ -782,6 +843,70 @@ function TrackCourse({
       <mesh geometry={rightBarrier} castShadow>
         <meshStandardMaterial color="#37404A" metalness={0.28} roughness={0.58} side={THREE.DoubleSide} />
       </mesh>
+      {shortcutRibbons.map((geometry, index) => (
+        <mesh key={track.shortcuts[index]?.id ?? index} geometry={geometry}>
+          <meshStandardMaterial
+            color="#C9A454"
+            emissive="#8F6923"
+            emissiveIntensity={0.2}
+            roughness={0.7}
+            transparent
+            opacity={0.42}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      ))}
+      {eventDecoration && track.checkpoints.map((checkpoint) => {
+        const point = sampleTrackAtDistance(track, checkpoint.distance);
+        return (
+          <group
+            key={`event-${checkpoint.label}`}
+            position={[point.x, 0, point.z]}
+            rotation={[0, point.heading, 0]}
+          >
+            {[-1, 1].map((side) => (
+              <group
+                key={side}
+                position={[side * (track.roadWidth / 2 + 3.2), 0, 0]}
+              >
+                <mesh position={[0, 2.1, 0]}>
+                  <cylinderGeometry args={[0.045, 0.045, 4.2, 6]} />
+                  <meshStandardMaterial color="#D9CBA9" metalness={0.25} />
+                </mesh>
+                <group position={[0, 3.45, 0]}>
+                  <mesh>
+                    <planeGeometry args={[2.35, 1.25]} />
+                    <meshBasicMaterial
+                      color={eventDecoration === "national" ? "#D52D3B" : "#B48A3B"}
+                      side={THREE.DoubleSide}
+                    />
+                  </mesh>
+                  {eventDecoration === "national" ? (
+                    <>
+                      <mesh position={[-0.34, 0, 0.012]}>
+                        <circleGeometry args={[0.31, 20]} />
+                        <meshBasicMaterial color="#FFF4E4" />
+                      </mesh>
+                      <mesh position={[-0.2, 0.045, 0.024]}>
+                        <circleGeometry args={[0.25, 20]} />
+                        <meshBasicMaterial color="#D52D3B" />
+                      </mesh>
+                      <mesh position={[0.34, 0, 0.035]} geometry={flagStar}>
+                        <meshBasicMaterial color="#FFF4E4" side={THREE.DoubleSide} />
+                      </mesh>
+                    </>
+                  ) : (
+                    <mesh position={[0, 0, 0.02]}>
+                      <boxGeometry args={[0.12, 0.92, 0.025]} />
+                      <meshBasicMaterial color="#F3D58A" />
+                    </mesh>
+                  )}
+                </group>
+              </group>
+            ))}
+          </group>
+        );
+      })}
       <mesh
         position={[startLine.x, 0.035, startLine.z]}
         rotation={[0, startLine.heading, 0]}
@@ -978,6 +1103,7 @@ function SceneContents(props: DriveSceneProps) {
         track={props.track}
         region={props.region}
         conditions={props.conditions}
+        eventDecoration={props.eventDecoration}
       />
       <RaceFieldScene raceFieldRef={props.raceFieldRef} track={props.track} />
       <TimeTrialGhost modeRuntimeRef={props.modeRuntimeRef} track={props.track} />

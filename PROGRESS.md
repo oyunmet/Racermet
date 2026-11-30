@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 11:32 Europe/Istanbul
-Genel durum: Aşama 14/14 tamamlandı – 14/14 tamamlandı (%100)
+Son güncelleme: 2026-11-30 14:06 Europe/Istanbul
+Genel durum: Aşama 14/14 tamamlandı – Aşama 13 takvim ve kestirme kapsamı tamamlandı
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -17,16 +17,15 @@ Genel durum: Aşama 14/14 tamamlandı – 14/14 tamamlandı (%100)
 | 10 | Hikâye, kariyer, patronlar, Türkiye haritası ve diyaloglar | Tamamlandı | 56 etkinlik, kayıt göçü ve Anka finali; TypeScript, web/Android paketleri ve akış senaryoları geçti |
 | 11 | Garaj, ekonomi, geliştirme ve mağaza | Tamamlandı | Yarış ödülleri, Altın/XP, alış-satış, dokuz parçada beş seviye yükseltme doğrulandı |
 | 12 | Ses, müzik, parçacık efektleri ve fotoğraf modu | Tamamlandı | TypeScript, Expo uyumluluğu, web önizlemesi ve Android JS paketi doğrulandı |
-| 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Tamamlandı | 58 başarım, günlük/haftalık görevler, giriş serisi, yerel sıralama ve dört mevsim etkinliği doğrulandı |
-| 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 15 regresyon testi; AI döngüsü optimizasyonu, adaptif çizim çözünürlüğü, erişilebilirlik, kurulum belgeleri ve Vercel uyumlu NPM kilidi doğrulandı |
+| 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Tamamlandı | Gece yarısı, Bayram ve ulusal gün etkinlikleri; 16 gizli kestirme |
+| 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 21 regresyon testi; Expo TypeScript kontrolü, Vercel uyumlu NPM kilidi ve web/native görselleri doğrulandı |
 
 ## Şu An Yapılan
-Vercel kurulum hatası giderildi: kilit dosyasındaki 626 paket adresi Replit iç sunucusu yerine HTTPS npmjs adreslerine yönlendirildi; paket sürümleri ve bütünlük kayıtları korunuyor. Kilit dosyası için taşınabilirlik regresyon testi eklendi. Sıradaki iş, eksik takvim etkinliklerini ve gizli kestirmeleri eklemek.
+Takvim etkinlikleri ve gizli kestirmeler uygulandı. Vercel kurulum hatasının kaynağı olan 626 Replit iç registry adresi önceki commit'te `registry.npmjs.org` adreslerine çevrilmişti; bu oturumda kilit dosyasıyla `npm ci` çalıştı, URL regresyon testi geçti ve yeni özelliklerin testleri eklendi.
 
 ## Sıradaki Adım
-1. Saat/tarih özel yarışlarını ve ulusal gün pist temalarını ekle.
-2. Farklı bölgelerde gizli kestirmeler ve keşif ipuçları oluştur.
-3. Etkinlik tarihleri, ödül tekilliği ve kestirme/tur ilerlemesini regresyon testleriyle doğrula.
+1. Expo Go'da yatay ekranı, sensörleri, GL sahnesini ve yeni pist flamalarını gerçek cihazda dene.
+2. Bayram tarihleri 2030 sonrasına yayımlanınca takvim tablosunu güncelle.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -93,14 +92,17 @@ Vercel kurulum hatası giderildi: kilit dosyasındaki 626 paket adresi Replit i�
 - Üç günlük ve üç haftalık görev, günlük giriş ödülü ve artan giriş serisi cihazda saklanır; tekrar giriş aynı gün ikinci ödül vermez.
 - Yarış bitişi günlük/haftalık görevleri, yarış istatistiklerini, 58 başarımı, etkinlik koşullarını ve pist başına yerel tur/drift sıralamasını günceller.
 - Başarım, görev ve etkinlik ödülleri tek seferlik makbuzlarla verilir; yerel sıralama son 100 yarış kaydını kullanır.
-- Dört mevsim için takvim etkinliği, koşula bağlı yarış ve yerel ödül akışı; sekiz bölgede gizli başarım ipuçları görev merkezinde gösterilir.
-- Aşama 13 senaryoları: görev sayısı ve kararlılığı, 58 başarım, günlük giriş serisi, yinelenen yarış kaydının engellenmesi, etkinlik tamamlama ve tek seferlik ödül doğrulandı.
+- Dört mevsim etkinliği yanında yerel saate bağlı 22.00–02.00 Gece Yarısı Yarışı, her yıl 30 Ağustos ve 29 Ekim ulusal gün yarışları ve Diyanet'in 2026–2030 Bayram tarihlerini kapsayan etkinlikler.
+- Cumhuriyet/Zafer günü yarışlarında kırmızı-beyaz bayraklı pist flamaları; Bayram rotalarında sade kırmızı-altın yol süsleri gösterilir.
+- 16 pistin her birinde iç şeritten tetiklenen gizli kestirme: 60 Hz yarış ilerlemesi hızlanır, nitro dolar; ilk keşifte 100 Altın/60 XP bir kez verilir.
+- Yarış merkezinde ilk tamamlama sonrasında açılan bölgesel kestirme ipuçları ve keşif kayıtları.
+- Aşama 13 senaryoları: görev sayısı ve kararlılığı, 58 başarım, günlük giriş serisi, yinelenen yarış kaydının engellenmesi, mevsim/takvim etkinlikleri, Bayram tarih aralıkları, ödül tekilliği ve kestirme keşif/kazancı doğrulandı.
 - Aşama 13 doğrulaması: strict TypeScript, Expo bağımlılık uyumluluğu, web ve Android dışa aktarımları, Replit web önizlemesi ve tarayıcı konsolu kontrol edildi.
-- Aşama 14 için 15 Node.js regresyon testi eklendi; fizik, AI/trafik, tur sayacı, kariyer/oyuncu kaydı, eski kayıt göçü, ekonomi ve ödül eşikleri kapsanıyor.
+- Aşama 14 için 21 Node.js regresyon testi eklendi; fizik, AI/trafik, tur sayacı, kariyer/oyuncu kaydı, eski kayıt göçü, ekonomi, takvim etkinlikleri ve gizli kestirmeler kapsanıyor.
 - AI/trafik simülasyonunda kare başına yinelenen dizi birleştirme, filtreleme ve sıralama kaldırıldı; native 3B çizim çözünürlüğü uzun süre düşük FPS'de azaltılıp toparlanınca geri yükseltiliyor.
 - Ses sessize alma ve fotoğraf filtresi kontrolleri ekran okuyucu durum/etiketleriyle tamamlandı.
 - README.md kurulum, Expo Go, tüm oyun sistemleri, kontroller, test komutları ve doğrulanmamış cihaz özellikleriyle güncellendi.
-- Aşama 14 doğrulaması: 15/15 test, strict TypeScript, Expo uyumluluk kontrolü, web/Android dışa aktarımları, Replit görev merkezi ve sürüş önizlemeleri, LSP ve tarayıcı konsolu kontrol edildi.
+- Aşama 14 doğrulaması: 21/21 test ve strict TypeScript geçti. Önceki Vercel kilit düzeltmesiyle 626 paket doğrudan HTTPS npm adresinden `npm ci` ile kuruldu; taşınabilirlik regresyon testi geçti.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
@@ -108,8 +110,7 @@ Vercel kurulum hatası giderildi: kilit dosyasındaki 626 paket adresi Replit i�
 - Native fotoğraf kaydı, GL sahne yakalama izinleri ve ses oynatımı gerçek cihazda doğrulanmadı.
 - Web önizlemesi 3B yerine etkileşimli 2B sürüş fallback'i gösterir.
 - Uygulama içi grafik kalite, haptik, özel kontrol hassasiyeti/ölü bölge, renk körlüğü paleti, büyük yazı anahtarı ve dil seçimi henüz yok; README'de sınırlar açıkça belgelenmiştir.
-- Mevcut etkinlik kataloğu dört mevsim yarışını içerir; belirli saatlerde Gece Yarısı Yarışı, Bayram tarih aralıkları ve Cumhuriyet/Zafer Günü pist süslemeleri henüz eklenmedi.
-- Gizli başarımlar ve düello aracı mevcut; gizli pist kestirmeleri ile bölgeye özel sürprizler henüz eklenmedi.
+- Diyanet'in tarih tablosu Bayram etkinlikleri için 2026–2030 aralığında tanımlı; 2030 sonrasının tarihleri eklenmedi.
 
 ## Mimari Kararlar
 - Expo SDK 58.1.0, React Native 0.88.1 ve React 19.3.0: güncel Expo 58 uyumlu temel.
@@ -155,6 +156,7 @@ Vercel kurulum hatası giderildi: kilit dosyasındaki 626 paket adresi Replit i�
 | `src/ui/GarageScreen.tsx` | Araç mağazası, önizleme, kozmetik ve parça geliştirmeleri |
 | `src/ui/RaceOverlays.tsx` | Yarış sonucu, ekonomi ödülü ve sürücü seviyesi bildirimi |
 | `src/data/progression.ts` | Günlük/haftalık görevler, 58 başarım ve mevsim etkinliği kataloğu |
+| `src/game/track/splineTrack.ts` | Spline pist geometrisi ve gizli kestirme tanımları |
 | `src/store/playerProgress.ts` | Günlük giriş, yarış istatistikleri, görev/başarım ilerlemesi ve yerel sonuç geçmişi |
 | `src/ui/ProgressHubScreen.tsx` | Görev, başarım, yerel sıralama ve etkinlik ekranları |
 | `tests/` | Fizik, AI, tur, ilerleme kayıtları, ekonomi ve kariyer için regresyon testleri |
@@ -210,3 +212,5 @@ Vercel kurulum hatası giderildi: kilit dosyasındaki 626 paket adresi Replit i�
 - 2026-11-30 – Aşama 13 tamamlandı; görev, günlük giriş serisi, 58 başarım, yerel sıralama ve mevsim etkinlikleri senaryolarla doğrulandı; TypeScript, Expo uyumluluğu, web/Android dışa aktarımları ve Replit önizlemesi geçti.
 - 2026-11-30 – Aşama 14 tamamlandı; 15 regresyon testi, AI döngüsü optimizasyonu, adaptif native çizim çözünürlüğü, erişilebilir kontrol etiketleri ve güncel README doğrulandı; TypeScript, Expo, web ve Android kontrolleri geçti.
 - 2026-11-30 – Vercel npm install hatasının nedeni olan 626 Replit iç registry adresi taşınabilir HTTPS npm adreslerine çevrildi; sürüm/integrity değerleri korundu ve kilit dosyası testi eklendi.
+- 2026-11-30 – Yerel saatli Gece Yarısı Yarışı, 2026–2030 Bayram rotaları ve 30 Ağustos/29 Ekim süslemeleri eklendi; tarih aralıkları Diyanet takviminden doğrulandı.
+- 2026-11-30 – 16 pistte iç çizgi kestirmeleri, nitro/ilerleme bonusu, tek seferlik keşif ödülü ve rota ipuçları eklendi; 21 regresyon testi ve strict TypeScript kontrolü geçti.

@@ -10,6 +10,14 @@ export const ISTANBUL_BOGAZ_GECESI = createSplineTrack({
   checkpointLabels: ["KÖPRÜ KULESİ", "KIYI VIRAJI", "SURLAR"],
   wetSurfaceSections: [{ startFraction: 0.38, endFraction: 0.54, surface: "wet-asphalt" }],
   rampFractions: [0.7],
+  shortcut: {
+    id: "istanbul-1-hidden-route",
+    title: "Gizli kestirme",
+    hint: "Köprü ayağındaki servis şeridinin iç çizgisini ara.",
+    entryFraction: 0.27,
+    exitFraction: 0.36,
+    side: -1,
+  },
   controlPoints: [
     { x: 0, z: 0 },
     { x: 0, z: -80 },

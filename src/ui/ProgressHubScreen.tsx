@@ -551,8 +551,11 @@ function EventsPanel({
           <Text style={styles.eventTitle}>{activeEvent.title}</Text>
           <Text style={styles.eventDescription}>{activeEvent.description}</Text>
           <Text style={styles.eventMeta}>
-            {`${trackName} · ${modeName} · ${activeEvent.weather.toLocaleUpperCase("tr-TR")}`}
+            {`${trackName} · ${modeName} · ${activeEvent.weather.toLocaleUpperCase("tr-TR")} · ${activeEvent.timeOfDay.toLocaleUpperCase("tr-TR")}`}
           </Text>
+          {activeEvent.availabilityLabel && (
+            <Text style={styles.eventMeta}>YEREL SAAT · {activeEvent.availabilityLabel}</Text>
+          )}
           <Text style={styles.rewardMeta}>
             ÖDÜL · +{formatGold(activeEvent.reward.gold)} ALTIN · +{formatGold(activeEvent.reward.experience)} XP
           </Text>
@@ -592,14 +595,35 @@ function EventsPanel({
         </View>
       )}
       <View style={styles.secretCard}>
-        <Text style={styles.secretTitle}>
-          {progress.stats.regionIds.length >= 8 ? "GİZLİ BAŞARIMLAR AÇIK" : "GİZLİ İÇERİK"}
-        </Text>
+        <Text style={styles.secretTitle}>ANADOLU'NUN GİZLİ KESTİRMELERİ</Text>
         <Text style={styles.secretDescription}>
-          {progress.stats.regionIds.length >= 8
-            ? "Anadolu'nun sekiz bölgesinde de yarıştın. Başarımlar sekmesindeki gizli kayıtlar açıldı."
-            : `Sekiz bölgenin tamamında yarışarak gizli kayıtların ipuçlarını ortaya çıkar. Şu ana kadar ${progress.stats.regionIds.length} bölge keşfedildi.`}
+          {progress.discoveredShortcutIds.length}/{REGION_TRACKS.reduce(
+            (total, route) => total + route.track.shortcuts.length,
+            0,
+          )} rota bulundu · Bir pisti en az bir kez tamamla; kestirme ipucu açılır.
         </Text>
+        <View style={styles.shortcutList}>
+          {REGION_TRACKS.flatMap((route) =>
+            route.track.shortcuts.map((shortcut) => {
+              const discovered = progress.discoveredShortcutIds.includes(shortcut.id);
+              const routeVisited = progress.stats.trackIds.includes(route.track.id);
+              return (
+                <View key={shortcut.id} style={styles.shortcutCard}>
+                  <Text style={styles.shortcutTrack}>
+                    {route.region.name} · {route.track.name.split("·").at(-1)?.trim()}
+                  </Text>
+                  <Text style={styles.shortcutHint}>
+                    {discovered
+                      ? "KEŞFEDİLDİ · +100 ALTIN"
+                      : routeVisited
+                        ? shortcut.hint
+                        : "İpucu için bu rotayı önce tamamla."}
+                  </Text>
+                </View>
+              );
+            }),
+          )}
+        </View>
       </View>
     </View>
   );
@@ -1116,6 +1140,33 @@ const styles = StyleSheet.create({
     color: "#AEB9C8",
     fontSize: 8,
     lineHeight: 13,
+    marginTop: 5,
+  },
+  shortcutList: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 7,
+    marginTop: 10,
+  },
+  shortcutCard: {
+    backgroundColor: "rgba(255,255,255,0.035)",
+    borderColor: "rgba(168,179,200,0.14)",
+    borderRadius: 9,
+    borderWidth: 1,
+    flexBasis: "48%",
+    flexGrow: 1,
+    minWidth: 180,
+    padding: 9,
+  },
+  shortcutTrack: {
+    color: palette.cream,
+    fontSize: 8,
+    fontWeight: "800",
+  },
+  shortcutHint: {
+    color: "#AEB9C8",
+    fontSize: 7,
+    lineHeight: 11,
     marginTop: 5,
   },
   actionButton: {

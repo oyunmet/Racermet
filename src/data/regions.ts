@@ -214,6 +214,41 @@ const ROUTE_LAYOUTS: Record<string, [string, string]> = {
   ankara: ["city", "coast"],
 };
 
+const SHORTCUT_HINTS: Record<string, [string, string]> = {
+  istanbul: [
+    "Köprü ayağındaki servis şeridinin iç çizgisini ara.",
+    "Surların kıyı tarafındaki dar geçidi dene.",
+  ],
+  cappadocia: [
+    "Vadi tünelinde kayanın yakınındaki iç çizgiyi tut.",
+    "Balon seyir noktasına çıkan kısa yolu bul.",
+  ],
+  aegean: [
+    "Zeytinliğe bakan kıyı virajında iç tarafta kal.",
+    "Taş evlerin arkasındaki dar geçidi keşfet.",
+  ],
+  pamukkale: [
+    "Traverten kıvrımında beyaz taşların yakınına yönel.",
+    "Antik duvarın yanındaki kısa çizgiyi dene.",
+  ],
+  "black-sea": [
+    "Sisli yayla virajında dağ tarafındaki çizgiyi izle.",
+    "Taş köprü çıkışında dere tarafına yaklaş.",
+  ],
+  "eastern-anatolia": [
+    "Göl kıyısındaki buzlu virajın açık tarafını bul.",
+    "Zirve geçidinde kayalığa yakın çizgiyi tut.",
+  ],
+  southeast: [
+    "Çarşı çıkışındaki kemerin yanından geç.",
+    "Taş evlerin arasındaki kısa bağlantıyı ara.",
+  ],
+  ankara: [
+    "Köprülü kavşakta alt geçide yakın çizgiyi seç.",
+    "Çevre yolu birleşimindeki iç şeridi keşfet.",
+  ],
+};
+
 function transformRoute(
   shape: Array<[number, number]>,
   region: RegionProfile,
@@ -241,7 +276,8 @@ function createRegionalTrack(
   const shape = layout ? ROUTE_SHAPES[layout] : undefined;
   const routeName = ROUTE_NAMES[region.id]?.[routeIndex];
   const routeDescription = ROUTE_DESCRIPTIONS[region.id]?.[routeIndex];
-  if (!shape || !routeName || !routeDescription) {
+  const shortcutHints = SHORTCUT_HINTS[region.id];
+  if (!shape || !routeName || !routeDescription || !shortcutHints) {
     throw new Error(`Region route ${id} is missing its track layout.`);
   }
   return createSplineTrack({
@@ -260,6 +296,14 @@ function createRegionalTrack(
       },
     ],
     rampFractions: region.id === "cappadocia" || routeIndex === 1 ? [0.7] : [],
+    shortcut: {
+      id: `${id}-hidden-route`,
+      title: "Gizli kestirme",
+      hint: shortcutHints[routeIndex]!,
+      entryFraction: routeIndex === 0 ? 0.32 : 0.5,
+      exitFraction: routeIndex === 0 ? 0.405 : 0.585,
+      side: (regionIndex + routeIndex) % 2 === 0 ? -1 : 1,
+    },
     controlPoints: transformRoute(shape, region, regionIndex, routeIndex),
   });
 }
