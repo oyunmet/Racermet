@@ -96,6 +96,7 @@ const racerCabinGeometry = createVehicleProfileGeometry([
 type ScenicKind =
   | "city"
   | "house"
+  | "park"
   | "tree"
   | "olive"
   | "rock"
@@ -103,6 +104,21 @@ type ScenicKind =
   | "mountain"
   | "terrace"
   | "stone-town";
+
+const SCENIC_TONES: Record<ScenicKind, readonly string[]> = {
+  city: ["#273445", "#37404B", "#49454B", "#24333D"],
+  house: ["#D6BE99", "#CFB49A", "#C8C2A5", "#B99778"],
+  park: ["#4F8053", "#648B58", "#567A4A", "#78965F"],
+  tree: ["#315A43", "#3B694A", "#526E45", "#294C3C"],
+  olive: ["#526647", "#6A704A", "#768158", "#435940"],
+  rock: ["#766A55", "#8E795E", "#6D7669", "#A18A6C"],
+  chimney: ["#B9855C", "#A56D4F", "#D4A77B", "#946248"],
+  mountain: ["#526B75", "#667C82", "#7B8986", "#415C69"],
+  terrace: ["#E6E2D5", "#C8D5D3", "#F2EEE4", "#B7CBCB"],
+  "stone-town": ["#A17F5A", "#B69369", "#8F7154", "#C0A17A"],
+};
+const ISTANBUL_CITY_TONES = ["#78858A", "#9B9587", "#B3A58F", "#71838B"];
+const ISTANBUL_TREE_TONES = ["#4F825C", "#6F985E", "#93A85F", "#3C6C4A"];
 
 type ScenicItem = {
   id: string;
@@ -115,14 +131,14 @@ type ScenicItem = {
   tone: string;
 };
 
-function createFacadeTexture() {
+function createFacadeTexture(night: boolean) {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
   canvas.height = 1024;
   const context = canvas.getContext("2d");
   if (!context) return null;
-  context.fillStyle = "#394653";
+  context.fillStyle = night ? "#394653" : "#89999D";
   context.fillRect(0, 0, canvas.width, canvas.height);
   let seed = 8321;
   const columns = 12;
@@ -134,8 +150,12 @@ function createFacadeTexture() {
       seed = (seed * 1664525 + 1013904223) >>> 0;
       const lit = (seed & 7) < 3;
       context.fillStyle = lit
-        ? (seed & 16) ? "rgba(241, 200, 124, 0.78)" : "rgba(161, 197, 209, 0.52)"
-        : "rgba(13, 22, 30, 0.48)";
+        ? night
+          ? (seed & 16) ? "rgba(241, 200, 124, 0.9)" : "rgba(161, 197, 209, 0.68)"
+          : "rgba(218, 228, 220, 0.82)"
+        : night
+          ? "rgba(13, 22, 30, 0.48)"
+          : "rgba(34, 48, 50, 0.46)";
       const inset = 12 + (seed % 8);
       context.fillRect(
         column * cellWidth + inset,
@@ -330,27 +350,27 @@ function createScenery(track: DriveSceneProps["track"], theme: string): ScenicIt
   const items: ScenicItem[] = [];
   const cityTheme = theme === "istanbul" || theme === "ankara";
   const istanbulTheme = theme === "istanbul";
-  const sampleStep = cityTheme ? 8 : 7;
+  const sampleStep = 7;
   for (let index = 0; index < track.samples.length; index += sampleStep) {
     const point = track.samples[index];
     if (!point) continue;
     for (const side of [-1, 1] as const) {
       const seed = (index * 73 + (side > 0 ? 37 : 11)) % 997;
-      const offset = cityTheme
+      const roadsideOffset = cityTheme
         ? istanbulTheme
           ? 7 + (seed % 9)
           : 30 + (seed % 20)
         : (seed % 15) + 8;
-      const x = point.x + point.normalX * side * (track.roadWidth / 2 + offset);
-      const z = point.z + point.normalZ * side * (track.roadWidth / 2 + offset);
       let kind: ScenicKind;
       if (theme === "istanbul" || theme === "ankara") {
         kind = istanbulTheme
-          ? seed % 3 === 0
-            ? "tree"
-            : seed % 7 === 0
-              ? "house"
-              : "city"
+          ? seed % 19 === 0
+            ? "park"
+            : seed % 3 === 0
+              ? "tree"
+              : seed % 7 === 0
+                ? "house"
+                : "city"
           : seed % 5 === 0
             ? "tree"
             : "city";
@@ -361,45 +381,37 @@ function createScenery(track: DriveSceneProps["track"], theme: string): ScenicIt
       else if (theme === "eastern-mountains") kind = seed % 3 === 0 ? "tree" : "mountain";
       else if (theme === "southeast") kind = "stone-town";
       else kind = seed % 3 === 0 ? "olive" : "rock";
-      const tones =
-        kind === "city"
-          ? istanbulTheme
-            ? ["#78858A", "#9B9587", "#B3A58F", "#71838B"]
-            : ["#273445", "#37404B", "#49454B", "#24333D"]
-          : kind === "house"
-            ? ["#D6BE99", "#CFB49A", "#C8C2A5", "#B99778"]
-          : kind === "tree"
-            ? istanbulTheme
-              ? ["#4F825C", "#6F985E", "#93A85F", "#3C6C4A"]
-              : ["#315A43", "#3B694A", "#526E45", "#294C3C"]
-            : kind === "olive"
-              ? ["#526647", "#6A704A", "#768158", "#435940"]
-              : kind === "mountain"
-                ? ["#526B75", "#667C82", "#7B8986", "#415C69"]
-                : kind === "chimney"
-                  ? ["#B9855C", "#A56D4F", "#D4A77B", "#946248"]
-                  : kind === "terrace"
-                    ? ["#E6E2D5", "#C8D5D3", "#F2EEE4", "#B7CBCB"]
-                    : kind === "stone-town"
-                      ? ["#A17F5A", "#B69369", "#8F7154", "#C0A17A"]
-                      : ["#766A55", "#8E795E", "#6D7669", "#A18A6C"];
+      const offset = kind === "park" ? 19 + (seed % 10) : roadsideOffset;
+      const x = point.x + point.normalX * side * (track.roadWidth / 2 + offset);
+      const z = point.z + point.normalZ * side * (track.roadWidth / 2 + offset);
+      const tones = kind === "city"
+        ? istanbulTheme ? ISTANBUL_CITY_TONES : SCENIC_TONES.city
+        : kind === "tree" && istanbulTheme
+          ? ISTANBUL_TREE_TONES
+          : SCENIC_TONES[kind];
+      const scale = kind === "city"
+        ? istanbulTheme
+          ? 0.68 + (seed % 5) * 0.09
+          : 0.42 + (seed % 5) * 0.06
+        : kind === "house"
+          ? 0.78 + (seed % 4) * 0.08
+          : kind === "park"
+            ? 1.1 + (seed % 3) * 0.12
+            : 0.72 + (seed % 8) * 0.12;
+      const height = kind === "city"
+        ? (istanbulTheme ? 8 : 6) + (seed % 16)
+        : kind === "house"
+          ? 5 + (seed % 5)
+          : kind === "park"
+            ? 16 + (seed % 5)
+            : 6 + (seed % 20);
       items.push({
         id: `${index}-${side}`,
         kind,
         x,
         z,
-        scale: kind === "city"
-          ? istanbulTheme
-            ? 0.56 + (seed % 5) * 0.07
-            : 0.42 + (seed % 5) * 0.06
-          : kind === "house"
-            ? 0.78 + (seed % 4) * 0.08
-            : 0.72 + (seed % 8) * 0.12,
-        height: kind === "city"
-          ? 6 + (seed % 13)
-          : kind === "house"
-            ? 5 + (seed % 5)
-            : 6 + (seed % 20),
+        scale,
+        height,
         rotation: (seed % 628) / 100,
         tone: tones[seed % tones.length] ?? tones[0]!,
       });
@@ -543,6 +555,10 @@ function buildScenicLayers(items: ScenicItem[]): ScenicLayerDefinition[] {
     }
     layer.items.push({ ...transform, color: transform.color ?? item.tone });
   };
+  const worldPosition = (item: ScenicItem, localX: number, localZ: number) => ({
+    x: item.x + localX * Math.cos(item.rotation) + localZ * Math.sin(item.rotation),
+    z: item.z - localX * Math.sin(item.rotation) + localZ * Math.cos(item.rotation),
+  });
   for (const item of items) {
     const { x, z, height, scale, rotation } = item;
     if (item.kind === "city") {
@@ -563,14 +579,70 @@ function buildScenicLayers(items: ScenicItem[]): ScenicLayerDefinition[] {
         sx: width * 0.72 * scale, sy: 3.6 * scale, sz: depth * 0.72 * scale,
         rotation, color: "#9C5C45",
       });
+      for (const windowX of [-1, 1]) {
+        const window = worldPosition(item, windowX * width * 0.22 * scale, -depth * 0.5 * scale - 0.06);
+        add("house-windows", sceneryGeometry.box, { roughness: 0.3, metalness: 0.08 }, item, {
+          ...window, y: height * 0.62 * scale, sx: 1.05 * scale, sy: 1.15 * scale, sz: 0.08,
+          rotation, color: "#BDD4D6",
+        });
+      }
+      const door = worldPosition(item, 0, -depth * 0.5 * scale - 0.07);
+      add("house-doors", sceneryGeometry.box, { roughness: 0.8 }, item, {
+        ...door, y: height * 0.25 * scale, sx: 1.05 * scale, sy: 2.3 * scale, sz: 0.1,
+        rotation, color: "#775642",
+      });
+    } else if (item.kind === "park") {
+      add("park-lawns", sceneryGeometry.box, { roughness: 0.98 }, item, {
+        x, y: 0.05, z, sx: 25 * scale, sy: 0.1, sz: 22 * scale, rotation,
+      });
+      const path = worldPosition(item, 0, 1.1 * scale);
+      add("park-paths", sceneryGeometry.box, { roughness: 0.9 }, item, {
+        ...path, y: 0.12, sx: 3.1 * scale, sy: 0.08, sz: 19 * scale,
+        rotation, color: "#C2B99F",
+      });
+      for (const [index, localX, localZ] of [
+        [0, -7, -6],
+        [1, 7, -5],
+        [2, -7, 7],
+      ] as const) {
+        const tree = worldPosition(item, localX * scale, localZ * scale);
+        add("park-trunks", sceneryGeometry.cylinder, { roughness: 1 }, item, {
+          ...tree, y: 2.05 * scale, sx: 0.28 * scale, sy: 4.1 * scale, sz: 0.28 * scale,
+          rotation, color: "#604B37",
+        });
+        add("park-canopies", sceneryGeometry.sphere, { roughness: 0.94 }, item, {
+          ...tree, y: 4.75 * scale, sx: 2.15 * scale, sy: 2.1 * scale, sz: 2.05 * scale,
+          rotation, color: index % 2 ? "#497A4E" : "#5F8B55",
+        });
+      }
+      const bench = worldPosition(item, 3.4 * scale, 1.1 * scale);
+      add("park-benches", sceneryGeometry.box, { roughness: 0.76 }, item, {
+        ...bench, y: 0.52 * scale, sx: 2.2 * scale, sy: 0.16 * scale, sz: 0.58 * scale,
+        rotation, color: "#785C43",
+      });
+      add("park-bench-legs", sceneryGeometry.box, { roughness: 0.72, metalness: 0.16 }, item, {
+        ...bench, y: 0.25 * scale, sx: 1.9 * scale, sy: 0.48 * scale, sz: 0.12 * scale,
+        rotation, color: "#454B47",
+      });
     } else if (item.kind === "tree" || item.kind === "olive") {
       const olive = item.kind === "olive";
       add("trunks", sceneryGeometry.cylinder, { roughness: 1 }, item, {
         x, y: (olive ? 2 : 2.7) * scale, z, sx: (olive ? 0.36 : 0.48) * scale, sy: (olive ? 4 : 5.4) * scale, sz: (olive ? 0.36 : 0.48) * scale, rotation,
       });
-      add("crowns", olive ? sceneryGeometry.sphere : sceneryGeometry.cone, { roughness: 0.94 }, item, {
-        x, y: (olive ? 5 : 6.5) * scale, z, sx: (olive ? 3.8 : 3.2) * scale, sy: (olive ? 2.7 : 5.6) * scale, sz: (olive ? 3.2 : 3.2) * scale, rotation,
+      add("crowns", sceneryGeometry.sphere, { roughness: 0.94 }, item, {
+        x, y: (olive ? 5 : 6.3) * scale, z,
+        sx: (olive ? 3.8 : 3.3) * scale, sy: (olive ? 2.7 : 2.8) * scale, sz: (olive ? 3.2 : 3.2) * scale,
+        rotation,
       });
+      if (!olive) {
+        for (const [localX, localZ] of [[-1.65, 0.2], [1.55, -0.35]] as const) {
+          const canopy = worldPosition(item, localX * scale, localZ * scale);
+          add("canopy-lobes", sceneryGeometry.sphere, { roughness: 0.96 }, item, {
+            ...canopy, y: 5.5 * scale, sx: 2.15 * scale, sy: 2.05 * scale, sz: 2.1 * scale,
+            rotation, color: item.tone,
+          });
+        }
+      }
     } else if (item.kind === "rock") {
       add("rocks", sceneryGeometry.rock, { roughness: 1 }, item, {
         x, y: (height / 2) * scale, z, sx: height * 0.62 * scale, sy: height * scale, sz: height * 0.55 * scale, rotation,
@@ -602,14 +674,14 @@ function buildScenicLayers(items: ScenicItem[]): ScenicLayerDefinition[] {
 function ScenicLayer({ layer, night }: { layer: ScenicLayerDefinition; night: boolean }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const map = useMemo(
-    () => layer.id === "city" && night ? createFacadeTexture() : null,
+    () => layer.id === "city" ? createFacadeTexture(night) : null,
     [layer.id, night],
   );
   const material = useMemo(
     () => new THREE.MeshStandardMaterial({
       color: "#FFFFFF",
       ...(map ? { map } : {}),
-      ...(layer.id === "city" && map ? { emissiveMap: map } : {}),
+      ...(layer.id === "city" && map && night ? { emissiveMap: map } : {}),
       emissive: layer.id === "city" && night ? "#6B5531" : "#000000",
       emissiveIntensity: layer.id === "city" && night ? 0.16 : 0,
       roughness: layer.material.roughness,
@@ -1786,6 +1858,8 @@ function FollowCamera(props: DriveSceneProps) {
   const viewport = useThree((state) => state.size);
   const desired = useMemo(() => new THREE.Vector3(), []);
   const target = useMemo(() => new THREE.Vector3(), []);
+  const desiredTarget = useMemo(() => new THREE.Vector3(), []);
+  const initialized = useRef(false);
   useFrame((_, delta) => {
     const motion = props.motionRef.current;
     const { x, z, heading } = motion;
@@ -1802,11 +1876,17 @@ function FollowCamera(props: DriveSceneProps) {
     const offsetZ = Math.cos(heading) * localZ - Math.sin(heading) * props.photoCamera.side;
     desired.set(x + offsetX, (isHood ? 1.65 : height) + props.photoCamera.height, z + offsetZ);
     const lookDistance = isHood ? 13 : 4.8 + speedRatio * 1.6;
-    target.set(
+    desiredTarget.set(
       x - Math.sin(heading) * lookDistance + Math.cos(heading) * props.photoCamera.side,
       0.72 + props.photoCamera.height,
       z - Math.cos(heading) * lookDistance - Math.sin(heading) * props.photoCamera.side,
     );
+    if (!initialized.current) {
+      target.copy(desiredTarget);
+      initialized.current = true;
+    } else {
+      target.lerp(desiredTarget, 1 - Math.exp(-delta * 8));
+    }
     if (camera instanceof THREE.PerspectiveCamera) {
       camera.fov = THREE.MathUtils.clamp(
         (viewport.height > viewport.width ? 72 : 57) / props.photoCamera.zoom +
@@ -1817,7 +1897,7 @@ function FollowCamera(props: DriveSceneProps) {
       );
       camera.updateProjectionMatrix();
     }
-    camera.position.lerp(desired, 1 - Math.exp(-delta * 5.4));
+    camera.position.lerp(desired, 1 - Math.exp(-delta * 6));
     camera.lookAt(target);
     const lean = -motion.steeringInput * 0.025 + motion.bodyRoll * 0.15;
     camera.rotation.z = THREE.MathUtils.damp(camera.rotation.z, lean, 4.2, delta);

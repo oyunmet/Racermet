@@ -620,24 +620,39 @@ function RegionalScenery({
   track,
   region,
 }: Pick<DriveSceneProps, "track" | "region">) {
+  const city = region.theme === "istanbul" || region.theme === "ankara";
   const landmarks = useMemo(
-    () =>
-      Array.from({ length: 16 }, (_, index) => {
+    () => {
+      const count = city ? 40 : 16;
+      return Array.from({ length: count }, (_, index) => {
         const point = sampleTrackAtDistance(
           track,
-          (track.length * (index + 0.5)) / 16,
+          (track.length * (index + 0.5)) / count,
         );
         const side = index % 2 === 0 ? -1 : 1;
-        const offset = side * (track.roadWidth / 2 + 14 + (index % 3) * 8);
+        const kind = city
+          ? index % 11 === 0
+            ? "park"
+            : index % 4 === 0
+              ? "tree"
+              : index % 6 === 0
+                ? "house"
+                : "city"
+          : "landmark";
+        const roadsideDistance = track.roadWidth / 2 + 12 + (index % 3) * 5;
+        const offset =
+          side * (roadsideDistance + (kind === "park" ? 6 : 0));
         return {
           id: `${track.id}-landmark-${index}`,
           x: point.x + point.normalX * offset,
           z: point.z + point.normalZ * offset,
-          scale: 0.8 + (index % 4) * 0.16,
+          scale: city ? 0.72 + (index % 4) * 0.13 : 0.8 + (index % 4) * 0.16,
           variant: index % 3,
+          kind,
         };
-      }),
-    [track],
+      });
+    },
+    [city, track],
   );
 
   return (
@@ -648,7 +663,92 @@ function RegionalScenery({
           position={[landmark.x, 0, landmark.z]}
           scale={landmark.scale}
         >
-          {region.theme === "cappadocia" ? (
+          {landmark.kind === "park" ? (
+            <group>
+              <mesh position={[0, 0.1, 0]} receiveShadow>
+                <boxGeometry args={[17, 0.2, 15]} />
+                <meshStandardMaterial color="#587B50" roughness={0.98} />
+              </mesh>
+              <mesh position={[0, 0.22, 0]}>
+                <boxGeometry args={[2.2, 0.04, 13]} />
+                <meshStandardMaterial color="#C4B99F" roughness={0.9} />
+              </mesh>
+              {[-1, 1].map((side) => (
+                <group key={side} position={[side * 5.2, 0, side * 2.1]}>
+                  <mesh position={[0, 1.75, 0]}>
+                    <cylinderGeometry args={[0.24, 0.32, 3.5, 7]} />
+                    <meshStandardMaterial color="#604B37" roughness={1} />
+                  </mesh>
+                  <mesh position={[0, 4.25, 0]}>
+                    <sphereGeometry args={[1.85, 9, 7]} />
+                    <meshStandardMaterial color={side < 0 ? "#47774D" : "#638B58"} roughness={0.94} />
+                  </mesh>
+                </group>
+              ))}
+              <mesh position={[3.2, 0.54, 0]}>
+                <boxGeometry args={[2.1, 0.16, 0.55]} />
+                <meshStandardMaterial color="#795C42" roughness={0.8} />
+              </mesh>
+              <mesh position={[3.2, 0.26, 0]}>
+                <boxGeometry args={[1.9, 0.4, 0.12]} />
+                <meshStandardMaterial color="#454B47" metalness={0.16} roughness={0.72} />
+              </mesh>
+            </group>
+          ) : landmark.kind === "tree" ? (
+            <>
+              <mesh position={[0, 2.2, 0]}>
+                <cylinderGeometry args={[0.24, 0.34, 4.4, 7]} />
+                <meshStandardMaterial color="#604B37" roughness={1} />
+              </mesh>
+              {[-1, 0, 1].map((side) => (
+                <mesh key={side} position={[side * 1.35, 5.2 + (side === 0 ? 0.35 : 0), 0]}>
+                  <sphereGeometry args={[1.8, 9, 7]} />
+                  <meshStandardMaterial color={side === 0 ? "#4D8054" : "#638B59"} roughness={0.94} />
+                </mesh>
+              ))}
+            </>
+          ) : landmark.kind === "house" ? (
+            <>
+              <mesh position={[0, 2.65, 0]} castShadow>
+                <boxGeometry args={[7.4, 5.3, 6.5]} />
+                <meshStandardMaterial color="#D5C09D" roughness={0.92} />
+              </mesh>
+              <mesh position={[0, 5.55, 0]}>
+                <coneGeometry args={[5.1, 2.1, 4]} />
+                <meshStandardMaterial color="#A35E48" roughness={0.9} />
+              </mesh>
+              {[-1, 1].map((side) => (
+                <mesh key={side} position={[side * 1.55, 3.35, -3.3]}>
+                  <boxGeometry args={[1.1, 1.15, 0.1]} />
+                  <meshStandardMaterial color="#9FC5CD" metalness={0.12} roughness={0.28} />
+                </mesh>
+              ))}
+              <mesh position={[0, 1.15, -3.32]}>
+                <boxGeometry args={[1.05, 2.3, 0.12]} />
+                <meshStandardMaterial color="#76543C" roughness={0.8} />
+              </mesh>
+            </>
+          ) : landmark.kind === "city" ? (
+            <group>
+              <mesh position={[0, 5 + landmark.variant, 0]} castShadow>
+                <boxGeometry args={[8 + landmark.variant, 10 + landmark.variant * 2, 7]} />
+                <meshStandardMaterial
+                  color={landmark.variant === 1 ? "#89918D" : "#727E83"}
+                  roughness={0.86}
+                />
+              </mesh>
+              {[-2.2, 0, 2.2].map((x) => (
+                <mesh key={x} position={[x, 4 + landmark.variant, -3.56]}>
+                  <boxGeometry args={[1.1, 1.35, 0.06]} />
+                  <meshStandardMaterial color="#A9C7C9" metalness={0.12} roughness={0.3} />
+                </mesh>
+              ))}
+              <mesh position={[0, 10 + landmark.variant * 2, 0]}>
+                <boxGeometry args={[6.7, 0.28, 5.8]} />
+                <meshStandardMaterial color="#B28A4D" metalness={0.28} roughness={0.5} />
+              </mesh>
+            </group>
+          ) : region.theme === "cappadocia" ? (
             <>
               <mesh position={[0, 5, 0]} castShadow>
                 <coneGeometry args={[3.4 + landmark.variant, 10 + landmark.variant, 5]} />
@@ -1056,9 +1156,17 @@ function FollowCamera({
   const { camera } = useThree();
   const desiredPosition = useMemo(() => new THREE.Vector3(), []);
   const target = useMemo(() => new THREE.Vector3(), []);
+  const desiredTarget = useMemo(() => new THREE.Vector3(), []);
+  const initialized = useRef(false);
 
   useFrame((_, delta) => {
-    const { x, z, heading } = motionRef.current;
+    const motion = motionRef.current;
+    const { x, z, heading } = motion;
+    const speedRatio = THREE.MathUtils.clamp(
+      motion.speedMps / Math.max(motion.tuning.maxSpeedMps, 1),
+      0,
+      1,
+    );
     const isHood = cameraMode === "hood";
     const distance = (cameraMode === "wide" ? 14 : 9.6) / photoCamera.zoom;
     const height = (cameraMode === "wide" ? 7.2 : 4) + photoCamera.height;
@@ -1069,16 +1177,26 @@ function FollowCamera({
     const sideX = Math.cos(heading) * photoCamera.side;
     const sideZ = -Math.sin(heading) * photoCamera.side;
     desiredPosition.set(x + offsetX + sideX, localY, z + offsetZ + sideZ);
-    target.set(
+    desiredTarget.set(
       x - Math.sin(heading) * (isHood ? 11 : 4.8) + sideX - Math.sin(heading) * photoCamera.lookAhead,
       (isHood ? 1.38 : 0.72) + photoCamera.height,
       z - Math.cos(heading) * (isHood ? 11 : 4.8) + sideZ - Math.cos(heading) * photoCamera.lookAhead,
     );
+    if (!initialized.current) {
+      target.copy(desiredTarget);
+      initialized.current = true;
+    } else {
+      target.lerp(desiredTarget, 1 - Math.exp(-delta * 8));
+    }
     if (camera instanceof THREE.PerspectiveCamera) {
-      camera.fov = THREE.MathUtils.clamp(54 / photoCamera.zoom, 32, 76);
+      camera.fov = THREE.MathUtils.clamp(
+        (54 + speedRatio * 7 + (motion.nitroActive ? 5 : 0)) / photoCamera.zoom,
+        32,
+        78,
+      );
       camera.updateProjectionMatrix();
     }
-    camera.position.lerp(desiredPosition, 1 - Math.exp(-delta * 5.5));
+    camera.position.lerp(desiredPosition, 1 - Math.exp(-delta * 6));
     camera.lookAt(target);
   });
 

@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 (Europe/Istanbul)
-Genel durum: Aşama 14/14 tamamlandı – mobil sürüş kontrolleri ve İstanbul çevresi iyileştirildi
+Son güncelleme: 2026-12-01 (Europe/Istanbul)
+Genel durum: Aşama 14/14 tamamlandı – 3B yol çevresi ve kamera akıcılığı güçlendirildi
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -21,10 +21,10 @@ Genel durum: Aşama 14/14 tamamlandı – mobil sürüş kontrolleri ve İstanbu
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 23 regresyon testi; özel GLB araç, 3B web sahnesi ve Expo/Android/web paketleri doğrulandı |
 
 ## Şu An Yapılan
-Mobil yatay sürüşte yön tuşları, sürüklemeli ve bırakınca merkeze dönen joystick ile değiştirildi. Gaz ve fren sağ altta dikey, birbirinden ayrı düğmeler; nitro ve el freni ekranın alt orta bölümünde. HUD yardımı sürüş alanından kaldırıldı. İstanbul'da evler, şehir blokları ve ağaçlar yol kenarına yaklaştırıldı. Gazın pisti ileri yönde ilerlettiği ve analog direksiyonun merkeze döndüğü testlerle doğrulandı.
+Web ve native sürüş sahnelerinde çevre nesneleri sıklaştırıldı. İstanbul rotasına cephe pencereli şehir blokları, kapı ve pencereli evler, yürüyüş yolu ve bankları olan küçük parklar, daha doğal taçlı ağaçlar eklendi. Her iki sürüş kamerasının hedefi yumuşatıldı; native kamerada hız ve nitroya göre görüş açısı da genişliyor. Web önizlemesi, Android paketi, TypeScript ve 34 regresyon testi doğrulandı.
 
 ## Sıradaki Adım
-1. Yeni joystick ve pedal basılı-tutma davranışını gerçek iPhone Safari'de doğrula; bu ortamda fiziksel cihaz testi yapılamadı.
+1. Yeni 3B çevreyi ve kamera takibini gerçek telefonda doğrula; bu ortamda fiziksel cihaz testi yapılamadı.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -111,6 +111,8 @@ Mobil yatay sürüşte yön tuşları, sürüklemeli ve bırakınca merkeze dön
 - TULPAR için harici model kullanmadan 26 birleştirilmiş PBR mesh, 9 materyal ve tekerlek pivotları içeren GLB üretildi; Python kaynak oluşturucusu ve varlık doğrulama testi eklendi.
 - Web sahnesi performansı için çevre nesneleri ve rakip araçlar instanced mesh ile çiziliyor; çizim ölçeği düşük kare hızında adaptif olarak düşüyor.
 - Kullanıcı geri bildirimi sonrası İstanbul başlangıç koşulları gündüze alındı, prosedürel bina yüzeyi ve ufuk düzenlendi, mobil ana/kariyer/sürüş ekranları yeniden akıtıldı; geri sayımda sürüş kontrollerinin kilitli olduğu açıkça belirtiliyor. 23 regresyon testi ve TypeScript kontrolü geçti.
+- İstanbul ve Ankara sürüş sahnelerinde yol kenarı şehir dokusu yoğunlaştırıldı; İstanbul'da pencereli cepheler, evler ve banklı yürüyüş yolları olan parklar, doğal taçlı ağaçlar çiziliyor. Native sürüş sahnesinde de şehir çevresi 40 bölgesel nesneyle dolduruldu.
+- Web ve native takip kameralarında bakış hedefi yumuşatıldı; native görüş açısı hız ve nitroya göre genişliyor.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
@@ -229,3 +231,4 @@ Mobil yatay sürüşte yön tuşları, sürüklemeli ve bırakınca merkeze dön
 - 2026-11-30 – Yarış pisti merkez çizgisi 3.159 km'lik kesintisiz bir halkaya yenilendi; 16 rotada örnekleme, viraj yarıçapı, kesişim ve yol açıklığı test edildi; üstten debug ekranı görüntülendi.
 - 2026-11-30 – Direksiyon girdisi yumuşatıldı ve hız arttıkça tekerlek açısı azaltıldı; 0–100 km/sa hızlanma, 200+ km/sa azami hız, %35 nitro rezervi, geri vites, 32/32 regresyon testi, strict TypeScript, web dışa aktarımı ve iki yarış ekranı görüntüsü doğrulandı.
 - 2026-11-30 – Mobil direksiyon butonları analog joystick ile değiştirildi; gaz/fren etkileşimi ve HUD çakışmaları düzeltildi, İstanbul'da yol kenarı ev/ağaç/şehir yoğunluğu artırıldı; TypeScript ve 34/34 test geçti, Replit web önizlemesi açıldı.
+- 2026-12-01 – Şehir rotalarına pencereli cepheler, evler, küçük parklar ve daha doğal ağaçlar eklendi; web/native kamera takibi yumuşatıldı. TypeScript, 34/34 test, Android dışa aktarımı ve web önizlemesi geçti.
