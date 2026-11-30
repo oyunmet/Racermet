@@ -3,6 +3,7 @@ import { Suspense, useEffect, useMemo, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import type { DriveSceneProps } from "./driveSceneTypes";
 import { stepRaceField } from "./ai/raceField";
@@ -20,6 +21,74 @@ const sceneryGeometry = {
   rock: new THREE.DodecahedronGeometry(1, 1),
   sphere: new THREE.IcosahedronGeometry(1, 2),
 };
+
+type VehicleProfileSection = {
+  z: number;
+  width: number;
+  bottom: number;
+  shoulder: number;
+  roof: number;
+};
+
+function createVehicleProfileGeometry(sections: VehicleProfileSection[]) {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const ringSize = 8;
+
+  for (const section of sections) {
+    const { width, bottom, shoulder, roof, z } = section;
+    const ring: [number, number][] = [
+      [-width * 0.82, bottom],
+      [width * 0.82, bottom],
+      [width, shoulder],
+      [width * 0.94, roof],
+      [width * 0.68, roof + 0.035],
+      [-width * 0.68, roof + 0.035],
+      [-width * 0.94, roof],
+      [-width, shoulder],
+    ];
+    for (const [x, y] of ring) positions.push(x, y, z);
+  }
+
+  for (let section = 0; section < sections.length - 1; section += 1) {
+    for (let point = 0; point < ringSize; point += 1) {
+      const nextPoint = (point + 1) % ringSize;
+      const a = section * ringSize + point;
+      const b = section * ringSize + nextPoint;
+      const c = (section + 1) * ringSize + nextPoint;
+      const d = (section + 1) * ringSize + point;
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  for (let point = 1; point < ringSize - 1; point += 1) {
+    indices.push(0, point + 1, point);
+    const last = (sections.length - 1) * ringSize;
+    indices.push(last, last + point, last + point + 1);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+const racerBodyGeometry = createVehicleProfileGeometry([
+  { z: -2.03, width: 0.64, bottom: -0.26, shoulder: -0.14, roof: -0.04 },
+  { z: -1.72, width: 0.82, bottom: -0.28, shoulder: 0.02, roof: 0.15 },
+  { z: -1.1, width: 0.91, bottom: -0.29, shoulder: 0.12, roof: 0.2 },
+  { z: 0.72, width: 0.91, bottom: -0.29, shoulder: 0.12, roof: 0.2 },
+  { z: 1.48, width: 0.82, bottom: -0.27, shoulder: 0.04, roof: 0.14 },
+  { z: 2.03, width: 0.66, bottom: -0.23, shoulder: -0.12, roof: -0.02 },
+]);
+
+const racerCabinGeometry = createVehicleProfileGeometry([
+  { z: -0.88, width: 0.54, bottom: -0.2, shoulder: 0.02, roof: 0.25 },
+  { z: -0.58, width: 0.6, bottom: -0.18, shoulder: 0.2, roof: 0.36 },
+  { z: 0.47, width: 0.57, bottom: -0.18, shoulder: 0.18, roof: 0.34 },
+  { z: 0.91, width: 0.45, bottom: -0.2, shoulder: 0.04, roof: 0.22 },
+]);
 
 type ScenicKind =
   | "city"
@@ -446,8 +515,8 @@ function ScenicLayer({ layer }: { layer: ScenicLayerDefinition }) {
   const material = useMemo(
     () => new THREE.MeshStandardMaterial({
       color: "#FFFFFF",
-      map: map ?? undefined,
-      emissiveMap: layer.id === "city" ? map ?? undefined : undefined,
+      ...(map ? { map } : {}),
+      ...(layer.id === "city" && map ? { emissiveMap: map } : {}),
       emissive: layer.id === "city" ? "#6B5531" : "#000000",
       emissiveIntensity: layer.id === "city" ? 0.24 : 0,
       roughness: layer.material.roughness,
@@ -980,12 +1049,6 @@ type FieldCarEntry = {
 
 function InstancedRaceField(props: DriveSceneProps) {
   const entries = useMemo<FieldCarEntry[]>(() => [
-    ...props.raceFieldRef.current.racers.map((racer) => ({
-      source: "racer" as const,
-      id: racer.id,
-      color: racer.color,
-      scale: 0.94,
-    })),
     ...props.raceFieldRef.current.traffic.map((vehicle) => ({
       source: "traffic" as const,
       id: vehicle.id,
@@ -1002,6 +1065,7 @@ function InstancedRaceField(props: DriveSceneProps) {
   const alloys = useRef<THREE.InstancedMesh>(null);
   const headlights = useRef<THREE.InstancedMesh>(null);
   const taillights = useRef<THREE.InstancedMesh>(null);
+  const spoilers = useRef<THREE.InstancedMesh>(null);
   const bodyMaterial = useMemo(
     () => new THREE.MeshPhysicalMaterial({
       color: "#FFFFFF",
@@ -1055,14 +1119,17 @@ function InstancedRaceField(props: DriveSceneProps) {
       const color = new THREE.Color(entry.color);
       body.current?.setColorAt(index, color);
       cabin.current?.setColorAt(index, color);
+      spoilers.current?.setColorAt(index, color);
     });
     if (body.current?.instanceColor) body.current.instanceColor.needsUpdate = true;
     if (cabin.current?.instanceColor) cabin.current.instanceColor.needsUpdate = true;
+    if (spoilers.current?.instanceColor) spoilers.current.instanceColor.needsUpdate = true;
   }, [entries]);
 
   useFrame((_, delta) => {
     if (!body.current || !cabin.current || !frontGlass.current || !rearGlass.current ||
-      !tires.current || !alloys.current || !headlights.current || !taillights.current) return;
+      !tires.current || !alloys.current || !headlights.current || !taillights.current ||
+      !spoilers.current) return;
     const apply = (
       mesh: THREE.InstancedMesh,
       index: number,
@@ -1111,22 +1178,146 @@ function InstancedRaceField(props: DriveSceneProps) {
         localOffset.set(side * 0.60, 0.70, 2.04);
         apply(taillights.current!, lightIndex, origin, rootRotation, localOffset, scale);
       }
+      localOffset.set(0, 1.25, 1.73);
+      apply(spoilers.current!, index, origin, rootRotation, localOffset, scale);
     });
-    for (const mesh of [body.current, cabin.current, frontGlass.current, rearGlass.current, tires.current, alloys.current, headlights.current, taillights.current]) {
+    for (const mesh of [body.current, cabin.current, frontGlass.current, rearGlass.current, tires.current, alloys.current, headlights.current, taillights.current, spoilers.current]) {
       mesh.instanceMatrix.needsUpdate = true;
     }
   });
   const count = entries.length;
   return (
     <group>
-      <instancedMesh ref={body} args={[new THREE.BoxGeometry(1.83, 0.56, 4.04, 2, 1, 5), bodyMaterial, count]} castShadow />
-      <instancedMesh ref={cabin} args={[new THREE.BoxGeometry(1.34, 0.55, 1.72, 2, 1, 3), bodyMaterial, count]} castShadow />
+      <instancedMesh ref={body} args={[racerBodyGeometry, bodyMaterial, count]} castShadow />
+      <instancedMesh ref={cabin} args={[racerCabinGeometry, bodyMaterial, count]} castShadow />
       <instancedMesh ref={frontGlass} args={[new THREE.BoxGeometry(1.18, 0.42, 0.075), glassMaterial, count]} />
       <instancedMesh ref={rearGlass} args={[new THREE.BoxGeometry(1.14, 0.36, 0.075), glassMaterial, count]} />
       <instancedMesh ref={tires} args={[new THREE.CylinderGeometry(0.34, 0.34, 0.19, 18), tireMaterial, count * 4]} />
       <instancedMesh ref={alloys} args={[new THREE.CylinderGeometry(0.2, 0.2, 0.035, 16), alloyMaterial, count * 4]} />
       <instancedMesh ref={headlights} args={[new THREE.BoxGeometry(0.40, 0.09, 0.055), headlightMaterial, count * 2]} />
       <instancedMesh ref={taillights} args={[new THREE.BoxGeometry(0.42, 0.09, 0.055), taillightMaterial, count * 2]} />
+      <instancedMesh ref={spoilers} args={[new THREE.BoxGeometry(1.72, 0.075, 0.2), bodyMaterial, count]} castShadow />
+    </group>
+  );
+}
+
+type DetailedRacerEntry = {
+  id: string;
+  color: string;
+  scale: number;
+};
+
+type MergedVehiclePart = {
+  id: string;
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+  paint: boolean;
+};
+
+function DetailedRacerField(props: DriveSceneProps) {
+  const gltf = useLoader(GLTFLoader, MODEL_URL);
+  const entries = useMemo<DetailedRacerEntry[]>(
+    () => props.raceFieldRef.current.racers.map((racer) => ({
+      id: racer.id,
+      color: racer.color,
+      scale: 0.94,
+    })),
+    [props.raceFieldRef, props.raceFieldRef.current],
+  );
+  const parts = useMemo<MergedVehiclePart[]>(() => {
+    const root = gltf.scene;
+    root.updateMatrixWorld(true);
+    const rootInverse = root.matrixWorld.clone().invert();
+    const buckets = new Map<string, {
+      sourceMaterial: THREE.Material;
+      geometries: THREE.BufferGeometry[];
+    }>();
+
+    root.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const sourceMaterial = Array.isArray(object.material)
+        ? object.material[0]
+        : object.material;
+      if (!sourceMaterial) return;
+      const materialId = sourceMaterial.name || sourceMaterial.uuid;
+      let bucket = buckets.get(materialId);
+      if (!bucket) {
+        bucket = { sourceMaterial, geometries: [] };
+        buckets.set(materialId, bucket);
+      }
+      const geometry = object.geometry.clone();
+      geometry.applyMatrix4(rootInverse.clone().multiply(object.matrixWorld));
+      bucket.geometries.push(geometry);
+    });
+
+    return [...buckets.entries()].map(([id, bucket]) => {
+      const geometry = mergeGeometries(bucket.geometries, false);
+      bucket.geometries.forEach((item) => item.dispose());
+      if (!geometry) {
+        throw new Error(`Could not combine the ${bucket.sourceMaterial.name} vehicle parts.`);
+      }
+      const paint = bucket.sourceMaterial.name.toLowerCase().includes("paint");
+      const material = bucket.sourceMaterial.clone();
+      if (
+        paint &&
+        (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshPhysicalMaterial)
+      ) {
+        material.color.set("#FFFFFF");
+        material.metalness = 0.84;
+        material.roughness = 0.22;
+      }
+      return { id, geometry, material, paint };
+    });
+  }, [gltf.scene]);
+  const meshes = useRef<Array<THREE.InstancedMesh | null>>([]);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const white = useMemo(() => new THREE.Color("#FFFFFF"), []);
+
+  useEffect(() => {
+    parts.forEach((part, partIndex) => {
+      const mesh = meshes.current[partIndex];
+      if (!mesh) return;
+      entries.forEach((entry, index) => {
+        mesh.setColorAt(index, part.paint ? new THREE.Color(entry.color) : white);
+      });
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    });
+  }, [entries, parts, white]);
+
+  useEffect(() => () => {
+    parts.forEach((part) => {
+      part.geometry.dispose();
+      part.material.dispose();
+    });
+  }, [parts]);
+
+  useFrame(() => {
+    if (!entries.length) return;
+    entries.forEach((entry, index) => {
+      const pose = readTrackedCarPose(props, "racer", entry.id);
+      dummy.position.set(pose.x, 0.02, pose.z);
+      dummy.rotation.set(0, pose.heading, 0);
+      dummy.scale.setScalar(pose.visible ? entry.scale : 0);
+      dummy.updateMatrix();
+      meshes.current.forEach((mesh) => mesh?.setMatrixAt(index, dummy.matrix));
+    });
+    meshes.current.forEach((mesh) => {
+      if (mesh) mesh.instanceMatrix.needsUpdate = true;
+    });
+  });
+
+  return (
+    <group>
+      {parts.map((part, index) => (
+        <instancedMesh
+          key={part.id}
+          ref={(mesh) => { meshes.current[index] = mesh; }}
+          args={[part.geometry, part.material, entries.length]}
+          castShadow
+          receiveShadow
+        />
+      ))}
     </group>
   );
 }
@@ -1148,6 +1339,7 @@ function RaceCar({
   const model = useMemo(() => cloneCarScene(gltf.scene, color, source === "ghost"), [color, gltf.scene, source]);
   const car = useRef<THREE.Group>(null);
   const nitroEffect = useRef<THREE.Group>(null);
+  const nitroClock = useRef(0);
   const wheels = useMemo(() => {
     const nodes: THREE.Object3D[] = [];
     model.traverse((object) => {
@@ -1157,6 +1349,7 @@ function RaceCar({
   }, [model]);
   useFrame((_, delta) => {
     if (!car.current) return;
+    nitroClock.current += delta * 22;
     let x = 0;
     let z = 0;
     let heading = 0;
@@ -1172,7 +1365,13 @@ function RaceCar({
       y += motion.height + motion.suspensionOffset;
       car.current.rotation.z = -getSteeringInput(props.controlsRef.current) * 0.04 + motion.bodyRoll;
       car.current.rotation.x = motion.bodyPitch + (motion.airborne ? -motion.verticalSpeed * 0.012 : 0);
-      if (nitroEffect.current) nitroEffect.current.visible = motion.nitroActive;
+      if (nitroEffect.current) {
+        nitroEffect.current.visible = motion.nitroActive;
+        if (motion.nitroActive) {
+          const pulse = 1 + Math.sin(nitroClock.current) * 0.08;
+          nitroEffect.current.scale.set(pulse, 0.94 + pulse * 0.08, pulse);
+        }
+      }
     } else if (source === "racer") {
       const racer = props.raceFieldRef.current.racers.find((entry) => entry.id === id);
       if (!racer || racer.eliminated) {
@@ -1218,42 +1417,161 @@ function RaceCar({
     <group ref={car}>
       <primitive object={model} />
       {source === "player" && (
-        <group ref={nitroEffect} position={[0, 0.2, 1.58]} visible={false}>
-          <mesh rotation={[Math.PI, 0, 0]}>
-            <coneGeometry args={[0.2, 1.15, 12]} />
-            <meshBasicMaterial color="#35C8FF" transparent opacity={0.9} />
-          </mesh>
-          <pointLight color="#21BFFF" intensity={2.4} distance={5} />
+        <group ref={nitroEffect} position={[0, 0.22, 1.55]} visible={false}>
+          {[-0.43, 0.43].map((side) => (
+            <group key={side} position={[side, 0, 0]}>
+              <mesh rotation={[Math.PI / 2, 0, 0]}>
+                <coneGeometry args={[0.19, 1.7, 10]} />
+                <meshBasicMaterial
+                  color="#FF54D9"
+                  transparent
+                  opacity={0.42}
+                  blending={THREE.AdditiveBlending}
+                  depthWrite={false}
+                />
+              </mesh>
+              <mesh rotation={[Math.PI / 2, 0, 0]}>
+                <coneGeometry args={[0.095, 1.1, 10]} />
+                <meshBasicMaterial
+                  color="#BDF8FF"
+                  transparent
+                  opacity={0.96}
+                  blending={THREE.AdditiveBlending}
+                  depthWrite={false}
+                />
+              </mesh>
+            </group>
+          ))}
+          <pointLight position={[0, 0.12, 0.3]} color="#35C8FF" intensity={3.2} distance={7} />
         </group>
       )}
     </group>
   );
 }
 
+type NitroTrailParticle = {
+  position: THREE.Vector3;
+  velocity: THREE.Vector3;
+  life: number;
+  lifetime: number;
+};
+
+function NitroTrail({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const particleCount = 56;
+  const particles = useMemo<NitroTrailParticle[]>(
+    () => Array.from({ length: particleCount }, () => ({
+      position: new THREE.Vector3(),
+      velocity: new THREE.Vector3(),
+      life: 0,
+      lifetime: 0.38,
+    })),
+    [],
+  );
+  const geometry = useMemo(() => new THREE.SphereGeometry(1, 7, 5), []);
+  const material = useMemo(
+    () => new THREE.MeshBasicMaterial({
+      color: "#FFFFFF",
+      transparent: true,
+      opacity: 0.82,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+    [],
+  );
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const magenta = useMemo(() => new THREE.Color("#FF4FCE"), []);
+  const cyan = useMemo(() => new THREE.Color("#8CEBFF"), []);
+  const cursor = useRef(0);
+  const seed = useRef(17);
+  const emitTimer = useRef(0);
+
+  useEffect(() => {
+    if (!mesh.current) return;
+    for (let index = 0; index < particleCount; index += 1) {
+      mesh.current.setColorAt(index, index % 2 === 0 ? magenta : cyan);
+    }
+    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
+    return () => {
+      geometry.dispose();
+      material.dispose();
+    };
+  }, [cyan, geometry, magenta, material]);
+
+  useFrame((_, delta) => {
+    const trail = mesh.current;
+    if (!trail) return;
+    const motion = motionRef.current;
+    const step = Math.min(delta, 0.06);
+    const random = () => {
+      seed.current += 1;
+      const value = Math.sin(seed.current * 127.1) * 43758.5453;
+      return value - Math.floor(value);
+    };
+
+    if (motion.nitroActive) {
+      emitTimer.current += step;
+      while (emitTimer.current >= 0.032) {
+        emitTimer.current -= 0.032;
+        const particle = particles[cursor.current];
+        cursor.current = (cursor.current + 1) % particleCount;
+        if (!particle) continue;
+        const side = (random() - 0.5) * 0.9;
+        const rearX = Math.sin(motion.heading);
+        const rearZ = Math.cos(motion.heading);
+        const rightX = Math.cos(motion.heading);
+        const rightZ = -Math.sin(motion.heading);
+        particle.position.set(
+          motion.x + rearX * 1.72 + rightX * side,
+          motion.height + 0.32 + random() * 0.28,
+          motion.z + rearZ * 1.72 + rightZ * side,
+        );
+        const drift = (random() - 0.5) * 2.4;
+        const tailSpeed = 9 + motion.speedMps * 0.12;
+        particle.velocity.set(
+          rearX * tailSpeed + rightX * drift,
+          0.2 + random() * 0.8,
+          rearZ * tailSpeed + rightZ * drift,
+        );
+        particle.lifetime = 0.3 + random() * 0.18;
+        particle.life = particle.lifetime;
+      }
+    } else {
+      emitTimer.current = 0;
+    }
+
+    particles.forEach((particle, index) => {
+      if (particle.life > 0) {
+        particle.life = Math.max(0, particle.life - step);
+        particle.position.addScaledVector(particle.velocity, step);
+        particle.velocity.multiplyScalar(0.985);
+      }
+      const intensity = particle.life / particle.lifetime;
+      dummy.position.copy(particle.position);
+      dummy.scale.setScalar(particle.life > 0 ? 0.2 * intensity : 0);
+      dummy.updateMatrix();
+      trail.setMatrixAt(index, dummy.matrix);
+    });
+    trail.visible = motion.nitroActive || particles.some((particle) => particle.life > 0);
+    trail.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh
+      ref={mesh}
+      args={[geometry, material, particleCount]}
+      frustumCulled={false}
+      renderOrder={2}
+    />
+  );
+}
+
 function RaceFieldCars(props: DriveSceneProps) {
   return (
     <group>
-      {props.raceFieldRef.current.racers.map((racer) => (
-        <RaceCar
-          key={racer.id}
-          props={props}
-          source="racer"
-          id={racer.id}
-          color={racer.color}
-          scale={0.94}
-        />
-      ))}
-      {props.raceFieldRef.current.traffic.map((vehicle) => (
-        <RaceCar
-          key={vehicle.id}
-          props={props}
-          source="traffic"
-          id={vehicle.id}
-          color={vehicle.color}
-          scale={vehicle.kind === "truck" ? 1.12 : vehicle.kind === "minibus" ? 1.02 : 0.9}
-        />
-      ))}
-      <RaceCar props={props} source="ghost" color="#79DCEB" scale={1.01} />
+      <DetailedRacerField {...props} />
+      <InstancedRaceField {...props} />
     </group>
   );
 }
@@ -1263,26 +1581,38 @@ function FollowCamera(props: DriveSceneProps) {
   const desired = useMemo(() => new THREE.Vector3(), []);
   const target = useMemo(() => new THREE.Vector3(), []);
   useFrame((_, delta) => {
-    const { x, z, heading } = props.motionRef.current;
+    const motion = props.motionRef.current;
+    const { x, z, heading } = motion;
+    const speedRatio = THREE.MathUtils.clamp(
+      motion.speedMps / Math.max(props.vehicle.maxSpeedMps, 1),
+      0,
+      1,
+    );
     const isHood = props.cameraMode === "hood";
     const distance = (props.cameraMode === "wide" ? 14.8 : 8.9) / props.photoCamera.zoom;
     const height = (props.cameraMode === "wide" ? 7.2 : 3.65) + props.photoCamera.height;
     const localZ = isHood ? -0.28 : distance;
-    const offsetX = -Math.sin(heading) * localZ + Math.cos(heading) * props.photoCamera.side;
+    const offsetX = Math.sin(heading) * localZ + Math.cos(heading) * props.photoCamera.side;
     const offsetZ = Math.cos(heading) * localZ - Math.sin(heading) * props.photoCamera.side;
     desired.set(x + offsetX, (isHood ? 1.65 : height) + props.photoCamera.height, z + offsetZ);
-    const lookDistance = isHood ? 13 : 6.5;
+    const lookDistance = isHood ? 13 : 6.5 + speedRatio * 1.8;
     target.set(
       x - Math.sin(heading) * lookDistance + Math.cos(heading) * props.photoCamera.side,
       0.72 + props.photoCamera.height,
       z - Math.cos(heading) * lookDistance - Math.sin(heading) * props.photoCamera.side,
     );
     if (camera instanceof THREE.PerspectiveCamera) {
-      camera.fov = THREE.MathUtils.clamp(57 / props.photoCamera.zoom, 35, 78);
+      camera.fov = THREE.MathUtils.clamp(
+        57 / props.photoCamera.zoom + speedRatio * 6 + (motion.nitroActive ? 7 : 0),
+        35,
+        82,
+      );
       camera.updateProjectionMatrix();
     }
     camera.position.lerp(desired, 1 - Math.exp(-delta * 5.4));
     camera.lookAt(target);
+    const lean = -getSteeringInput(props.controlsRef.current) * 0.025 + motion.bodyRoll * 0.15;
+    camera.rotation.z = THREE.MathUtils.damp(camera.rotation.z, lean, 4.2, delta);
   });
   return null;
 }
@@ -1339,15 +1669,21 @@ function AdaptiveResolution() {
   const setDpr = useThree((state) => state.setDpr);
   const averageFrameSeconds = useRef(1 / 60);
   const elapsed = useRef(0);
-  const currentScale = useRef(1);
-  useEffect(() => setDpr(1), [setDpr]);
+  const currentScale = useRef(0.72);
+  useEffect(() => setDpr(0.72), [setDpr]);
   useFrame((_, delta) => {
     if (delta <= 0 || delta > 0.25) return;
     averageFrameSeconds.current += (delta - averageFrameSeconds.current) * 0.08;
     elapsed.current += delta;
     if (elapsed.current < 2.5) return;
     elapsed.current = 0;
-    const nextScale = averageFrameSeconds.current > 1 / 44 ? 0.76 : averageFrameSeconds.current < 1 / 58 ? 1 : currentScale.current;
+    const nextScale = averageFrameSeconds.current > 1 / 30
+      ? 0.52
+      : averageFrameSeconds.current > 1 / 45
+        ? 0.68
+        : averageFrameSeconds.current < 1 / 57
+          ? 1
+          : currentScale.current;
     if (nextScale !== currentScale.current) {
       currentScale.current = nextScale;
       setDpr(nextScale);
@@ -1396,6 +1732,7 @@ function SceneContents(props: DriveSceneProps) {
       <TrackCourse {...props} />
       <RaceFieldCars {...props} />
       <RaceCar props={props} source="player" color={props.vehicle.color} scale={1} />
+      <NitroTrail motionRef={props.motionRef} />
       <WeatherParticles condition={props.conditions.weather} motionRef={props.motionRef} />
       <FollowCamera {...props} />
     </>
@@ -1407,7 +1744,7 @@ export function DriveScene(props: DriveSceneProps) {
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scene]}>
       <Canvas
         camera={{ position: [0, 5, 10], fov: 57, near: 0.08, far: 700 }}
-        dpr={[0.76, 1.15]}
+        dpr={[0.52, 1.15]}
         gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
         fallback={
           <View style={styles.webGlFallback}>

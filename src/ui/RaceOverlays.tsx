@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
-    backgroundColor: "rgba(3, 7, 13, 0.72)",
+    backgroundColor: "rgba(3, 7, 13, 0.48)",
     justifyContent: "center",
     paddingHorizontal: 20,
     zIndex: 10,
