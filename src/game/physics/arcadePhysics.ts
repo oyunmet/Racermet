@@ -155,8 +155,8 @@ function updateTrackRace(
     }
   }
 
-  const oldLapNumber = Math.floor(previousDistance / track.length);
-  const newLapNumber = Math.floor(nextDistance / track.length);
+  const oldLapNumber = Math.max(0, Math.floor(previousDistance / track.length));
+  const newLapNumber = Math.max(0, Math.floor(nextDistance / track.length));
   if (newLapNumber > oldLapNumber && !motion.finished) {
     motion.lapsCompleted = Math.min(track.lapCount, motion.lapsCompleted + (newLapNumber - oldLapNumber));
     if (motion.lapTimeSeconds > 0) {
@@ -455,7 +455,7 @@ export function stepVehicleMotion(
       motion.lateralSpeedMps * Math.cos(headingError);
     const normalNextDistance = motion.finished
       ? previousTrackDistance
-      : Math.max(0, previousTrackDistance + alongTrackSpeed * delta);
+      : previousTrackDistance + alongTrackSpeed * delta;
     const nextOffset = motion.lateralOffset + acrossTrackSpeed * delta;
     const roadLimit = getTrackBarrierLimit(track);
 

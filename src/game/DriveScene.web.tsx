@@ -328,7 +328,7 @@ function createLaneDashMatrices(track: DriveSceneProps["track"]) {
 function createScenery(track: DriveSceneProps["track"], theme: string): ScenicItem[] {
   const items: ScenicItem[] = [];
   const cityTheme = theme === "istanbul" || theme === "ankara";
-  const sampleStep = cityTheme ? 14 : 7;
+  const sampleStep = cityTheme ? 8 : 7;
   for (let index = 0; index < track.samples.length; index += sampleStep) {
     const point = track.samples[index];
     if (!point) continue;
@@ -338,7 +338,9 @@ function createScenery(track: DriveSceneProps["track"], theme: string): ScenicIt
       const x = point.x + point.normalX * side * (track.roadWidth / 2 + offset);
       const z = point.z + point.normalZ * side * (track.roadWidth / 2 + offset);
       let kind: ScenicKind;
-      if (theme === "istanbul" || theme === "ankara") kind = "city";
+      if (theme === "istanbul" || theme === "ankara") {
+        kind = seed % 5 === 0 ? "tree" : "city";
+      }
       else if (theme === "cappadocia") kind = "chimney";
       else if (theme === "pamukkale") kind = "terrace";
       else if (theme === "black-sea") kind = seed % 4 === 0 ? "mountain" : "tree";
@@ -609,12 +611,7 @@ function ScenicBatches({ items, night }: { items: ScenicItem[]; night: boolean }
 }
 
 function RegionalScenery({ track, region, conditions }: Pick<DriveSceneProps, "track" | "region" | "conditions">) {
-  const items = useMemo(() => {
-    const scenery = createScenery(track, region.theme);
-    return region.theme === "istanbul"
-      ? scenery.filter((item) => item.kind !== "city")
-      : scenery;
-  }, [region.theme, track]);
+  const items = useMemo(() => createScenery(track, region.theme), [region.theme, track]);
   const city = region.theme === "istanbul" || region.theme === "ankara";
   const waterPosition = region.theme === "istanbul" || region.theme === "aegean" ? -315 : 330;
   return (

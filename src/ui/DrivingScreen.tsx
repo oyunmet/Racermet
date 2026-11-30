@@ -36,6 +36,7 @@ import { getRegionTrack } from "../data/regions";
 import { getRaceMode } from "../data/raceModes";
 import { DriveScene } from "../game/DriveScene";
 import { createRaceField, getPlayerRacePosition, type RaceFieldState } from "../game/ai/raceField";
+import { createInitialTrackMotion } from "../game/track/raceStart";
 import {
   createRaceModeRuntime,
   getRaceModeHud,
@@ -50,8 +51,6 @@ import {
   TIME_OPTIONS,
   WEATHER_OPTIONS,
 } from "../game/track/environment";
-import { sampleTrackAtDistance } from "../game/track/splineTrack";
-import type { SplineTrack } from "../game/track/splineTrack";
 import type { DriveCameraMode, VehicleTuning } from "../game/vehicleMotion";
 import { AnalogSpeedometer } from "./AnalogSpeedometer";
 import { RaceOverlays, type CareerRaceResult, type RacePhase } from "./RaceOverlays";
@@ -85,6 +84,7 @@ type DrivingTelemetry = {
   speedKmh: number;
   rpm: number;
   gear: number;
+  reverse: boolean;
   nitroCharge: number;
   nitroActive: boolean;
   driftScore: number;
@@ -128,18 +128,6 @@ const CAMERA_OPTIONS: CameraOption[] = [
   { mode: "hood", label: "KAPUT" },
 ];
 
-function createInitialTrackMotion(
-  tuning: Parameters<typeof createVehicleMotion>[0],
-  track: SplineTrack,
-): VehicleMotionState {
-  const motion = createVehicleMotion(tuning);
-  const start = sampleTrackAtDistance(track, 0);
-  motion.x = start.x;
-  motion.z = start.z;
-  motion.heading = start.heading;
-  return motion;
-}
-
 function readDrivingTelemetry(
   motion: VehicleMotionState,
   raceField: RaceFieldState,
@@ -149,6 +137,7 @@ function readDrivingTelemetry(
     speedKmh: Math.round(motion.speedMps * 3.6),
     rpm: Math.round(motion.rpm),
     gear: motion.gear,
+    reverse: motion.reverse,
     nitroCharge: motion.nitroCharge,
     nitroActive: motion.nitroActive,
     driftScore: motion.driftScore,
@@ -193,7 +182,7 @@ function createModeRaceField(
 export function DrivingScreen() {
   const router = useRouter();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-  const compactLayout = screenWidth < 820;
+  const compactLayout = screenWidth < 1024 || screenHeight < 560;
   const portraitLayout = screenHeight > screenWidth;
   const routeParams = useLocalSearchParams<{
     vehicleId?: string;
@@ -301,6 +290,7 @@ export function DrivingScreen() {
   const [audioSettingsLoaded, setAudioSettingsLoaded] = useState(false);
   const [audioMuted, setAudioMuted] = useState(false);
   const [audioPanelVisible, setAudioPanelVisible] = useState(false);
+  const [hasFinePointer, setHasFinePointer] = useState(false);
   const [audioStatus, setAudioStatus] = useState<string | null>(null);
   const [photoCamera, setPhotoCamera] = useState<PhotoCameraPose>({
     zoom: 1,
@@ -324,6 +314,74 @@ export function DrivingScreen() {
   );
   const currentCamera = CAMERA_OPTIONS[cameraIndex] ?? { mode: "chase" as const, label: "TAKİP" };
   const cameraMode = currentCamera.mode;
+  const showKeyboardHelp =
+    Platform.OS === "web" &&
+    hasFinePointer &&
+    racePhase === "racing" &&
+    telemetry.raceTimeSeconds < 5;
+
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    setHasFinePointer(window.matchMedia("(pointer: fine)").matches);
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || debugMode) return;
+
+    const existingViewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    const originalViewportContent = existingViewport?.content ?? null;
+    const viewport = existingViewport ?? document.createElement("meta");
+    viewport.name = "viewport";
+    viewport.content =
+      "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";
+    if (!existingViewport) document.head.appendChild(viewport);
+
+    const touchStyles = document.createElement("style");
+    touchStyles.dataset.tulparDriveTouch = "true";
+    touchStyles.textContent = `
+      html, body, #root {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      body, #root {
+        position: fixed;
+        inset: 0;
+      }
+      #tulpar-drive-screen,
+      #tulpar-drive-screen * {
+        -webkit-user-select: none !important;
+        user-select: none !important;
+        -webkit-touch-callout: none !important;
+        -webkit-tap-highlight-color: transparent !important;
+        touch-action: none;
+      }
+      #tulpar-drive-overlay {
+        padding-top: max(8px, env(safe-area-inset-top));
+        padding-right: max(8px, env(safe-area-inset-right));
+        padding-bottom: max(8px, env(safe-area-inset-bottom));
+        padding-left: max(8px, env(safe-area-inset-left));
+      }
+    `;
+    document.head.appendChild(touchStyles);
+    const preventBrowserSelection = (event: Event) => {
+      if (event.cancelable) event.preventDefault();
+    };
+    document.addEventListener("contextmenu", preventBrowserSelection, true);
+    document.addEventListener("selectstart", preventBrowserSelection, true);
+    document.addEventListener("gesturestart", preventBrowserSelection, true);
+
+    return () => {
+      document.removeEventListener("contextmenu", preventBrowserSelection, true);
+      document.removeEventListener("selectstart", preventBrowserSelection, true);
+      document.removeEventListener("gesturestart", preventBrowserSelection, true);
+      touchStyles.remove();
+      if (originalViewportContent === null) viewport.remove();
+      else viewport.content = originalViewportContent;
+    };
+  }, [debugMode]);
 
   useEffect(() => {
     const engine = new RaceAudioEngine(setAudioStatus);
