@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 14:06 Europe/Istanbul
-Genel durum: Aşama 14/14 tamamlandı – web sürüşü de gerçek zamanlı 3B WebGL sahnesine geçirildi
+Son güncelleme: 2026-11-30 16:30 Europe/Istanbul
+Genel durum: Aşama 14/14 tamamlandı – web sürüşü ve mobil arayüz düzeltmeleri tamamlandı
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -18,10 +18,10 @@ Genel durum: Aşama 14/14 tamamlandı – web sürüşü de gerçek zamanlı 3B 
 | 11 | Garaj, ekonomi, geliştirme ve mağaza | Tamamlandı | Yarış ödülleri, Altın/XP, alış-satış, dokuz parçada beş seviye yükseltme doğrulandı |
 | 12 | Ses, müzik, parçacık efektleri ve fotoğraf modu | Tamamlandı | TypeScript, Expo uyumluluğu, web önizlemesi ve Android JS paketi doğrulandı |
 | 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Tamamlandı | Gece yarısı, Bayram ve ulusal gün etkinlikleri; 16 gizli kestirme |
-| 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 22 regresyon testi; özel GLB araç, 3B web sahnesi ve Expo/Android/web paketleri doğrulandı |
+| 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 23 regresyon testi; özel GLB araç, 3B web sahnesi ve Expo/Android/web paketleri doğrulandı |
 
 ## Şu An Yapılan
-Tarayıcıda 2B pist haritası yerine gerçek zamanlı Three.js WebGL sürüş sahnesi çalışıyor. Özgün TULPAR yarış aracı GLB olarak projede oluşturuldu; 8 bölgenin 3B çevresi, AI/ trafik araçları, hareketli tekerlekler, hava, ışık ve takip kamerası sahneye bağlandı.
+Tarayıcıda gerçek zamanlı Three.js WebGL sürüş sahnesi çalışıyor. İstanbul yarışı artık açık gündüz koşullarında başlıyor; Boğaz pistinde ufuk ve sahil yolu görünür, yapay blok binalar kaldırıldı. Mobil menü, kariyer başlığı ve sürüş kontrolleri dar ekranlara uyum sağlıyor; geri sayım kontrollerin ne zaman açılacağını açıklıyor.
 
 ## Sıradaki Adım
 1. Expo Go'da yatay ekranı, sensörleri, native GL sahnesini ve yeni pist flamalarını gerçek cihazda dene.
@@ -106,6 +106,7 @@ Tarayıcıda 2B pist haritası yerine gerçek zamanlı Three.js WebGL sürüş s
 - Replit web sürüşünde 2B SVG yerine gerçek 3B WebGL sahnesi kullanılıyor; gerçek pist fiziği, AI rakipler, trafik, yağış/kar parçacıkları, bölgesel çevre ve kamera aynı yarış kayıtlarına bağlı.
 - TULPAR için harici model kullanmadan 26 birleştirilmiş PBR mesh, 9 materyal ve tekerlek pivotları içeren GLB üretildi; Python kaynak oluşturucusu ve varlık doğrulama testi eklendi.
 - Web sahnesi performansı için çevre nesneleri ve rakip araçlar instanced mesh ile çiziliyor; çizim ölçeği düşük kare hızında adaptif olarak düşüyor.
+- Kullanıcı geri bildirimi sonrası İstanbul başlangıç koşulları gündüze alındı, prosedürel bina yüzeyi ve ufuk düzenlendi, mobil ana/kariyer/sürüş ekranları yeniden akıtıldı; geri sayımda sürüş kontrollerinin kilitli olduğu açıkça belirtiliyor. 23 regresyon testi ve TypeScript kontrolü geçti.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.

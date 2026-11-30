@@ -1,7 +1,7 @@
 import { StatusBar } from "expo-status-bar";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { FpsCounter } from "../components/FpsCounter";
 import { TulparMark } from "../components/TulparMark";
 import { palette } from "../constants/palette";
@@ -10,6 +10,8 @@ import { recordDailyLogin } from "../store/playerProgress";
 
 export function LandingScreen() {
   const router = useRouter();
+  const { width: screenWidth } = useWindowDimensions();
+  const compactLayout = screenWidth < 760;
   const [loginError, setLoginError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -26,15 +28,15 @@ export function LandingScreen() {
       <GameScene />
       <View style={styles.shade} />
 
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, compactLayout && styles.topBarCompact]}>
         <View style={styles.brandLockup}>
-          <TulparMark size={44} />
+          <TulparMark size={compactLayout ? 36 : 44} />
           <View>
             <Text style={styles.brandName}>TULPAR</Text>
             <Text style={styles.brandCaption}>ANADOLU'NUN HIZ EFSANESİ</Text>
           </View>
         </View>
-        <View style={styles.topActions}>
+        <View style={[styles.topActions, compactLayout && styles.topActionsCompact]}>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push("/progress")}
@@ -49,10 +51,10 @@ export function LandingScreen() {
         </View>
       </View>
 
-      <View style={styles.hero}>
+      <View style={[styles.hero, compactLayout && styles.heroCompact]}>
         <Text style={styles.eyebrow}>TULPAR KUPASI'NA GİDEN YOL</Text>
-        <Text style={styles.title}>Yol seni çağırıyor.</Text>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.title, compactLayout && styles.titleCompact]}>Yol seni çağırıyor.</Text>
+        <Text style={[styles.subtitle, compactLayout && styles.subtitleCompact]}>
           Anadolu'nun yollarında kendi efsaneni yaz.
         </Text>
         <View style={styles.stageCard}>
@@ -93,12 +95,12 @@ export function LandingScreen() {
         {loginError && <Text accessibilityLiveRegion="polite" style={styles.loginError}>{loginError}</Text>}
       </View>
 
-      <View style={styles.bottomBar}>
+      <View style={[styles.bottomBar, compactLayout && styles.bottomBarCompact]}>
         <View>
           <Text style={styles.footerOverline}>ANADOLU'DAN İLHAMLA</Text>
           <Text style={styles.footerText}>Bir yarış daha. Bir hikâye daha.</Text>
         </View>
-        <View style={styles.previewNote}>
+        <View style={[styles.previewNote, compactLayout && styles.previewNoteCompact]}>
           <Text style={styles.previewTitle}>BÖLGESEL YARIŞLAR</Text>
           <Text style={styles.previewText}>Hava ve zaman pistte değişebilir</Text>
         </View>
@@ -119,7 +121,7 @@ const styles = StyleSheet.create({
   },
   shade: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(8, 13, 24, 0.12)",
+    backgroundColor: "rgba(8, 13, 24, 0.04)",
   },
   topBar: {
     alignItems: "center",
@@ -127,10 +129,20 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     zIndex: 1,
   },
+  topBarCompact: {
+    alignItems: "flex-start",
+    flexDirection: "column",
+    gap: 10,
+  },
   topActions: {
     alignItems: "center",
     flexDirection: "row",
     gap: 9,
+  },
+  topActionsCompact: {
+    alignSelf: "stretch",
+    justifyContent: "space-between",
+    width: "100%",
   },
   progressButton: {
     backgroundColor: "rgba(13, 22, 37, 0.84)",
@@ -194,6 +206,13 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     zIndex: 1,
   },
+  heroCompact: {
+    alignSelf: "stretch",
+    maxWidth: "100%",
+    paddingBottom: 8,
+    paddingTop: 8,
+    width: "100%",
+  },
   eyebrow: {
     color: palette.goldLight,
     fontSize: 10,
@@ -207,11 +226,20 @@ const styles = StyleSheet.create({
     letterSpacing: -1.2,
     marginTop: 12,
   },
+  titleCompact: {
+    fontSize: 30,
+    letterSpacing: -0.8,
+    lineHeight: 36,
+  },
   subtitle: {
     color: "#C4CED9",
     fontSize: 15,
     lineHeight: 23,
     marginTop: 7,
+  },
+  subtitleCompact: {
+    fontSize: 14,
+    lineHeight: 21,
   },
   stageCard: {
     alignItems: "center",
@@ -344,6 +372,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     zIndex: 1,
   },
+  bottomBarCompact: {
+    alignItems: "stretch",
+    flexDirection: "column",
+    gap: 9,
+  },
   footerOverline: {
     color: palette.gold,
     fontSize: 8,
@@ -362,6 +395,12 @@ const styles = StyleSheet.create({
     borderRightColor: palette.line,
     borderRightWidth: 1,
     paddingHorizontal: 24,
+  },
+  previewNoteCompact: {
+    alignItems: "flex-start",
+    borderRightWidth: 0,
+    paddingHorizontal: 0,
+    paddingLeft: 12,
   },
   previewTitle: {
     color: palette.muted,

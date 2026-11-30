@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { CAREER_BOSSES, CAREER_EVENTS, getCareerEventsForRegion, isCareerEventUnlocked } from "../data/career";
 import { REGION_CATALOG } from "../data/regions";
@@ -23,6 +24,9 @@ import { CareerStoryOverlay } from "./CareerStoryOverlay";
 
 export function CareerScreen() {
   const router = useRouter();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const compactLayout =
+    screenWidth < 760 || (screenHeight > screenWidth && screenWidth < 1100);
   const [progress, setProgress] = useState<CareerProgress | null>(null);
   const [selectedRegionId, setSelectedRegionId] = useState(REGION_CATALOG[0]!.id);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
@@ -160,7 +164,7 @@ export function CareerScreen() {
   return (
     <View style={styles.screen}>
       <StatusBar hidden />
-      <View style={styles.header}>
+      <View style={[styles.header, compactLayout && styles.headerCompact]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Ana menüye dön"
@@ -169,9 +173,18 @@ export function CareerScreen() {
         >
           <Text style={styles.backText}>‹ MENÜ</Text>
         </Pressable>
-        <View style={styles.headerCopy}>
-          <Text style={styles.eyebrow}>ANADOLU'NUN YOLLARI · HİKÂYE KAMPANYASI</Text>
-          <Text style={styles.title}>TÜRKİYE YOL HARİTASI</Text>
+        <View style={[styles.headerCopy, compactLayout && styles.headerCopyCompact]}>
+          <Text numberOfLines={compactLayout ? 1 : undefined} style={styles.eyebrow}>
+            ANADOLU'NUN YOLLARI · HİKÂYE KAMPANYASI
+          </Text>
+          <Text
+            adjustsFontSizeToFit={compactLayout}
+            minimumFontScale={0.7}
+            numberOfLines={1}
+            style={[styles.title, compactLayout && styles.titleCompact]}
+          >
+            TÜRKİYE YOL HARİTASI
+          </Text>
         </View>
         <Pressable
           accessibilityRole="button"
@@ -184,7 +197,7 @@ export function CareerScreen() {
         >
           <Text style={styles.storyButtonText}>HİKÂYE</Text>
         </Pressable>
-        <View style={styles.stats}>
+        <View style={[styles.stats, compactLayout && styles.statsCompact]}>
           <View style={styles.statPill}>
             <Text style={styles.statLabel}>ETKİNLİK</Text>
             <Text style={styles.statValue}>{`${completedCount} / ${totalEvents}`}</Text>
@@ -205,8 +218,8 @@ export function CareerScreen() {
           <Text style={styles.errorText}>{storageError ?? "Kariyer kaydı yüklenemedi."}</Text>
         </View>
       ) : (
-        <View style={styles.content}>
-          <View style={styles.mapColumn}>
+        <View style={[styles.content, compactLayout && styles.contentCompact]}>
+          <View style={[styles.mapColumn, compactLayout && styles.mapColumnCompact]}>
             <TurkeyCareerMap
               selectedRegionId={selectedRegion.id}
               unlockedRegionIds={availableRegionIds}
@@ -246,7 +259,7 @@ export function CareerScreen() {
             </View>
           </View>
 
-          <View style={styles.eventColumn}>
+          <View style={[styles.eventColumn, compactLayout && styles.eventColumnCompact]}>
             <View style={styles.eventHeader}>
               <View>
                 <Text style={styles.eyebrow}>BÖLGE ETKİNLİKLERİ</Text>
@@ -389,6 +402,14 @@ const styles = StyleSheet.create({
     gap: 18,
     minHeight: 58,
   },
+  headerCompact: {
+    alignItems: "center",
+    columnGap: 8,
+    flexWrap: "wrap",
+    minHeight: 0,
+    paddingBottom: 7,
+    rowGap: 8,
+  },
   backButton: {
     borderColor: palette.line,
     borderRadius: 9,
@@ -404,6 +425,11 @@ const styles = StyleSheet.create({
   },
   headerCopy: {
     flex: 1,
+  },
+  headerCopyCompact: {
+    flexBasis: "58%",
+    flexGrow: 1,
+    minWidth: 190,
   },
   storyButton: {
     backgroundColor: "#111B2A",
@@ -434,9 +460,18 @@ const styles = StyleSheet.create({
     letterSpacing: 1.1,
     marginTop: 4,
   },
+  titleCompact: {
+    fontSize: 16,
+    letterSpacing: 0.35,
+    marginTop: 2,
+  },
   stats: {
     flexDirection: "row",
     gap: 8,
+  },
+  statsCompact: {
+    alignSelf: "flex-end",
+    marginLeft: "auto",
   },
   statPill: {
     alignItems: "center",
@@ -467,10 +502,19 @@ const styles = StyleSheet.create({
     minHeight: 0,
     paddingTop: 13,
   },
+  contentCompact: {
+    flexDirection: "column",
+    gap: 9,
+    paddingTop: 5,
+  },
   mapColumn: {
     flex: 0.94,
     justifyContent: "flex-start",
     minWidth: 0,
+  },
+  mapColumnCompact: {
+    flex: 0,
+    width: "100%",
   },
   mapFooter: {
     marginTop: 9,
@@ -574,6 +618,11 @@ const styles = StyleSheet.create({
   eventColumn: {
     flex: 1.06,
     minWidth: 0,
+  },
+  eventColumnCompact: {
+    flex: 1,
+    minHeight: 0,
+    width: "100%",
   },
   eventHeader: {
     alignItems: "flex-end",

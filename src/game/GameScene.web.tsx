@@ -41,18 +41,18 @@ export function GameScene() {
 const styles = StyleSheet.create({
   skyGlow: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "#101D30",
+    backgroundColor: "#6F9FBA",
   },
   sun: {
     alignSelf: "center",
-    backgroundColor: "rgba(216, 170, 85, 0.34)",
-    borderColor: "rgba(242, 210, 139, 0.46)",
-    borderRadius: 160,
+    backgroundColor: "rgba(255, 218, 158, 0.22)",
+    borderColor: "rgba(255, 233, 190, 0.42)",
+    borderRadius: 120,
     borderWidth: 1,
-    height: 310,
+    height: 240,
     position: "absolute",
-    top: "8%",
-    width: 310,
+    top: "12%",
+    width: 240,
   },
   bridgeDeck: {
     backgroundColor: "#263246",
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     top: "66%",
   },
   floor: {
-    backgroundColor: "#090F1A",
+    backgroundColor: "#263541",
     bottom: 0,
     height: "34%",
     left: 0,

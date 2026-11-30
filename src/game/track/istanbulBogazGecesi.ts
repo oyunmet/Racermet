@@ -2,7 +2,7 @@ import { createSplineTrack } from "./splineTrack";
 
 export const ISTANBUL_BOGAZ_GECESI = createSplineTrack({
   id: "istanbul-bogaz-gecesi",
-  name: "İSTANBUL · BOĞAZ GECESİ",
+  name: "İSTANBUL · BOĞAZ SAHİL YOLU",
   subtitle: "TULPAR KUPASI · 3 TUR",
   roadWidth: 14,
   lapCount: 3,

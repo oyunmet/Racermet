@@ -90,7 +90,7 @@ export const CAREER_BOSSES: readonly CareerBoss[] = [
     "gece-kusu",
     "#7B8B98",
     "Rakibinin yanına sokulur, boşluk bulunca çizgiyi hızla kapatır.",
-    "Boğaz'da görüşmeden önce sürüşünü görmek istiyorum. Gece başlıyor.",
+    "Boğaz'da görüşmeden önce sürüşünü görmek istiyorum. Yolun açık.",
     "İstanbul'un ışıkları bu kez senin yolunu gösteriyor. Anadolu'da görüşürüz.",
     "Sokakların ritmi henüz sende değil. Bir tur daha dene.",
     -5.5,

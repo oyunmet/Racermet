@@ -103,6 +103,11 @@ export function RaceOverlays({
         <View style={styles.countdownBadge}>
           <Text style={styles.countdownText}>{countdownValue === 0 ? "BAŞLA" : countdownValue}</Text>
         </View>
+        <Text accessibilityLiveRegion="polite" style={styles.countdownHint}>
+          {countdownValue === 0
+            ? "GAZ VE DİREKSİYON HAZIR"
+            : "KONTROLLER GERİ SAYIMDAN SONRA AÇILIR"}
+        </Text>
         {tutorialStorageWarning && (
           <Text style={styles.countdownWarning}>{tutorialStorageWarning}</Text>
         )}
@@ -494,6 +499,20 @@ const styles = StyleSheet.create({
     fontSize: 38,
     fontWeight: "900",
     letterSpacing: 1,
+  },
+  countdownHint: {
+    backgroundColor: "rgba(8, 13, 24, 0.82)",
+    borderColor: "rgba(242, 210, 139, 0.32)",
+    borderRadius: 9,
+    borderWidth: 1,
+    color: palette.cream,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    marginTop: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    textAlign: "center",
   },
   countdownWarning: {
     backgroundColor: "rgba(8, 13, 24, 0.86)",

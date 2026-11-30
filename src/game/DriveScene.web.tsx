@@ -119,31 +119,31 @@ function createFacadeTexture() {
   const context = canvas.getContext("2d");
   if (!context) return null;
   context.fillStyle = "#394653";
-  context.fillRect(0, 0, 512, 512);
+  context.fillRect(0, 0, canvas.width, canvas.height);
   let seed = 8321;
-  const columns = 20;
-  const rows = 34;
+  const columns = 12;
+  const rows = 22;
   const cellWidth = canvas.width / columns;
   const cellHeight = canvas.height / rows;
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
       seed = (seed * 1664525 + 1013904223) >>> 0;
-      const lit = (seed & 7) < 5;
+      const lit = (seed & 7) < 3;
       context.fillStyle = lit
-        ? (seed & 16) ? "rgba(241, 200, 124, 0.86)" : "rgba(161, 197, 209, 0.64)"
-        : "rgba(13, 22, 30, 0.82)";
-      const inset = 5 + (seed % 4);
+        ? (seed & 16) ? "rgba(241, 200, 124, 0.78)" : "rgba(161, 197, 209, 0.52)"
+        : "rgba(13, 22, 30, 0.48)";
+      const inset = 12 + (seed % 8);
       context.fillRect(
         column * cellWidth + inset,
-        row * cellHeight + 6,
+        row * cellHeight + 9,
         cellWidth - inset * 2,
-        cellHeight - 11,
+        cellHeight - 18,
       );
     }
   }
-  context.fillStyle = "rgba(180, 196, 199, 0.12)";
+  context.fillStyle = "rgba(180, 196, 199, 0.08)";
   for (let row = 0; row < rows; row += 1) {
-    context.fillRect(0, row * cellHeight, canvas.width, 3);
+    context.fillRect(0, row * cellHeight, canvas.width, 2);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -324,14 +324,16 @@ function createLaneDashMatrices(track: DriveSceneProps["track"]) {
 
 function createScenery(track: DriveSceneProps["track"], theme: string): ScenicItem[] {
   const items: ScenicItem[] = [];
-  for (let index = 0; index < track.samples.length; index += 7) {
+  const cityTheme = theme === "istanbul" || theme === "ankara";
+  const sampleStep = cityTheme ? 14 : 7;
+  for (let index = 0; index < track.samples.length; index += sampleStep) {
     const point = track.samples[index];
     if (!point) continue;
     for (const side of [-1, 1] as const) {
       const seed = (index * 73 + (side > 0 ? 37 : 11)) % 997;
-      const jitter = (seed % 15) + 8;
-      const x = point.x + point.normalX * side * (track.roadWidth / 2 + jitter);
-      const z = point.z + point.normalZ * side * (track.roadWidth / 2 + jitter);
+      const offset = cityTheme ? 30 + (seed % 20) : (seed % 15) + 8;
+      const x = point.x + point.normalX * side * (track.roadWidth / 2 + offset);
+      const z = point.z + point.normalZ * side * (track.roadWidth / 2 + offset);
       let kind: ScenicKind;
       if (theme === "istanbul" || theme === "ankara") kind = "city";
       else if (theme === "cappadocia") kind = "chimney";
@@ -361,8 +363,8 @@ function createScenery(track: DriveSceneProps["track"], theme: string): ScenicIt
         kind,
         x,
         z,
-        scale: 0.72 + (seed % 8) * 0.12,
-        height: kind === "city" ? 18 + (seed % 38) : 6 + (seed % 20),
+        scale: kind === "city" ? 0.42 + (seed % 5) * 0.06 : 0.72 + (seed % 8) * 0.12,
+        height: kind === "city" ? 6 + (seed % 13) : 6 + (seed % 20),
         rotation: (seed % 628) / 100,
         tone: tones[seed % tones.length] ?? tones[0]!,
       });
@@ -550,22 +552,25 @@ function buildScenicLayers(items: ScenicItem[]): ScenicLayerDefinition[] {
   return [...layers.values()];
 }
 
-function ScenicLayer({ layer }: { layer: ScenicLayerDefinition }) {
+function ScenicLayer({ layer, night }: { layer: ScenicLayerDefinition; night: boolean }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
-  const map = useMemo(() => layer.id === "city" ? createFacadeTexture() : null, [layer.id]);
+  const map = useMemo(
+    () => layer.id === "city" && night ? createFacadeTexture() : null,
+    [layer.id, night],
+  );
   const material = useMemo(
     () => new THREE.MeshStandardMaterial({
       color: "#FFFFFF",
       ...(map ? { map } : {}),
       ...(layer.id === "city" && map ? { emissiveMap: map } : {}),
-      emissive: layer.id === "city" ? "#6B5531" : "#000000",
-      emissiveIntensity: layer.id === "city" ? 0.24 : 0,
+      emissive: layer.id === "city" && night ? "#6B5531" : "#000000",
+      emissiveIntensity: layer.id === "city" && night ? 0.16 : 0,
       roughness: layer.material.roughness,
       metalness: layer.material.metalness ?? 0,
       ...(layer.material.emissive ? { emissive: layer.material.emissive } : {}),
       ...(layer.material.emissiveIntensity !== undefined ? { emissiveIntensity: layer.material.emissiveIntensity } : {}),
     }),
-    [layer, map],
+    [layer, map, night],
   );
   useEffect(() => {
     if (!mesh.current) return;
@@ -595,13 +600,18 @@ function ScenicLayer({ layer }: { layer: ScenicLayerDefinition }) {
   );
 }
 
-function ScenicBatches({ items }: { items: ScenicItem[] }) {
+function ScenicBatches({ items, night }: { items: ScenicItem[]; night: boolean }) {
   const layers = useMemo(() => buildScenicLayers(items), [items]);
-  return <group>{layers.map((layer) => <ScenicLayer key={layer.id} layer={layer} />)}</group>;
+  return <group>{layers.map((layer) => <ScenicLayer key={layer.id} layer={layer} night={night} />)}</group>;
 }
 
-function RegionalScenery({ track, region }: Pick<DriveSceneProps, "track" | "region">) {
-  const items = useMemo(() => createScenery(track, region.theme), [region.theme, track]);
+function RegionalScenery({ track, region, conditions }: Pick<DriveSceneProps, "track" | "region" | "conditions">) {
+  const items = useMemo(() => {
+    const scenery = createScenery(track, region.theme);
+    return region.theme === "istanbul"
+      ? scenery.filter((item) => item.kind !== "city")
+      : scenery;
+  }, [region.theme, track]);
   const city = region.theme === "istanbul" || region.theme === "ankara";
   const waterPosition = region.theme === "istanbul" || region.theme === "aegean" ? -315 : 330;
   return (
@@ -618,7 +628,7 @@ function RegionalScenery({ track, region }: Pick<DriveSceneProps, "track" | "reg
           </mesh>
         </>
       )}
-      <ScenicBatches items={items} />
+      <ScenicBatches items={items} night={conditions.timeOfDay === "night"} />
       {city && (
         <group position={[0, 0, -110]}>
           {[-1, 1].map((side) => (
@@ -829,7 +839,7 @@ function TrackCourse(props: DriveSceneProps) {
         <planeGeometry args={[1400, 1400]} />
         <meshStandardMaterial color={terrainColor} map={terrainTexture} roughness={0.96} />
       </mesh>
-      <RegionalScenery track={track} region={region} />
+      <RegionalScenery track={track} region={region} conditions={conditions} />
       <mesh geometry={road} receiveShadow>
         <meshStandardMaterial
           color={roadColor}
@@ -1675,6 +1685,7 @@ function RaceFieldCars(props: DriveSceneProps) {
 
 function FollowCamera(props: DriveSceneProps) {
   const { camera } = useThree();
+  const viewport = useThree((state) => state.size);
   const desired = useMemo(() => new THREE.Vector3(), []);
   const target = useMemo(() => new THREE.Vector3(), []);
   useFrame((_, delta) => {
@@ -1700,7 +1711,9 @@ function FollowCamera(props: DriveSceneProps) {
     );
     if (camera instanceof THREE.PerspectiveCamera) {
       camera.fov = THREE.MathUtils.clamp(
-        57 / props.photoCamera.zoom + speedRatio * 6 + (motion.nitroActive ? 7 : 0),
+        (viewport.height > viewport.width ? 72 : 57) / props.photoCamera.zoom +
+          speedRatio * 6 +
+          (motion.nitroActive ? 7 : 0),
         35,
         82,
       );
@@ -1712,6 +1725,85 @@ function FollowCamera(props: DriveSceneProps) {
     camera.rotation.z = THREE.MathUtils.damp(camera.rotation.z, lean, 4.2, delta);
   });
   return null;
+}
+
+const SKY_VERTEX_SHADER = `
+  varying vec3 vSkyDirection;
+  void main() {
+    vSkyDirection = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const SKY_FRAGMENT_SHADER = `
+  varying vec3 vSkyDirection;
+  uniform vec3 uZenith;
+  uniform vec3 uHorizon;
+  uniform vec3 uHaze;
+  void main() {
+    float height = clamp(vSkyDirection.y, -0.2, 1.0);
+    float skyBlend = smoothstep(-0.12, 0.88, height);
+    float horizonGlow = exp(-pow((height - 0.02) * 5.2, 2.0));
+    vec3 sky = mix(uHorizon, uZenith, skyBlend);
+    sky = mix(sky, uHaze, horizonGlow * 0.42);
+    gl_FragColor = vec4(sky, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+function SkyDome({ props }: { props: DriveSceneProps }) {
+  const mesh = useRef<THREE.Mesh>(null);
+  const camera = useThree((state) => state.camera);
+  const uniforms = useMemo(() => {
+    const night = props.conditions.timeOfDay === "night";
+    const sunset = props.conditions.timeOfDay === "sunset";
+    const base = new THREE.Color(
+      getRegionSky(props.region, props.conditions.timeOfDay, props.conditions.weather),
+    );
+    const zenith = night
+      ? base.clone().lerp(new THREE.Color("#080D1B"), 0.38)
+      : sunset
+        ? base.clone().multiplyScalar(0.66)
+        : base.clone().lerp(new THREE.Color("#3D8FBE"), 0.38);
+    const horizon = night
+      ? base.clone().lerp(new THREE.Color("#486B88"), 0.82)
+      : base.clone().lerp(new THREE.Color(sunset ? "#F1A56F" : "#E2EEF0"), sunset ? 0.5 : 0.38);
+    const haze = getWeather(props.conditions.weather).fogDensity > 0.35
+      ? new THREE.Color(getWeather(props.conditions.weather).skyTint)
+      : horizon.clone();
+    return {
+      uZenith: { value: zenith },
+      uHorizon: { value: horizon },
+      uHaze: { value: haze },
+    };
+  }, [
+    props.conditions.timeOfDay,
+    props.conditions.weather,
+    props.region,
+  ]);
+
+  useFrame(() => {
+    if (mesh.current) mesh.current.position.copy(camera.position);
+  });
+
+  return (
+    <mesh
+      ref={mesh}
+      frustumCulled={false}
+      renderOrder={-100}
+    >
+      <sphereGeometry args={[620, 32, 20]} />
+      <shaderMaterial
+        uniforms={uniforms}
+        vertexShader={SKY_VERTEX_SHADER}
+        fragmentShader={SKY_FRAGMENT_SHADER}
+        side={THREE.BackSide}
+        depthTest={false}
+        depthWrite={false}
+        toneMapped={false}
+      />
+    </mesh>
+  );
 }
 
 function WeatherParticles({
@@ -1799,6 +1891,7 @@ function SceneContents(props: DriveSceneProps) {
       <AdaptiveResolution />
       <SimulationLoop {...props} />
       <color attach="background" args={[sky]} />
+      <SkyDome props={props} />
       <fog attach="fog" args={[weather.fogDensity > 0.12 ? weather.skyTint : sky, weather.fogDensity > 0.5 ? 24 : 90, weather.fogDensity > 0.5 ? 145 : 360]} />
       <ambientLight intensity={night ? 1.12 : sunset ? 1.0 : 1.08} />
       <hemisphereLight args={[night ? "#8097B4" : sunset ? "#F2B68D" : "#B6D4E4", props.region.groundColor, night ? 0.9 : 1.15]} />
