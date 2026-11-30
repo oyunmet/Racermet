@@ -12,8 +12,14 @@ import { CAREER_BOSSES, CAREER_EVENTS, getCareerEventsForRegion, isCareerEventUn
 import { REGION_CATALOG } from "../data/regions";
 import { palette } from "../constants/palette";
 import { loadGarageSelection } from "../store/garage";
-import { loadCareerProgress, type CareerProgress } from "../store/careerProgress";
+import {
+  loadCareerIntroSeen,
+  loadCareerProgress,
+  saveCareerIntroSeen,
+  type CareerProgress,
+} from "../store/careerProgress";
 import { TurkeyCareerMap } from "./TurkeyCareerMap";
+import { CareerStoryOverlay } from "./CareerStoryOverlay";
 
 export function CareerScreen() {
   const router = useRouter();
@@ -23,15 +29,19 @@ export function CareerScreen() {
   const [loading, setLoading] = useState(true);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
+  const [storyVisible, setStoryVisible] = useState(false);
+  const [storySaving, setStorySaving] = useState(false);
+  const [storyError, setStoryError] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
       setLoading(true);
-      loadCareerProgress()
-        .then((saved) => {
+      Promise.all([loadCareerProgress(), loadCareerIntroSeen()])
+        .then(([saved, storySeen]) => {
           if (!active) return;
           setProgress(saved);
+          setStoryVisible(!storySeen);
           const nextEvent = CAREER_EVENTS.find(
             (event) =>
               !saved.completedEventIds.includes(event.id) &&
@@ -96,6 +106,19 @@ export function CareerScreen() {
   const completedCount = progress?.completedEventIds.length ?? 0;
   const totalEvents = CAREER_EVENTS.length;
 
+  const continueStory = async () => {
+    setStorySaving(true);
+    setStoryError(null);
+    try {
+      await saveCareerIntroSeen();
+      setStoryVisible(false);
+    } catch {
+      setStoryError("Hikâye ilerlemesi bu cihazda saklanamadı.");
+    } finally {
+      setStorySaving(false);
+    }
+  };
+
   const chooseRegion = (regionId: string) => {
     setSelectedRegionId(regionId);
     setLaunchError(null);
@@ -145,9 +168,20 @@ export function CareerScreen() {
           <Text style={styles.backText}>‹ MENÜ</Text>
         </Pressable>
         <View style={styles.headerCopy}>
-          <Text style={styles.eyebrow}>ANADOLU'NUN YOLLARI · HİKÂYE KAMPA...</Text>
+          <Text style={styles.eyebrow}>ANADOLU'NUN YOLLARI · HİKÂYE KAMPANYASI</Text>
           <Text style={styles.title}>TÜRKİYE YOL HARİTASI</Text>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Hikâye girişini tekrar görüntüle"
+          onPress={() => {
+            setStoryError(null);
+            setStoryVisible(true);
+          }}
+          style={styles.storyButton}
+        >
+          <Text style={styles.storyButtonText}>HİKÂYE</Text>
+        </Pressable>
         <View style={styles.stats}>
           <View style={styles.statPill}>
             <Text style={styles.statLabel}>ETKİNLİK</Text>
@@ -196,14 +230,14 @@ export function CareerScreen() {
                     {selectedRegion.description}
                   </Text>
                 </View>
-                <Text style={styles.regionEventCount}>{`${completedInRegion} / 3`}</Text>
+                <Text style={styles.regionEventCount}>{`${completedInRegion} / 7`}</Text>
               </View>
               <View style={styles.bossSummary}>
                 <View style={[styles.bossSwatch, { backgroundColor: boss.color }]} />
                 <View style={styles.bossCopy}>
                   <Text style={styles.bossEyebrow}>BÖLGE PATRONU</Text>
                   <Text style={styles.bossName}>{boss.name}</Text>
-                  <Text style={styles.bossTitle}>{boss.title}</Text>
+                  <Text style={styles.bossTitle}>{`${boss.title} · ${boss.vehicleName}`}</Text>
                 </View>
                 <Text style={styles.bossReward}>+3 ★</Text>
               </View>
@@ -214,12 +248,20 @@ export function CareerScreen() {
             <View style={styles.eventHeader}>
               <View>
                 <Text style={styles.eyebrow}>BÖLGE ETKİNLİKLERİ</Text>
-                <Text style={styles.eventTitle}>Sıradaki etap</Text>
+                  <Text style={styles.eventTitle}>
+                    {completedCount === totalEvents ? "Kupa tamamlandı" : "Sıradaki etap"}
+                  </Text>
               </View>
               <Text style={styles.eventRegion}>{selectedRegion.name.toLocaleUpperCase("tr-TR")}</Text>
             </View>
 
-            <View style={styles.eventCards}>
+            <ScrollView
+              horizontal
+              style={styles.eventCardViewport}
+              contentContainerStyle={styles.eventCards}
+              showsHorizontalScrollIndicator
+              accessibilityLabel="Bölge etapları listesi"
+            >
               {regionEvents.map((event) => {
                 const unlocked = isCareerEventUnlocked(event, progress.completedEventIds);
                 const completed = progress.completedEventIds.includes(event.id);
@@ -254,7 +296,7 @@ export function CareerScreen() {
                   </Pressable>
                 );
               })}
-            </View>
+            </ScrollView>
 
             <ScrollView
               style={styles.detailScroll}
@@ -270,6 +312,11 @@ export function CareerScreen() {
                   {`${selectedEvent.summary} · ${selectedEvent.trackName}`}
                 </Text>
                 <Text style={styles.briefingCopy}>{selectedEvent.briefing}</Text>
+                {selectedEvent.type === "boss" && (
+                  <Text style={styles.bossRule}>
+                    {`PATRON KURALI · ${boss.specialRule}`}
+                  </Text>
+                )}
                 <View style={styles.goalRow}>
                   <Text style={styles.goalTag}>{selectedEvent.modeName.toLocaleUpperCase("tr-TR")}</Text>
                   <Text style={styles.goalTag}>{selectedEvent.weather.toLocaleUpperCase("tr-TR")}</Text>
@@ -311,6 +358,13 @@ export function CareerScreen() {
           </View>
         </View>
       )}
+      {!loading && progress && storyVisible && (
+        <CareerStoryOverlay
+          saving={storySaving}
+          error={storyError}
+          onContinue={() => void continueStory()}
+        />
+      )}
     </View>
   );
 }
@@ -348,6 +402,22 @@ const styles = StyleSheet.create({
   },
   headerCopy: {
     flex: 1,
+  },
+  storyButton: {
+    backgroundColor: "#111B2A",
+    borderColor: "rgba(216, 170, 85, 0.3)",
+    borderRadius: 9,
+    borderWidth: 1,
+    justifyContent: "center",
+    marginRight: 8,
+    minHeight: 34,
+    paddingHorizontal: 11,
+  },
+  storyButtonText: {
+    color: palette.goldLight,
+    fontSize: 7,
+    fontWeight: "900",
+    letterSpacing: 0.8,
   },
   eyebrow: {
     color: palette.gold,
@@ -522,18 +592,24 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginBottom: 3,
   },
+  eventCardViewport: {
+    flexGrow: 0,
+    flexShrink: 0,
+    minHeight: 91,
+  },
   eventCards: {
     flexDirection: "row",
     gap: 7,
+    paddingRight: 8,
   },
   eventCard: {
     backgroundColor: palette.deepNavy,
     borderColor: palette.line,
     borderRadius: 10,
     borderWidth: 1,
-    flex: 1,
     minHeight: 91,
     padding: 8,
+    width: 112,
   },
   eventCardSelected: {
     backgroundColor: "#18273A",
@@ -618,6 +694,12 @@ const styles = StyleSheet.create({
     color: "#B4C0CE",
     fontSize: 9,
     lineHeight: 14,
+    marginTop: 7,
+  },
+  bossRule: {
+    color: palette.goldLight,
+    fontSize: 8,
+    lineHeight: 12,
     marginTop: 7,
   },
   goalRow: {

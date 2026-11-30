@@ -41,11 +41,11 @@ export function LandingScreen() {
           </View>
           <View style={styles.stageCopy}>
             <Text style={styles.stageTitle}>TULPAR KUPASI</Text>
-            <Text style={styles.stageDescription}>8 bölge · 8 patron · 24 etkinlik</Text>
+            <Text style={styles.stageDescription}>8 bölge · 8 patron · 56 etkinlik</Text>
           </View>
           <View style={styles.stageStatus}>
             <View style={styles.statusDot} />
-            <Text style={styles.statusText}>HİKÂYE KAMPA...</Text>
+            <Text style={styles.statusText}>HİKÂYE</Text>
           </View>
         </View>
         <Pressable

@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { palette } from "../constants/palette";
+import { CAREER_FINALE_TEXT } from "../data/career";
 import { formatRaceTime } from "../utils/formatRaceTime";
 
 export type RacePhase = "tutorial" | "countdown" | "racing" | "paused" | "finished";
@@ -24,6 +25,7 @@ export type CareerRaceResult = {
   eventTitle: string;
   speaker: string;
   dialogue: string;
+  campaignComplete: boolean;
   status: "completed" | "replay" | "failed" | "save-error";
   starsAwarded: number;
   totalStars: number;
@@ -134,10 +136,16 @@ export function RaceOverlays({
         ) : (
           <>
             <Text style={styles.kicker}>
-              {`TULPAR KUPASI · ${summary.trackName.toLocaleUpperCase("tr-TR")}`}
+              {summary.careerResult?.campaignComplete
+                ? "TULPAR KUPASI · FİNAL"
+                : `TULPAR KUPASI · ${summary.trackName.toLocaleUpperCase("tr-TR")}`}
             </Text>
             <Text style={styles.title}>
-              {summary.modeOutcome === "won" ? "Mod hedefi tamamlandı" : "Mod hedefi kaçtı"}
+              {summary.careerResult?.campaignComplete
+                ? "TULPAR KUPASI SENİN"
+                : summary.modeOutcome === "won"
+                  ? "Mod hedefi tamamlandı"
+                  : "Mod hedefi kaçtı"}
             </Text>
             <Text style={styles.body}>
               {`${summary.modeTitle} · ${summary.modeObjective}`}
@@ -180,6 +188,11 @@ export function RaceOverlays({
                 <Text style={styles.careerEventTitle}>{summary.careerResult.eventTitle}</Text>
                 <Text style={styles.careerDialogueSpeaker}>{summary.careerResult.speaker}</Text>
                 <Text style={styles.careerDialogue}>{`“${summary.careerResult.dialogue}”`}</Text>
+                {summary.careerResult.campaignComplete && (
+                  <Text style={styles.careerFinale}>
+                    {`KUPA SONRASI · ${CAREER_FINALE_TEXT}`}
+                  </Text>
+                )}
                 {summary.careerResult.unlockedRegion && (
                   <Text style={styles.careerUnlockNotice}>YENİ BÖLGE AÇILDI</Text>
                 )}
@@ -331,6 +344,12 @@ const styles = StyleSheet.create({
     fontSize: 9,
     lineHeight: 14,
     marginTop: 3,
+  },
+  careerFinale: {
+    color: palette.goldLight,
+    fontSize: 8,
+    lineHeight: 13,
+    marginTop: 8,
   },
   careerUnlockNotice: {
     color: palette.green,

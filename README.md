@@ -2,14 +2,14 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Aşama 9/14 tamamlandı. Sekiz bölgede 16 rota ve 12 ayrı kurallı yarış modu seçilebilir; İstanbul – Boğaz Gecesi yarışında yedi AI rakip, sivil trafik, dinamik hava, zaman denemesi hayaleti ve mod sonuçları çalışıyor.
+> **Geliştirme durumu:** Aşama 10/14 tamamlandı. Sekiz bölgede 56 kariyer etkinliği, sekiz kişiye özel patron, kayıtlı hikâye girişi ve kupa finali var; kariyer yarışları harita, yıldızlar ve garaj kilitleriyle bağlantılı.
 
 ## Geliştirme ortamı
 
 - Expo SDK 58
 - React Native 0.88
 - Node.js 24 (Expo/React Native çalışma zamanı gereksinimi)
-- AsyncStorage 2.2 (öğretici, kişisel hayalet turu ve düello araç ödülünü saklar)
+- AsyncStorage 2.2 (öğretici, kariyer hikâyesi/ilerlemesi, hayalet turu ve düello araç ödülünü saklar)
 - TypeScript (strict)
 - Native 3B: Three.js, React Three Fiber ve Expo GL
 - Ekran yönü: yatay
@@ -123,7 +123,7 @@ Web önizlemesi aynı yarışı etkileşimli 2B pist haritası olarak gösterir;
 ## Aşama 7 araçlar ve garaj
 
 - Garajdan 14 kurgusal Türkçe isimli aracı incele; her profilde sınıf, çekiş, azami hız, ivme, fren, tutuş, nitro ve yıldızla açılma eşiği bulunur.
-- Tulpar Prototip başlangıçta açıktır. Diğer araçlar kariyer yıldızı gerektirir; yıldız kazanımı kariyer aşamasında eklenecektir.
+- Tulpar Prototip başlangıçta açıktır. Diğer araçlar kariyer yıldızı gerektirir; kariyer etkinliklerinde kazanılan yıldızlar garaj kilitlerini açar.
 - Seçili araç ve altı renkli boya tercihi cihazda saklanır.
 - Coupe, muscle, rally ve hyper araç sınıfları farklı prosedürel gövde biçimi ve ayrıntı kullanır.
 - Seçilen aracın hız sınırı, ivme, fren, tutuş, nitro ve ağırlık değerleri sürüş fiziğine uygulanır.
@@ -158,6 +158,16 @@ Her modun hedefi HUD'da ve sonuç ekranında gösterilir. Zaman denemesi hayalet
 pist başına cihazda saklanır; native 3B sahnede yarı saydam araç, web fallback'te
 pist haritasında mavi işaret olarak gösterilir. İlk deneme kişisel hayalet kaydını
 oluşturur. Düello ödülü yerel garaj açılımı olarak saklanır.
+
+## Aşama 10 hikâye ve kariyer
+
+- İlk kariyer girişinde atlanabilir hikâye sahnesi, merhum babadan kalan tamirhaneyi ve Tulpar Prototip'le verilen sözü anlatır; giriş daha sonra harita ekranından yeniden açılabilir.
+- Türkiye haritasında sekiz bölgenin açılma durumu, seçili bölgedeki ilerleme, patron ve kariyer yıldızları görünür.
+- Her bölgede altı farklı ön etap ve bir patron düellosu bulunur: toplam 56 etkinlik. Etkinlikler 12 yarış modunun farklı hedeflerini, rotalarını, hava ve gün koşullarını kullanır.
+- Sekiz kurgusal patronun ayrı diyalogları, aracı, yarış tarzı ve AI sürüş ayarları vardır. Her etkinliğin öncesinde kısa brifing, sonuçta başarı/yenilgi diyaloğu gösterilir.
+- Yarış sonucu başarı durumuna göre cihazda saklanır; kazanılan yıldızlar garajdaki araç açılma eşiklerine yansır. Etkinlik zinciri tamamlanmadan sonraki etap açılmaz.
+- Son bölgedeki Anka düellosu kampanyayı kapatır ve tamamlama sahnesini gösterir.
+- Önceki kariyer kayıtları okunurken eski patron zaferlerinin önkoşulları genişletilmiş etap zincirine taşınır; mevcut ilerleme ve yıldızlar korunur.
 
 ## Kontroller ve ayarlar
 

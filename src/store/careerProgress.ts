@@ -7,9 +7,12 @@ import {
 
 const CAREER_PROGRESS_KEY = "tulpar:career:progress:v1";
 const CAREER_STARS_KEY = "tulpar:career:stars:v1";
+const CAREER_INTRO_KEY = "tulpar:career:story-intro:v1";
+const CAREER_PROGRESS_VERSION = 2;
 const EVENT_IDS = new Set(CAREER_EVENTS.map((event) => event.id));
 
 export type CareerProgress = {
+  schemaVersion: 2;
   completedEventIds: string[];
   stars: number;
   bestTimesSeconds: Record<string, number>;
@@ -35,6 +38,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function includeLegacyPrerequisites(eventIds: readonly string[]): string[] {
+  const completed = new Set(eventIds);
+  let changed = true;
+  while (changed) {
+    const previousSize = completed.size;
+    for (const eventId of completed) {
+      const event = CAREER_EVENTS.find((item) => item.id === eventId);
+      if (event?.dependsOnEventId) completed.add(event.dependsOnEventId);
+    }
+    changed = completed.size !== previousSize;
+  }
+  return CAREER_EVENTS.filter((event) => completed.has(event.id)).map((event) => event.id);
+}
+
 function parseProgress(value: string, legacyStars: string | null): CareerProgress {
   let parsed: unknown;
   try {
@@ -47,7 +64,9 @@ function parseProgress(value: string, legacyStars: string | null): CareerProgres
   const completed = parsed.completedEventIds;
   const stars = parsed.stars;
   const bestTimes = parsed.bestTimesSeconds;
+  const schemaVersion = parsed.schemaVersion;
   if (
+    (schemaVersion !== undefined && schemaVersion !== CAREER_PROGRESS_VERSION) ||
     !Array.isArray(completed) ||
     completed.some((id) => typeof id !== "string" || !EVENT_IDS.has(id)) ||
     new Set(completed).size !== completed.length ||
@@ -58,7 +77,11 @@ function parseProgress(value: string, legacyStars: string | null): CareerProgres
     throw new Error("Kayıtlı kariyer ilerlemesi geçersiz.");
   }
 
-  const completedEventIds = completed as string[];
+  const rawCompletedEventIds = completed as string[];
+  const completedEventIds =
+    schemaVersion === undefined
+      ? includeLegacyPrerequisites(rawCompletedEventIds)
+      : rawCompletedEventIds;
   for (const eventId of completedEventIds) {
     const event = CAREER_EVENTS.find((item) => item.id === eventId)!;
     if (!isCareerEventUnlocked(event, completedEventIds)) {
@@ -79,26 +102,53 @@ function parseProgress(value: string, legacyStars: string | null): CareerProgres
     bestTimesSeconds[eventId] = time;
   }
 
+  const earnedStars = CAREER_EVENTS.reduce(
+    (total, event) => total + (completedEventIds.includes(event.id) ? event.rewardStars : 0),
+    0,
+  );
   return {
+    schemaVersion: CAREER_PROGRESS_VERSION,
     completedEventIds,
-    stars: Math.max(stars as number, parseStars(legacyStars)),
+    stars: Math.max(stars as number, parseStars(legacyStars), earnedStars),
     bestTimesSeconds,
   };
 }
 
 export async function loadCareerProgress(): Promise<CareerProgress> {
-  const [storedProgress, storedStars] = await AsyncStorage.multiGet([
+  const entries = await AsyncStorage.multiGet([
     CAREER_PROGRESS_KEY,
     CAREER_STARS_KEY,
-  ]).then((entries) => entries.map(([, value]) => value));
+  ]);
+  const storedProgress = entries[0]?.[1] ?? null;
+  const storedStars = entries[1]?.[1] ?? null;
   if (storedProgress === null) {
     return {
+      schemaVersion: CAREER_PROGRESS_VERSION,
       completedEventIds: [],
       stars: parseStars(storedStars),
       bestTimesSeconds: {},
     };
   }
-  return parseProgress(storedProgress, storedStars);
+  const progress = parseProgress(storedProgress, storedStars);
+  const normalizedProgress = JSON.stringify(progress);
+  if (normalizedProgress !== storedProgress) {
+    await AsyncStorage.multiSet([
+      [CAREER_PROGRESS_KEY, normalizedProgress],
+      [CAREER_STARS_KEY, String(progress.stars)],
+    ]);
+  }
+  return progress;
+}
+
+export async function loadCareerIntroSeen(): Promise<boolean> {
+  const value = await AsyncStorage.getItem(CAREER_INTRO_KEY);
+  if (value === null) return false;
+  if (value !== "seen") throw new Error("Kariyer hikâye kaydı geçersiz.");
+  return true;
+}
+
+export async function saveCareerIntroSeen(): Promise<void> {
+  await AsyncStorage.setItem(CAREER_INTRO_KEY, "seen");
 }
 
 export async function saveCareerResult(

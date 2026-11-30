@@ -12,7 +12,13 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { FpsCounter } from "../components/FpsCounter";
 import { AI_RACERS } from "../data/aiRacers";
-import { CAREER_EVENTS, getCareerBoss, getCareerEvent, isCareerEventUnlocked } from "../data/career";
+import {
+  CAREER_EVENTS,
+  getCareerBoss,
+  getCareerEvent,
+  getCareerEventResultDialogue,
+  isCareerEventUnlocked,
+} from "../data/career";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
 import { palette } from "../constants/palette";
 import { GARAGE_PAINTS, getVehicleById } from "../data/vehicles";
@@ -373,19 +379,21 @@ export function DrivingScreen() {
                   isCareerEventUnlocked(event, saved.progress.completedEventIds),
               ) ?? null
             : null;
-          const responseLine = won
-            ? careerBoss?.victoryLine ?? "Etabı tamamladın. Yolun sonraki bölgeye açıldı."
-            : careerBoss?.defeatLine ?? "Bu etap henüz tamamlanmadı. Bir kez daha deneyebilirsin.";
+          const campaignComplete =
+            won &&
+            careerEvent.id === CAREER_EVENTS[CAREER_EVENTS.length - 1]?.id &&
+            saved.progress.completedEventIds.length === CAREER_EVENTS.length;
           setCareerResult({
             eventTitle: careerEvent.title,
             speaker: careerBoss?.name ?? careerEvent.dialogueSpeaker,
-            dialogue: responseLine,
+            dialogue: getCareerEventResultDialogue(careerEvent, won, careerBoss),
             status: won ? (saved.newlyCompleted ? "completed" : "replay") : "failed",
             starsAwarded: saved.starsAwarded,
             totalStars: saved.progress.stars,
             nextEventTitle: nextEvent?.title ?? null,
             unlockedRegion:
               won && careerEvent.type === "boss" && nextEvent?.regionId !== careerEvent.regionId,
+            campaignComplete,
             saveError: null,
           });
         })
@@ -407,11 +415,12 @@ export function DrivingScreen() {
             totalStars,
             nextEventTitle: null,
             unlockedRegion: false,
+            campaignComplete: false,
             saveError: "Kariyer sonucu bu cihazda saklanamadı.",
           });
         });
     }
-  }, [racePhase, track.id]);
+  }, [careerBoss, careerEvent, racePhase, track.id]);
 
   useEffect(() => {
     if (Platform.OS === "web" || !tiltEnabled) {

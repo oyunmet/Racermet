@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 01:30 Europe/Istanbul
-Genel durum: Aşama 9/14 – %64
+Son güncelleme: 2026-11-30 09:30 Europe/Istanbul
+Genel durum: Aşama 10/14 – %71
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -14,19 +14,19 @@ Genel durum: Aşama 9/14 – %64
 | 7 | 14 araç ve özelleştirme altyapısı | Tamamlandı | 14 araç profili, sınıfa göre gövde ve fizik ayarları, kayıtlı araç seçimi ve boya garajı |
 | 8 | 8 bölge/pist, hava ve gün-gece döngüsü | Tamamlandı | 8 bölge, 16 rota; seçilen pist oyuna bağlandı, dinamik koşullar doğrulandı |
 | 9 | 12 yarış modu ve kuralları | Tamamlandı | 12 mod, özgün hedef/sonuç kuralları, hayalet tur ve düello ödülü doğrulandı |
-| 10 | Hikâye, kariyer, patronlar, Türkiye haritası ve diyaloglar | Bekliyor | — |
+| 10 | Hikâye, kariyer, patronlar, Türkiye haritası ve diyaloglar | Tamamlandı | 56 etkinlik, kayıt göçü ve Anka finali; TypeScript, web/Android paketleri ve akış senaryoları geçti |
 | 11 | Garaj, ekonomi, geliştirme ve mağaza | Bekliyor | — |
 | 12 | Ses, müzik, parçacık efektleri ve fotoğraf modu | Bekliyor | — |
 | 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Bekliyor | — |
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Bekliyor | — |
 
 ## Şu An Yapılan
-Aşama 9 tamamlandı. Bölge ve pist seçiminden sonra 12 mod seçilebilir; her modun ayrı hedefi ve sonuç değerlendirmesi mevcut yarış simülasyonuna bağlı. Kişisel hayalet turu ve düello araç ödülü cihazda saklanır.
+Aşama 10 tamamlandı. Sekiz bölgede altışar ön etap ve birer patron düellosu (56 etkinlik), tekrar açılabilir hikâye girişi, patrona özgü AI profilleri, kayıtlı yıldız ilerlemesi ve Anka finali çalışıyor. Eski kayıt göçü ile etkinlik zinciri doğrulandı.
 
 ## Sıradaki Adım
-1. Aşama 10: hikâye girişi ve kariyer etkinlik modelini kur.
-2. Sekiz patron, etkinlik akışı, kısa diyaloglar ve bölge ilerlemesini ekle.
-3. Türkiye haritası ve etkinlik sonuçlarını yarış/garaj ilerlemesine bağla.
+1. Aşama 11: garajı kariyer ilerlemesine bağla; Altın ekonomisi ve sürücü seviyesini ekle.
+2. Beş seviyeli parça geliştirmelerini ve araç alış/satış akışını kur.
+3. Değişiklikleri TypeScript, web önizlemesi ve Android JS paketiyle doğrula.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -74,13 +74,18 @@ Aşama 9 tamamlandı. Bölge ve pist seçiminden sonra 12 mod seçilebilir; her 
 - Zamana karşı modu pist başına kişisel rekor örneklerini saklar ve eski turu hayalet araç/harita işareti olarak oynatır.
 - Düello zaferi Karayel RS'yi yerel garaj açılımlarına ekler; kervan ve trafik modları yoğun sivil araçlar ile prosedürel kamyonlar kullanır.
 - Mod seçimi, yarış HUD'u ve sonuç ekranı doğrulandı; kural senaryoları, TypeScript, Expo uyumluluk kontrolü, web ve Android paketleri geçti.
+- Her bölgede altı ön etap ve bir patron düellosu ile 56 etkinliklik kesintisiz kariyer zinciri; etkinlik başına pist, mod, diyalog ve yıldız ödülü.
+- Sekiz kurgu patronu için kişiye özgü replikler, araçlar, özel yarış kuralı açıklamaları ve AI sürüş ayarları; son patron Anka.
+- İlk kariyer açılışında görünen, haritadan yeniden açılabilen hikâye girişi; tamamlama kaydı cihazda saklanır.
+- Kariyer ekranında Türkiye haritası, bölge kilitleri, yedi etaplık ilerleme, diyalog/briefing ve yıldız toplamı.
+- Yarış zaferi etkinlik ilerlemesini ve garaj yıldızlarını açar; başarısızlık ilerlemeyi kaydetmez; final düellosu kupa kapanışını gösterir.
+- Önceki kariyer kaydı sürüm 2'ye yükseltilirken tamamlanmış eski patron zaferlerinin yeni önkoşulları ve karşılık gelen yıldızları korunur.
+- Aşama 10 senaryoları: 56 etkinlik/8 bölge, sıra-kilit kuralları, 72 toplam yıldız, eski kayıt göçü ve hikâye kaydı geçti; TypeScript, Expo uyumluluk kontrolü, web ve Android paketleri geçti.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
 - Native 3B görünüm Expo Go ile gerçek cihazda henüz doğrulanmadı.
 - Web önizlemesi 3B yerine etkileşimli 2B sürüş fallback'i gösterir.
-- AI yarışçı ve trafik davranışı tüm bölgesel pistlerde çalışıyor; patronlara özel sürüş kişilikleri ve kariyer ilerlemesi sonraki aşamalarda yapılacak.
-- Kariyer yıldızı kazanımı henüz eklenmedi; başlangıçta yalnızca Tulpar Prototip seçilebilir, diğer araçlar ilgili yıldız eşiğini gösterir.
 
 ## Mimari Kararlar
 - Expo SDK 58.1.0, React Native 0.88.1 ve React 19.3.0: güncel Expo 58 uyumlu temel.
@@ -97,6 +102,7 @@ Aşama 9 tamamlandı. Bölge ve pist seçiminden sonra 12 mod seçilebilir; her 
 - Kapalı spline mesafesi tek yarış ilerleme kaynağıdır; fizik, yüzey seçimi, kontrol noktaları ve tur hesabı aynı kümülatif mesafeyi kullanır.
 - AsyncStorage'ın Expo SDK 58 uyumlu 2.2.0 sürümü ilk sürüş öğreticisinin tamamlanma bilgisini kalıcı tutar.
 - Yarış modu kuralları render katmanından ayrı, sabit simülasyon adımında çalışır; pist başına hayalet turu ve düello araç açılımı yerel AsyncStorage kayıtlarıdır.
+- Kariyer verisi her bölge için altı ön etap ve bir patron düellosunu tek bağımlılık zincirinde tutar; eski kariyer kayıtları sürüm 2 biçimine taşınırken tamamlanmış patronların yeni önkoşulları eklenir.
 
 ## Önemli Dosyalar
 | Yol | Görevi |
@@ -109,9 +115,13 @@ Aşama 9 tamamlandı. Bölge ve pist seçiminden sonra 12 mod seçilebilir; her 
 | `src/game/track/splineTrack.ts` | Kapalı spline, pist örnekleme, yüzey ve bariyer sınırları |
 | `src/game/track/istanbulBogazGecesi.ts` | İstanbul rotası, kontrol noktaları ve yüzey/rampa tanımı |
 | `src/data/regions.ts` | Sekiz bölge profili ve 16 rota kataloğu |
+| `src/data/career.ts` | 56 kariyer etkinliği, sekiz patron, diyalog ve hikâye metinleri |
 | `src/game/track/environment.ts` | Hava, zaman ve yarış koşulu geçişleri |
 | `src/ui/RegionSelectScreen.tsx` | Bölge/pist seçimi ve başlangıç koşulları |
 | `src/ui/ModeSelectScreen.tsx` | 12 yarış modunun seçimi ve yarışa geçiş |
+| `src/ui/CareerScreen.tsx` | Türkiye kariyer haritası, etkinlik akışı ve ilerleme |
+| `src/ui/CareerStoryOverlay.tsx` | İlk açılış ve tekrar izlenebilir hikâye girişi |
+| `src/store/careerProgress.ts` | Kariyer yıldızları, etap sonuçları ve kayıt geçişi |
 | `src/data/raceModes.ts` | Mod kataloğu, oyuncu/rakip/trafik ayarları ve hedef tanımları |
 | `src/game/modes/raceModeEngine.ts` | Mod kuralları, hedef takibi, hayalet turu ve sonuç kararı |
 | `src/game/ai/raceField.ts` | AI yarışçıları, sivil trafik, slipstream, yakın geçiş ve oyuncu sıralaması |
@@ -151,3 +161,4 @@ Aşama 9 tamamlandı. Bölge ve pist seçiminden sonra 12 mod seçilebilir; her 
 - 2026-11-30 – Aşama 7 tamamlandı; 14 araç profili, seçilebilir başlangıç aracı, kalıcı boya, sınıfa göre prosedürel gövde ve araca bağlı sürüş ayarları doğrulandı. Push kullanıcıda.
 - 2026-11-30 – Aşama 8 tamamlandı; sekiz bölge ve 16 rota ana menüden seçilebilir hale getirildi, yarış hava/zaman geçişleri piste ve sürüş fiziğine bağlandı; web ve Android paketleri doğrulandı.
 - 2026-11-30 – Aşama 9 tamamlandı; 12 yarış modu, mod hedefleri/sonuçları, kişisel hayalet turu ve düello araç ödülü eklendi; kural senaryoları ile web/Android paketleri doğrulandı.
+- 2026-11-30 – Aşama 10 tamamlandı; 56 etkinlik, sekiz patron, hikâye girişi, ilerleme/kayıt göçü ve Anka finali eklendi; TypeScript, web/Android paketleri ve senaryolar geçti.
