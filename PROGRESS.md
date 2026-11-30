@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-11-30 10:01 Europe/Istanbul
-Genel durum: Aşama 11/14 – %79
+Son güncelleme: 2026-11-30 10:49 Europe/Istanbul
+Genel durum: Aşama 12/14 – %86
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -16,17 +16,17 @@ Genel durum: Aşama 11/14 – %79
 | 9 | 12 yarış modu ve kuralları | Tamamlandı | 12 mod, özgün hedef/sonuç kuralları, hayalet tur ve düello ödülü doğrulandı |
 | 10 | Hikâye, kariyer, patronlar, Türkiye haritası ve diyaloglar | Tamamlandı | 56 etkinlik, kayıt göçü ve Anka finali; TypeScript, web/Android paketleri ve akış senaryoları geçti |
 | 11 | Garaj, ekonomi, geliştirme ve mağaza | Tamamlandı | Yarış ödülleri, Altın/XP, alış-satış, dokuz parçada beş seviye yükseltme doğrulandı |
-| 12 | Ses, müzik, parçacık efektleri ve fotoğraf modu | Bekliyor | — |
+| 12 | Ses, müzik, parçacık efektleri ve fotoğraf modu | Tamamlandı | TypeScript, Expo uyumluluğu, web önizlemesi ve Android JS paketi doğrulandı |
 | 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Bekliyor | — |
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Bekliyor | — |
 
 ## Şu An Yapılan
-Aşama 11 tamamlandı. Garajdaki araç sahipliği, Altın/XP ekonomisi, yarış ödülleri, araç alış-satışı ve dokuz parça türündeki beş seviyeli geliştirmeler çalışıyor. Araç yükseltmeleri sürüş fiziğine uygulanıyor; web/Android paketleri doğrulandı.
+Aşama 12 tamamlandı. Sentezlenmiş yarış sesleri yarış akışına ve sürüş olaylarına; kaydedilebilir ses ayarları, native/web fotoğraf modu ve sürüş efektleri ekrana bağlandı. TypeScript, Expo uyumluluğu, web önizlemesi ve Android JavaScript paketi doğrulandı. Gerçek cihazda galeri izni, 3B görüntü yakalama ve ses testi henüz yapılmadı.
 
 ## Sıradaki Adım
-1. Aşama 12: cihazda sentezlenen motor/yarış sesleri ve dinamik müzik katmanlarını ekle.
-2. Parçacık ve görsel efektleri sürüş olaylarına bağla; fotoğraf modu için desteklenen ekran görüntüsü akışını kur.
-3. Değişiklikleri TypeScript, web önizlemesi ve Android JS paketiyle doğrula.
+1. Aşama 13: günlük/haftalık görevleri, giriş ödül serisini ve en az 50 başarımı ekle.
+2. Yerel pist ve drift liderlik tablolarını, gizli içerikleri ve takvim temalı etkinlikleri bağla.
+3. Kayıt göçü ve ödül akışlarını test et; web ve Android paketlerini doğrula.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -86,10 +86,15 @@ Aşama 11 tamamlandı. Garajdaki araç sahipliği, Altın/XP ekonomisi, yarış 
 - Motor, turbo, şanzıman, fren, lastik, süspansiyon, aerodinamik, nitro ve hafifletme araç başına beş seviyede yükseltilir; değerler yarış fiziğine uygulanır.
 - Boya, satın alınabilir gövde desenleri ve jantlar saklanır; native 3B önizleme ve web SVG fallback'i çalışır.
 - Aşama 11 doğrulaması: strict TypeScript, Expo bağımlılık uyumluluk kontrolü, web önizleme ve Android JavaScript paketi geçti.
+- Sentezlenmiş motor/müzik/efekt sesleri yarışa bağlandı; ses seviyeleri ve sessiz tercihi cihazda saklanıyor.
+- Drift dumanı, nitro alevi ve çarpışma kıvılcımları eklendi; web fallback için sade efektler üretildi.
+- Fotoğraf modu kamera/renk ayarları, native galeri kaydı ve web PNG indirmesiyle tamamlandı.
+- Aşama 12 doğrulaması: strict TypeScript, Expo bağımlılık uyumluluğu, web önizlemesi ve Android JavaScript paketi geçti.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
 - Native 3B görünüm Expo Go ile gerçek cihazda henüz doğrulanmadı.
+- Native fotoğraf kaydı, GL sahne yakalama izinleri ve ses oynatımı gerçek cihazda doğrulanmadı.
 - Web önizlemesi 3B yerine etkileşimli 2B sürüş fallback'i gösterir.
 
 ## Mimari Kararlar
@@ -109,6 +114,8 @@ Aşama 11 tamamlandı. Garajdaki araç sahipliği, Altın/XP ekonomisi, yarış 
 - Yarış modu kuralları render katmanından ayrı, sabit simülasyon adımında çalışır; pist başına hayalet turu ve düello araç açılımı yerel AsyncStorage kayıtlarıdır.
 - Kariyer verisi her bölge için altı ön etap ve bir patron düellosunu tek bağımlılık zincirinde tutar; eski kariyer kayıtları sürüm 2 biçimine taşınırken tamamlanmış patronların yeni önkoşulları eklenir.
 - Garaj ilerlemesi sürümlü AsyncStorage kaydıdır; araç geliştirmeleri araca göre saklanır ve sürüş başında fizik ayarlarına uygulanır.
+- Yarış sesi miksajı master/müzik/efekt kanallarına ayrılır; seviye ve sessiz tercihi AsyncStorage'da saklanır.
+- Fotoğraf kaydı platforma göre ayrıdır: native galeride MediaLibrary, web'de PNG indirmesi; ekran yakalanırken HUD gizlenir.
 
 ## Önemli Dosyalar
 | Yol | Görevi |
@@ -146,6 +153,11 @@ Aşama 11 tamamlandı. Garajdaki araç sahipliği, Altın/XP ekonomisi, yarış 
 | `src/ui/AnalogSpeedometer.tsx` | HUD analog hız göstergesi |
 | `src/game/vehicleMotion.ts` | Temel hareket modeli ve sürüş girdileri |
 | `src/game/physics/arcadePhysics.ts` | Motor, vites, tutuş, drift, nitro ve çarpışma hesapları |
+| `src/audio/RaceAudioEngine.ts` | Yarış sesleri, olay tetikleri ve ses miksi |
+| `src/audio/generateAudioAssets.cjs` | Kodla sentezlenen WAV efektlerinin üretimi |
+| `src/ui/PhotoModePanel.tsx` | Fotoğraf kamerası, filtreler ve çekim kontrolü |
+| `src/ui/RaceAudioSettingsPanel.tsx` | Ses kanalı seviyeleri ve sessize alma |
+| `src/utils/capturePhoto.*` | Native galeri kaydı ve web PNG indirme |
 | `src/constants/vehiclePhysics.ts` | Ayarlanabilir araç fiziği ve yüzey profilleri |
 | `src/app/index.tsx` | Expo Router ana rotası |
 | `src/app/drive.tsx` | Sürüş deneme alanı rotası |
@@ -174,3 +186,5 @@ Aşama 11 tamamlandı. Garajdaki araç sahipliği, Altın/XP ekonomisi, yarış 
 - 2026-11-30 – Aşama 9 tamamlandı; 12 yarış modu, mod hedefleri/sonuçları, kişisel hayalet turu ve düello araç ödülü eklendi; kural senaryoları ile web/Android paketleri doğrulandı.
 - 2026-11-30 – Aşama 10 tamamlandı; 56 etkinlik, sekiz patron, hikâye girişi, ilerleme/kayıt göçü ve Anka finali eklendi; TypeScript, web/Android paketleri ve senaryolar geçti.
 - 2026-11-30 – Aşama 11 tamamlandı; yarış ödülleri ve Altın/XP, araç alış-satışı, kozmetik mağazası ve dokuz parçada beş seviyeli yükseltme bağlandı; TypeScript, Expo uyumluluğu, web önizlemesi ve Android paketi doğrulandı.
+- 2026-11-30 – Aşama 12 başlatıldı; ses motoru yarış akışına bağlandı, ses ayarları saklanır hale getirildi, fotoğraf modu ve olay tabanlı native/web efektleri eklendi. Paket doğrulaması sürüyor.
+- 2026-11-30 – Aşama 12 tamamlandı; ses, efekt ve fotoğraf akışları TypeScript, Expo uyumluluğu, web önizlemesi ve Android JavaScript paketiyle doğrulandı.

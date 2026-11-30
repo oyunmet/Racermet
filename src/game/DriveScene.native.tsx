@@ -364,6 +364,127 @@ function TulparPrototype(props: DriveSceneProps) {
   );
 }
 
+type EffectParticle = {
+  position: THREE.Vector3;
+  velocity: THREE.Vector3;
+  life: number;
+  lifetime: number;
+  kind: "smoke" | "nitro" | "spark";
+};
+
+const EFFECT_PARTICLE_COUNT = 40;
+
+function VehicleEffects({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
+  const particlesRef = useRef<THREE.InstancedMesh>(null);
+  const particles = useMemo<EffectParticle[]>(
+    () =>
+      Array.from({ length: EFFECT_PARTICLE_COUNT }, () => ({
+        position: new THREE.Vector3(),
+        velocity: new THREE.Vector3(),
+        life: 0,
+        lifetime: 1,
+        kind: "smoke",
+      })),
+    [],
+  );
+  const object = useMemo(() => new THREE.Object3D(), []);
+  const smokeColor = useMemo(() => new THREE.Color("#B7C0C5"), []);
+  const nitroColor = useMemo(() => new THREE.Color("#FF9B32"), []);
+  const sparkColor = useMemo(() => new THREE.Color("#FFE09A"), []);
+  const particleColor = useMemo(() => new THREE.Color(), []);
+  const cursor = useRef(0);
+  const seed = useRef(1);
+  const emitTimer = useRef(0);
+  const previousDamage = useRef(motionRef.current.damage);
+
+  useFrame((_, delta) => {
+    const mesh = particlesRef.current;
+    if (!mesh) return;
+    const motion = motionRef.current;
+    const step = Math.min(delta, 0.05);
+    emitTimer.current += step;
+    const random = () => {
+      seed.current += 1;
+      const value = Math.sin(seed.current * 127.1) * 43758.5453;
+      return value - Math.floor(value);
+    };
+
+    const spawn = (kind: EffectParticle["kind"], side = 0) => {
+      const particle = particles[cursor.current];
+      cursor.current = (cursor.current + 1) % particles.length;
+      if (!particle) return;
+      const heading = motion.heading;
+      const forwardX = -Math.sin(heading);
+      const forwardZ = -Math.cos(heading);
+      const rightX = Math.cos(heading);
+      const rightZ = -Math.sin(heading);
+      const rearDistance = kind === "nitro" ? 1.85 : 1.35;
+      particle.kind = kind;
+      particle.position.set(
+        motion.x - forwardX * rearDistance + rightX * side,
+        motion.height + 0.32 + (kind === "spark" ? 0.25 : 0),
+        motion.z - forwardZ * rearDistance + rightZ * side,
+      );
+      particle.lifetime = kind === "smoke" ? 0.8 : kind === "nitro" ? 0.34 : 0.5;
+      particle.life = particle.lifetime;
+      if (kind === "smoke") {
+        particle.velocity.set((random() - 0.5) * 0.42, 0.36 + random() * 0.32, (random() - 0.5) * 0.42);
+      } else if (kind === "nitro") {
+        particle.velocity.set(-forwardX * (1.2 + random() * 0.7), 0.12 + random() * 0.2, -forwardZ * (1.2 + random() * 0.7));
+      } else {
+        particle.velocity.set((random() - 0.5) * 4.2, 1 + random() * 3.2, (random() - 0.5) * 4.2);
+      }
+    };
+
+    if (emitTimer.current >= 0.08) {
+      emitTimer.current %= 0.08;
+      if (motion.drifting) {
+        spawn("smoke", -0.82);
+        spawn("smoke", 0.82);
+      }
+      if (motion.nitroActive) spawn("nitro");
+    }
+
+    if (motion.damage > previousDamage.current + 0.35) {
+      for (let index = 0; index < 12; index += 1) spawn("spark");
+    }
+    previousDamage.current = motion.damage;
+
+    for (let index = 0; index < particles.length; index += 1) {
+      const particle = particles[index];
+      if (!particle) continue;
+      particle.life = Math.max(0, particle.life - step);
+      if (particle.life > 0) {
+        particle.position.addScaledVector(particle.velocity, step);
+        particle.velocity.y -= particle.kind === "spark" ? 3.8 * step : 0.14 * step;
+      }
+      const progress = particle.life / particle.lifetime;
+      const scale = particle.life > 0
+        ? (particle.kind === "smoke" ? 0.08 + (1 - progress) * 0.42 : 0.12 + progress * 0.16)
+        : 0;
+      object.position.copy(particle.position);
+      object.scale.setScalar(scale);
+      object.updateMatrix();
+      mesh.setMatrixAt(index, object.matrix);
+      const color = particle.kind === "smoke"
+        ? smokeColor
+        : particle.kind === "nitro"
+          ? nitroColor
+          : sparkColor;
+      mesh.setColorAt(index, particleColor.copy(color).multiplyScalar(0.38 + progress * 0.62));
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={particlesRef} args={[undefined, undefined, EFFECT_PARTICLE_COUNT]}>
+      <sphereGeometry args={[0.16, 7, 5]} />
+      <meshBasicMaterial transparent opacity={0.78} />
+    </instancedMesh>
+  );
+}
+
 type MovingTrackVehicleProps = {
   vehicle:
     | Pick<AiRacerState, "distance" | "lateralOffset" | "color">
@@ -752,7 +873,11 @@ function TrackCourse({
   );
 }
 
-function FollowCamera({ motionRef, cameraMode }: Pick<DriveSceneProps, "motionRef" | "cameraMode">) {
+function FollowCamera({
+  motionRef,
+  cameraMode,
+  photoCamera,
+}: Pick<DriveSceneProps, "motionRef" | "cameraMode" | "photoCamera">) {
   const { camera } = useThree();
   const desiredPosition = useMemo(() => new THREE.Vector3(), []);
   const target = useMemo(() => new THREE.Vector3(), []);
@@ -760,18 +885,24 @@ function FollowCamera({ motionRef, cameraMode }: Pick<DriveSceneProps, "motionRe
   useFrame((_, delta) => {
     const { x, z, heading } = motionRef.current;
     const isHood = cameraMode === "hood";
-    const distance = cameraMode === "wide" ? 13 : 8.4;
-    const height = cameraMode === "wide" ? 6.4 : 3.5;
+    const distance = (cameraMode === "wide" ? 13 : 8.4) / photoCamera.zoom;
+    const height = (cameraMode === "wide" ? 6.4 : 3.5) + photoCamera.height;
     const localZ = isHood ? -0.2 : distance;
-    const localY = isHood ? 1.55 : height;
+    const localY = (isHood ? 1.55 : height) + photoCamera.height;
     const offsetX = -Math.sin(heading) * localZ;
     const offsetZ = Math.cos(heading) * localZ;
-    desiredPosition.set(x + offsetX, localY, z + offsetZ);
+    const sideX = Math.cos(heading) * photoCamera.side;
+    const sideZ = -Math.sin(heading) * photoCamera.side;
+    desiredPosition.set(x + offsetX + sideX, localY, z + offsetZ + sideZ);
     target.set(
-      x - Math.sin(heading) * (isHood ? 11 : 5.5),
-      isHood ? 1.38 : 0.72,
-      z - Math.cos(heading) * (isHood ? 11 : 5.5),
+      x - Math.sin(heading) * (isHood ? 11 : 5.5) + sideX - Math.sin(heading) * photoCamera.lookAhead,
+      (isHood ? 1.38 : 0.72) + photoCamera.height,
+      z - Math.cos(heading) * (isHood ? 11 : 5.5) + sideZ - Math.cos(heading) * photoCamera.lookAhead,
     );
+    if (camera instanceof THREE.PerspectiveCamera) {
+      camera.fov = THREE.MathUtils.clamp(54 / photoCamera.zoom, 32, 76);
+      camera.updateProjectionMatrix();
+    }
     camera.position.lerp(desiredPosition, 1 - Math.exp(-delta * 5.5));
     camera.lookAt(target);
   });
@@ -821,7 +952,12 @@ function SceneContents(props: DriveSceneProps) {
       <RaceFieldScene raceFieldRef={props.raceFieldRef} track={props.track} />
       <TimeTrialGhost modeRuntimeRef={props.modeRuntimeRef} track={props.track} />
       <TulparPrototype {...props} />
-      <FollowCamera motionRef={props.motionRef} cameraMode={props.cameraMode} />
+      <VehicleEffects motionRef={props.motionRef} />
+      <FollowCamera
+        motionRef={props.motionRef}
+        cameraMode={props.cameraMode}
+        photoCamera={props.photoCamera}
+      />
     </>
   );
 }

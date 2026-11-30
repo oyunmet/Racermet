@@ -132,3 +132,17 @@ writeWave("ferry-horn.wav", 1.8, (time) => {
   return (Math.sin(2 * Math.PI * note * time) * 0.32 +
     Math.sin(2 * Math.PI * note * 2 * time) * 0.08) * envelope;
 });
+
+writeWave("gear-change.wav", 0.2, (time) => {
+  const click = Math.exp(-time * 36);
+  const sweep = Math.sin(2 * Math.PI * (210 - 480 * time) * time) * Math.exp(-time * 15);
+  return (sweep * 0.42 + deterministicNoise(Math.floor(time * sampleRate)) * click * 0.2);
+});
+
+writeWave("near-miss.wav", 0.46, (time) => {
+  const envelope = Math.exp(-time * 4.5);
+  const first = Math.sin(2 * Math.PI * 660 * time) * (time < 0.18 ? 1 : 0);
+  const secondTime = Math.max(0, time - 0.15);
+  const second = Math.sin(2 * Math.PI * 990 * secondTime) * (time >= 0.15 ? 1 : 0);
+  return (first + second) * envelope * 0.28;
+});

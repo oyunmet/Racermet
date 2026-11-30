@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Accelerometer } from "expo-sensors";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ComponentRef } from "react";
 import {
   Platform,
   Pressable,
@@ -69,6 +70,11 @@ import {
   type DriveControls,
   type VehicleMotionState,
 } from "../game/vehicleMotion";
+import { DEFAULT_AUDIO_MIX, RaceAudioEngine, type AudioMixSettings } from "../audio/RaceAudioEngine";
+import type { PhotoCameraPose, PhotoFilter } from "../game/driveSceneTypes";
+import { capturePhoto } from "../utils/capturePhoto";
+import { PhotoModePanel } from "./PhotoModePanel";
+import { RaceAudioSettingsPanel } from "./RaceAudioSettingsPanel";
 
 type DriveButton = "left" | "right" | "throttle" | "brake" | "handbrake" | "nitro";
 type CameraOption = { mode: DriveCameraMode; label: string };
@@ -101,8 +107,15 @@ type DrivingTelemetry = {
 };
 
 const TUTORIAL_STORAGE_KEY = "tulpar:first-drive-tutorial:v1";
+const AUDIO_SETTINGS_STORAGE_KEY = "tulpar:audio-settings:v1";
 const DUEL_REWARD_VEHICLE_ID = "karayel-rs";
 const DUEL_REWARD_VEHICLE_NAME = "Karayel RS";
+const PHOTO_FILTER_TINT: Record<PhotoFilter, string> = {
+  natural: "transparent",
+  warm: "rgba(255, 168, 86, 0.16)",
+  cool: "rgba(74, 132, 209, 0.16)",
+  noir: "rgba(13, 19, 30, 0.28)",
+};
 
 const CAMERA_OPTIONS: CameraOption[] = [
   { mode: "chase", label: "TAKİP" },
@@ -232,6 +245,7 @@ export function DrivingScreen() {
     [routeDefinition, routeParams.timeOfDay, routeParams.weather],
   );
   const dynamicWeatherEnabled = routeParams.dynamicWeather !== "false";
+  const photoTargetRef = useRef<ComponentRef<typeof View> | null>(null);
   const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion(vehicle, raceTrack));
   const tuningRef = useRef<VehicleTuning>(vehicle);
   const controlsRef = useRef<DriveControls>(createDriveControls());
@@ -248,6 +262,8 @@ export function DrivingScreen() {
   const neutralTilt = useRef<number | null>(null);
   const controlsActiveRef = useRef(false);
   const resultHandledRef = useRef(false);
+  const audioEngineRef = useRef<RaceAudioEngine | null>(null);
+  const photoReturnToRaceRef = useRef(false);
   const [telemetry, setTelemetry] = useState(() =>
     readDrivingTelemetry(motionRef.current, raceFieldRef.current, modeRuntimeRef.current),
   );
@@ -264,6 +280,22 @@ export function DrivingScreen() {
   const [ghostRecordLoaded, setGhostRecordLoaded] = useState(raceMode.id !== "time-trial");
   const [tiltEnabled, setTiltEnabled] = useState(false);
   const [cameraIndex, setCameraIndex] = useState(0);
+  const [audioMix, setAudioMix] = useState<AudioMixSettings>(DEFAULT_AUDIO_MIX);
+  const [audioSettingsLoaded, setAudioSettingsLoaded] = useState(false);
+  const [audioMuted, setAudioMuted] = useState(false);
+  const [audioPanelVisible, setAudioPanelVisible] = useState(false);
+  const [audioStatus, setAudioStatus] = useState<string | null>(null);
+  const [photoCamera, setPhotoCamera] = useState<PhotoCameraPose>({
+    zoom: 1,
+    height: 0,
+    side: 0,
+    lookAhead: 0,
+  });
+  const [photoFilter, setPhotoFilter] = useState<PhotoFilter>("natural");
+  const [photoVisible, setPhotoVisible] = useState(false);
+  const [photoCapturing, setPhotoCapturing] = useState(false);
+  const [photoStatus, setPhotoStatus] = useState<string | null>(null);
+  const [captureReady, setCaptureReady] = useState(false);
   const conditions = useMemo(
     () =>
       getRaceConditions(
@@ -275,6 +307,91 @@ export function DrivingScreen() {
   );
   const currentCamera = CAMERA_OPTIONS[cameraIndex] ?? { mode: "chase" as const, label: "TAKİP" };
   const cameraMode = currentCamera.mode;
+
+  useEffect(() => {
+    const engine = new RaceAudioEngine(setAudioStatus);
+    audioEngineRef.current = engine;
+    return () => {
+      engine.release();
+      audioEngineRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(AUDIO_SETTINGS_STORAGE_KEY)
+      .then((stored) => {
+        if (!active || !stored) return;
+        try {
+          const parsed = JSON.parse(stored) as {
+            mix?: Partial<AudioMixSettings>;
+            muted?: boolean;
+          };
+          setAudioMix({
+            master: typeof parsed.mix?.master === "number"
+              ? clamp(parsed.mix.master, 0, 1)
+              : DEFAULT_AUDIO_MIX.master,
+            music: typeof parsed.mix?.music === "number"
+              ? clamp(parsed.mix.music, 0, 1)
+              : DEFAULT_AUDIO_MIX.music,
+            effects: typeof parsed.mix?.effects === "number"
+              ? clamp(parsed.mix.effects, 0, 1)
+              : DEFAULT_AUDIO_MIX.effects,
+          });
+          setAudioMuted(parsed.muted === true);
+        } catch {
+          setAudioStatus("Ses ayarları okunamadı; varsayılan seviyeler kullanılıyor.");
+        }
+      })
+      .catch(() => {
+        if (active) setAudioStatus("Ses ayarları okunamadı; varsayılan seviyeler kullanılıyor.");
+      })
+      .finally(() => {
+        if (active) setAudioSettingsLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    audioEngineRef.current?.setMix(audioMix);
+  }, [audioMix]);
+
+  useEffect(() => {
+    audioEngineRef.current?.setMuted(audioMuted);
+  }, [audioMuted]);
+
+  useEffect(() => {
+    audioEngineRef.current?.setPhase(racePhase, countdownValue);
+  }, [countdownValue, racePhase]);
+
+  useEffect(() => {
+    if (!audioSettingsLoaded) return;
+    void AsyncStorage.setItem(
+      AUDIO_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ mix: audioMix, muted: audioMuted }),
+    ).catch(() => setAudioStatus("Ses ayarları bu cihazda saklanamadı."));
+  }, [audioMix, audioMuted, audioSettingsLoaded]);
+
+  useEffect(() => {
+    audioEngineRef.current?.update(
+      {
+        rpm: motionRef.current.rpm,
+        gear: telemetry.gear,
+        speedMps: motionRef.current.speedMps,
+        nitroActive: telemetry.nitroActive,
+        drifting: telemetry.drifting,
+        damage: telemetry.damage,
+        raceTimeSeconds: telemetry.raceTimeSeconds,
+        nearMissSeconds: telemetry.nearMissSeconds,
+        braking: controlsRef.current.brake,
+      },
+      conditions,
+      region.name,
+      vehicle.maxSpeedMps,
+    );
+  }, [conditions, racePhase, region.name, telemetry, vehicle.maxSpeedMps]);
 
   useEffect(() => {
     let active = true;
@@ -589,6 +706,11 @@ export function DrivingScreen() {
 
   const startCountdown = () => {
     if (!garageTuningReady || garageTuningError) return;
+    audioEngineRef.current?.startRace();
+    audioEngineRef.current?.setPhase("countdown", 3);
+    setPhotoVisible(false);
+    setAudioPanelVisible(false);
+    photoReturnToRaceRef.current = false;
     motionRef.current = createInitialTrackMotion(tuningRef.current, raceTrack);
     controlsRef.current = createDriveControls();
     raceFieldRef.current = createModeRaceField(
@@ -638,9 +760,68 @@ export function DrivingScreen() {
   const nextCamera = () => {
     setCameraIndex((current) => (current + 1) % CAMERA_OPTIONS.length);
   };
+  const openPhotoMode = () => {
+    photoReturnToRaceRef.current = racePhase === "racing";
+    if (racePhase === "racing") setRacePhase("paused");
+    setAudioPanelVisible(false);
+    setPhotoStatus(null);
+    setPhotoVisible(true);
+  };
+  const closePhotoMode = () => {
+    setPhotoVisible(false);
+    setPhotoCamera({ zoom: 1, height: 0, side: 0, lookAhead: 0 });
+    if (photoReturnToRaceRef.current) setRacePhase("racing");
+    photoReturnToRaceRef.current = false;
+  };
+  const adjustPhotoCamera = (key: keyof PhotoCameraPose, amount: number) => {
+    const bounds: Record<keyof PhotoCameraPose, [number, number]> = {
+      zoom: [0.7, 1.8],
+      height: [-1.2, 3],
+      side: [-4, 4],
+      lookAhead: [-8, 8],
+    };
+    setPhotoCamera((current) => ({
+      ...current,
+      [key]: clamp(current[key] + amount, bounds[key][0], bounds[key][1]),
+    }));
+  };
+  const cyclePhotoFilter = () => {
+    const filters: PhotoFilter[] = ["natural", "warm", "cool", "noir"];
+    setPhotoFilter((current) => {
+      const index = filters.indexOf(current);
+      return filters[(index + 1) % filters.length] ?? "natural";
+    });
+  };
+  const takePhoto = async () => {
+    setPhotoStatus(null);
+    setPhotoCapturing(true);
+    try {
+      await new Promise<void>((resolve) => setTimeout(resolve, 80));
+      const message = await capturePhoto(photoTargetRef.current);
+      setPhotoStatus(message);
+      return message;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Fotoğraf kaydedilemedi.";
+      setPhotoStatus(message);
+      throw error;
+    } finally {
+      setPhotoCapturing(false);
+    }
+  };
+  const changeAudioMix = (key: keyof AudioMixSettings, value: number) => {
+    setAudioMix((current) => ({
+      ...current,
+      [key]: clamp(Math.round(value * 10) / 10, 0, 1),
+    }));
+  };
 
   return (
-    <View style={styles.screen}>
+    <View
+      ref={photoTargetRef}
+      collapsable={false}
+      onLayout={() => setCaptureReady(true)}
+      style={styles.screen}
+    >
       <StatusBar hidden />
       <DriveScene
         motionRef={motionRef}
@@ -648,13 +829,29 @@ export function DrivingScreen() {
         raceFieldRef={raceFieldRef}
         modeRuntimeRef={modeRuntimeRef}
         cameraMode={cameraMode}
+        photoCamera={photoCamera}
         track={raceTrack}
         raceActive={racePhase === "racing"}
         vehicle={vehicle}
         region={region}
         conditions={conditions}
       />
-      <View pointerEvents="box-none" style={styles.overlay}>
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            backgroundColor:
+              photoVisible || photoCapturing
+                ? PHOTO_FILTER_TINT[photoFilter]
+                : "transparent",
+          },
+        ]}
+      />
+      <View
+        pointerEvents={photoCapturing ? "none" : "box-none"}
+        style={[styles.overlay, photoCapturing && styles.hiddenOverlay]}
+      >
         <View style={styles.topBar}>
           <Pressable
             accessibilityRole="button"
@@ -696,6 +893,22 @@ export function DrivingScreen() {
             </Pressable>
           )}
 
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Fotoğraf modunu aç"
+            onPress={openPhotoMode}
+            style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}
+          >
+            <Text style={styles.headerActionText}>FOTO</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Ses ayarlarını aç"
+            onPress={() => setAudioPanelVisible(true)}
+            style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}
+          >
+            <Text style={styles.headerActionText}>{audioMuted ? "SES ×" : "SES"}</Text>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Kamera açısını değiştir"
@@ -908,43 +1121,65 @@ export function DrivingScreen() {
           </View>
         </View>
       </View>
-      <RaceOverlays
-        phase={racePhase}
-        countdownValue={countdownValue}
-        tutorialStep={tutorialStep}
-        tutorialStorageWarning={
-          tutorialStorageWarning ??
-          garageTuningError ??
-          (!garageTuningReady ? "Garaj ve araç geliştirmeleri yükleniyor." : null)
-        }
-        summary={{
-          modeTitle: telemetry.modeHud.title,
-          modeObjective: telemetry.modeHud.objective,
-          modeOutcome: telemetry.modeHud.outcome,
-          trackName: track.name,
-          duelReward:
-            raceMode.id === "duel" &&
-            telemetry.modeHud.outcome === "won" &&
-            raceStorageNotice?.includes("garajda açıldı")
-              ? DUEL_REWARD_VEHICLE_NAME
-              : null,
-          storageNotice: raceStorageNotice,
-          economyReward,
-          economyRewardError,
-          careerResult,
-          raceTimeSeconds: telemetry.raceTimeSeconds,
-          bestLapTimeSeconds: telemetry.bestLapTimeSeconds,
-          driftScore: telemetry.driftScore,
-          damage: telemetry.damage,
-          position: telemetry.position,
-          participantCount: telemetry.participantCount,
-        }}
-        onTutorialNext={advanceTutorial}
-        onTutorialSkip={completeTutorial}
-        onResume={resumeRace}
-        onRestart={restartRace}
-        onMenu={() => router.back()}
-        careerMode={!!careerEvent}
+      {!photoCapturing && !photoVisible && (
+        <RaceOverlays
+          phase={racePhase}
+          countdownValue={countdownValue}
+          tutorialStep={tutorialStep}
+          tutorialStorageWarning={
+            tutorialStorageWarning ??
+            garageTuningError ??
+            (!garageTuningReady ? "Garaj ve araç geliştirmeleri yükleniyor." : null)
+          }
+          summary={{
+            modeTitle: telemetry.modeHud.title,
+            modeObjective: telemetry.modeHud.objective,
+            modeOutcome: telemetry.modeHud.outcome,
+            trackName: track.name,
+            duelReward:
+              raceMode.id === "duel" &&
+              telemetry.modeHud.outcome === "won" &&
+              raceStorageNotice?.includes("garajda açıldı")
+                ? DUEL_REWARD_VEHICLE_NAME
+                : null,
+            storageNotice: raceStorageNotice,
+            economyReward,
+            economyRewardError,
+            careerResult,
+            raceTimeSeconds: telemetry.raceTimeSeconds,
+            bestLapTimeSeconds: telemetry.bestLapTimeSeconds,
+            driftScore: telemetry.driftScore,
+            damage: telemetry.damage,
+            position: telemetry.position,
+            participantCount: telemetry.participantCount,
+          }}
+          onTutorialNext={advanceTutorial}
+          onTutorialSkip={completeTutorial}
+          onResume={resumeRace}
+          onRestart={restartRace}
+          onMenu={() => router.back()}
+          careerMode={!!careerEvent}
+        />
+      )}
+      <PhotoModePanel
+        visible={photoVisible && !photoCapturing}
+        camera={photoCamera}
+        filter={photoFilter}
+        captureReady={captureReady}
+        statusMessage={photoStatus}
+        onAdjustCamera={adjustPhotoCamera}
+        onCycleFilter={cyclePhotoFilter}
+        onClose={closePhotoMode}
+        onCapture={takePhoto}
+      />
+      <RaceAudioSettingsPanel
+        visible={audioPanelVisible && !photoCapturing}
+        values={audioMix}
+        muted={audioMuted}
+        message={audioStatus}
+        onChange={changeAudioMix}
+        onToggleMute={() => setAudioMuted((muted) => !muted)}
+        onClose={() => setAudioPanelVisible(false)}
       />
     </View>
   );
@@ -1005,6 +1240,9 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
     paddingHorizontal: 20,
     paddingTop: 16,
+  },
+  hiddenOverlay: {
+    display: "none",
   },
   topBar: {
     alignItems: "flex-start",
@@ -1231,6 +1469,23 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 20,
     top: 78,
+  },
+  headerAction: {
+    backgroundColor: "rgba(8, 13, 24, 0.82)",
+    borderColor: "rgba(242, 210, 139, 0.32)",
+    borderRadius: 9,
+    borderWidth: 1,
+    height: 45,
+    justifyContent: "center",
+    minWidth: 50,
+    paddingHorizontal: 7,
+  },
+  headerActionText: {
+    color: palette.goldLight,
+    fontSize: 7,
+    fontWeight: "900",
+    letterSpacing: 0.8,
+    textAlign: "center",
   },
   modeChip: {
     backgroundColor: "rgba(8, 13, 24, 0.84)",

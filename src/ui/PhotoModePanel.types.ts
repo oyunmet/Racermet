@@ -5,6 +5,7 @@ export type PhotoModePanelProps = {
   camera: PhotoCameraPose;
   filter: PhotoFilter;
   captureReady: boolean;
+  statusMessage: string | null;
   onAdjustCamera: (key: keyof PhotoCameraPose, amount: number) => void;
   onCycleFilter: () => void;
   onClose: () => void;

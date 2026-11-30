@@ -16,6 +16,7 @@ type SceneSnapshot = {
   heading: number;
   slipAngle: number;
   nitroActive: boolean;
+  drifting: boolean;
   surface: keyof typeof SURFACE_PROFILES;
   racers: Array<{
     id: string;
@@ -45,6 +46,7 @@ export function DriveScene({
   vehicle,
   region,
   conditions,
+  photoCamera,
 }: DriveSceneProps) {
   const [snapshot, setSnapshot] = useState<SceneSnapshot>({
     x: 0,
@@ -52,6 +54,7 @@ export function DriveScene({
     heading: 0,
     slipAngle: 0,
     nitroActive: false,
+    drifting: false,
     surface: "asphalt",
     racers: [],
     traffic: [],
@@ -101,13 +104,14 @@ export function DriveScene({
           accumulator -= VEHICLE_FIXED_STEP_SECONDS;
         }
         if (time - lastPaint >= 50) {
-          const { x, z, heading, slipAngle, nitroActive, surface } = motionRef.current;
+          const { x, z, heading, slipAngle, nitroActive, drifting, surface } = motionRef.current;
           setSnapshot({
             x,
             z,
             heading,
             slipAngle,
             nitroActive,
+            drifting,
             surface,
             racers: raceFieldRef.current.racers
               .filter((racer) => !racer.eliminated)
@@ -140,8 +144,17 @@ export function DriveScene({
     return () => cancelAnimationFrame(frame);
   }, [conditions.weather, controlsRef, modeRuntimeRef, motionRef, raceActive, raceFieldRef, track]);
 
-  const mapSpan = cameraMode === "hood" ? 360 : cameraMode === "wide" ? 860 : 640;
-  const viewBox = `${snapshot.x - mapSpan / 2} ${snapshot.z - mapSpan / 2} ${mapSpan} ${mapSpan}`;
+  const mapSpan = (cameraMode === "hood" ? 360 : cameraMode === "wide" ? 860 : 640) / photoCamera.zoom;
+  const cameraLookAhead = photoCamera.lookAhead + photoCamera.height * 2;
+  const centerX =
+    snapshot.x +
+    Math.cos(snapshot.heading) * photoCamera.side -
+    Math.sin(snapshot.heading) * cameraLookAhead;
+  const centerZ =
+    snapshot.z -
+    Math.sin(snapshot.heading) * photoCamera.side -
+    Math.cos(snapshot.heading) * cameraLookAhead;
+  const viewBox = `${centerX - mapSpan / 2} ${centerZ - mapSpan / 2} ${mapSpan} ${mapSpan}`;
 
   return (
     <View pointerEvents="none" style={[styles.scene, { backgroundColor: skyColor }]}>
@@ -279,6 +292,27 @@ export function DriveScene({
             />
           );
         })()}
+        {snapshot.drifting && (() => {
+          const rearX = snapshot.x + Math.sin(snapshot.heading) * 8;
+          const rearZ = snapshot.z + Math.cos(snapshot.heading) * 8;
+          const sideX = Math.cos(snapshot.heading) * 6;
+          const sideZ = -Math.sin(snapshot.heading) * 6;
+          return (
+            <g>
+              <Circle cx={rearX - sideX} cy={rearZ - sideZ} r={3.4} fill="#C4C9CD" opacity={0.44} />
+              <Circle cx={rearX + sideX} cy={rearZ + sideZ} r={3.4} fill="#C4C9CD" opacity={0.44} />
+            </g>
+          );
+        })()}
+        {snapshot.nitroActive && (
+          <Circle
+            cx={snapshot.x + Math.sin(snapshot.heading) * 10}
+            cy={snapshot.z + Math.cos(snapshot.heading) * 10}
+            r={4.5}
+            fill="#FF9B32"
+            opacity={0.8}
+          />
+        )}
         <Circle
           cx={snapshot.x}
           cy={snapshot.z}

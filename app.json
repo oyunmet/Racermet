@@ -37,6 +37,14 @@
           "imageWidth": 300,
           "backgroundColor": "#080D18"
         }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "TULPAR fotoğraflarını görüntülemek için izin istiyor.",
+          "savePhotosPermission": "Yarış fotoğraflarını galerine kaydetmek için izin istiyor.",
+          "granularPermissions": ["photo"]
+        }
       ]
     ],
     "web": {

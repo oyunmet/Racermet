@@ -2,7 +2,7 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Aşama 11/14 tamamlandı. 56 kariyer etkinliğine ek olarak Altın/XP ekonomisi, araç mağazası ve sürüş fiziğine bağlı parça geliştirmeleri var.
+> **Geliştirme durumu:** Aşama 12/14 tamamlandı. 56 kariyer etkinliği, Altın/XP ekonomisi, araç geliştirmeleri, yarış sesleri, sürüş efektleri ve fotoğraf modu kullanılabilir.
 
 ## Geliştirme ortamı
 
@@ -177,10 +177,19 @@ oluşturur. Düello ödülü yerel garaj açılımı olarak saklanır.
 - Motor, turbo, şanzıman, fren, lastik, süspansiyon, aerodinamik, nitro ve hafifletmenin her biri beş seviyede yükseltilir; iyileştirmeler sürüş fiziğine uygulanır.
 - Boya, satın alınabilir gövde desenleri ve jant renkleri cihazda saklanır; garaj önizlemesi native uygulamada 3B, web önizlemesinde etkileşimli SVG'dir.
 
+## Aşama 12 ses, efektler ve fotoğraf modu
+
+- Yarış sesleri harici dosya kullanmadan kodla sentezlenir; motor sesi devirle, vites geçişi ve fren ciyaklaması sürüş girdileriyle, rüzgâr hızla, lastik sesi driftle, yağmur sesi hava durumuyla değişir. Geri sayım, kalkış, nitro, yakın geçiş, çarpışma ve İstanbul vapur düdüğü olayları da çalınır.
+- Yarışta temel müzik ve sürüş yoğunluğuyla yükselen ritim katmanı birlikte çalışır. Ses ayarlarından genel ses, müzik ve motor/efekt seviyeleri ayrı ayrı düzenlenir; sessize alma ve seviyeler cihazda saklanır.
+- Native 3B sahnede drift dumanı, nitro alevi ve çarpışma kıvılcımları oluşur. Web fallback aynı sürüş olaylarında sade duman ve nitro parlaması gösterir.
+- Sürüş ekranındaki **Fotoğraf Modu** yarışı dondurur; yakınlaştırma, kamera yüksekliği, yana kaydırma ve bakış açısı ayarlanabilir. Doğal, gün batımı, serin ve gece renk kaplamaları seçilebilir.
+- Native cihazda fotoğraf, izin verildiğinde galeriye PNG olarak kaydedilir; web önizlemesinde arayüz gizlenerek ekran PNG dosyası olarak indirilir. Native galeri izni gerçek cihazda ayrıca denenmelidir.
+
 ## Kontroller ve ayarlar
 
-Kontrol hassasiyeti, ayarlanabilir fizik profilleri ve erişilebilirlik seçenekleri
-henüz eklenmedi; bunlar sonraki aşamalarda geliştirilecek. Eğim sensörü gerçek
+Ses seviyeleri, genel sessiz ve fotoğraf modu sürüş ekranından açılır. Kontrol
+hassasiyeti, ayarlanabilir fizik profilleri ve erişilebilirlik seçenekleri
+henüz eklenmedi. Eğim sensörü, native 3B ekran görüntüsü ve galeri izni gerçek
 cihazda ayrıca doğrulanmalıdır.
 
 ## Planlanan oyun içeriği

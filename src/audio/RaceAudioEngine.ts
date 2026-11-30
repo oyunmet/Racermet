@@ -19,6 +19,8 @@ const sources = {
   collision: require("./assets/collision.wav"),
   countdown: require("./assets/countdown.wav"),
   start: require("./assets/start.wav"),
+  gear: require("./assets/gear-change.wav"),
+  nearMiss: require("./assets/near-miss.wav"),
   ferry: require("./assets/ferry-horn.wav"),
 } as const;
 
@@ -26,11 +28,24 @@ type LoopName = "engine" | "music" | "rhythm" | "tire" | "wind" | "rain";
 type SoundName = keyof typeof sources;
 type AudioReporter = (message: string | null) => void;
 
+export type AudioMixSettings = {
+  master: number;
+  music: number;
+  effects: number;
+};
+
+export const DEFAULT_AUDIO_MIX: AudioMixSettings = {
+  master: 0.8,
+  music: 0.55,
+  effects: 0.8,
+};
+
 type AudioTelemetry = Pick<
   VehicleMotionState,
-  "rpm" | "speedMps" | "nitroActive" | "drifting" | "damage" | "raceTimeSeconds"
+  "rpm" | "gear" | "speedMps" | "nitroActive" | "drifting" | "damage" | "raceTimeSeconds"
 > & {
   nearMissSeconds: number;
+  braking: boolean;
 };
 
 export class RaceAudioEngine {
@@ -43,9 +58,12 @@ export class RaceAudioEngine {
   private priorDrift = false;
   private priorNearMiss = 0;
   private priorDamage = 0;
+  private priorGear = 0;
   private lastCountdown: number | null = null;
   private lastFerrySeconds = 0;
   private lastVolumes = new Map<SoundName, number>();
+  private volumeTargets = new Map<SoundName, number>();
+  private mix: AudioMixSettings = { ...DEFAULT_AUDIO_MIX };
 
   constructor(onStatus: AudioReporter) {
     this.onStatus = onStatus;
@@ -72,19 +90,37 @@ export class RaceAudioEngine {
   startRace() {
     this.unlocked = true;
     this.onStatus(null);
-    this.applyPhase();
+    if (this.phase === "racing" || this.phase === "countdown") this.applyPhase();
   }
 
   setMuted(muted: boolean) {
+    if (this.muted === muted) return;
     this.muted = muted;
-    if (!muted) {
-      this.startRace();
-    } else {
-      this.pauseLoops();
-    }
+    if (muted) this.pauseLoops();
+    else this.applyPhase();
+    this.refreshVolumes();
+  }
+
+  setMix(mix: AudioMixSettings) {
+    this.mix = {
+      master: clamp(mix.master, 0, 1),
+      music: clamp(mix.music, 0, 1),
+      effects: clamp(mix.effects, 0, 1),
+    };
+    this.refreshVolumes();
   }
 
   setPhase(phase: RacePhase, countdownValue: number | null) {
+    const phaseChanged = phase !== this.phase;
+    if (!phaseChanged && (phase !== "countdown" || countdownValue === this.lastCountdown)) return;
+    if (phase === "countdown" && phaseChanged) {
+      this.priorNitro = false;
+      this.priorDrift = false;
+      this.priorNearMiss = 0;
+      this.priorDamage = 0;
+      this.priorGear = 0;
+      this.lastFerrySeconds = 0;
+    }
     this.phase = phase;
     this.applyPhase();
 
@@ -124,14 +160,15 @@ export class RaceAudioEngine {
     this.setVolume("rhythm", 0.04 + intensity * 0.28);
     this.setVolume("wind", 0.025 + speedRatio * 0.12);
     this.setVolume("rain", conditions.weather === "rain" ? 0.055 : 0);
-    this.setVolume("tire", telemetry.drifting ? 0.28 : 0);
+    this.setVolume("tire", telemetry.drifting ? 0.28 : telemetry.braking ? 0.08 : 0);
 
     if (telemetry.nitroActive && !this.priorNitro) this.playOneShot("nitro");
     if (telemetry.drifting && !this.priorDrift) this.playOneShot("tire");
     if (telemetry.damage > this.priorDamage + 0.5) this.playOneShot("collision");
     if (telemetry.nearMissSeconds > 0 && this.priorNearMiss <= 0) {
-      this.playOneShot("start");
+      this.playOneShot("nearMiss");
     }
+    if (this.priorGear > 0 && telemetry.gear !== this.priorGear) this.playOneShot("gear");
     if (
       regionName.toLocaleLowerCase("tr-TR").includes("istanbul") &&
       telemetry.raceTimeSeconds - this.lastFerrySeconds > 32
@@ -144,6 +181,7 @@ export class RaceAudioEngine {
     this.priorDrift = telemetry.drifting;
     this.priorNearMiss = telemetry.nearMissSeconds;
     this.priorDamage = telemetry.damage;
+    this.priorGear = telemetry.gear;
   }
 
   release() {
@@ -175,9 +213,9 @@ export class RaceAudioEngine {
   }
 
   private pauseLoops() {
+    for (const player of Object.values(this.players)) player.pause();
     for (const name of ["engine", "music", "rhythm", "wind", "rain", "tire"] as const) {
-      this.players[name].pause();
-      this.setVolume(name, 0);
+      this.applyVolume(name, 0);
     }
   }
 
@@ -190,7 +228,20 @@ export class RaceAudioEngine {
   }
 
   private setVolume(name: SoundName, volume: number) {
-    const nextVolume = this.muted ? 0 : clamp(volume, 0, 1);
+    const target = clamp(volume, 0, 1);
+    this.volumeTargets.set(name, target);
+    this.applyVolume(name, target);
+  }
+
+  private refreshVolumes() {
+    for (const [name, target] of this.volumeTargets) {
+      this.applyVolume(name, target);
+    }
+  }
+
+  private applyVolume(name: SoundName, target: number) {
+    const categoryVolume = name === "music" || name === "rhythm" ? this.mix.music : this.mix.effects;
+    const nextVolume = this.muted ? 0 : clamp(target * this.mix.master * categoryVolume, 0, 1);
     if (Math.abs((this.lastVolumes.get(name) ?? -1) - nextVolume) < 0.01) return;
     this.lastVolumes.set(name, nextVolume);
     try {
@@ -200,10 +251,21 @@ export class RaceAudioEngine {
     }
   }
 
-  private playOneShot(name: "nitro" | "collision" | "countdown" | "start" | "ferry" | "tire") {
+  private playOneShot(
+    name: "nitro" | "collision" | "countdown" | "start" | "gear" | "nearMiss" | "ferry" | "tire",
+  ) {
     if (this.muted || !this.unlocked) return;
     const player = this.players[name];
-    const volume = name === "ferry" ? 0.3 : name === "tire" ? 0.2 : 0.65;
+    const volume =
+      name === "ferry"
+        ? 0.3
+        : name === "tire"
+          ? 0.2
+          : name === "gear"
+            ? 0.38
+            : name === "nearMiss"
+              ? 0.42
+              : 0.65;
     this.setVolume(name, volume);
     void player.seekTo(0)
       .then(() => player.play())

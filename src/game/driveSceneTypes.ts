@@ -6,12 +6,22 @@ import type { VehicleProfile } from "../data/vehicles";
 import type { RegionEnvironmentProfile, TrackConditions } from "./track/environment";
 import type { RaceModeRuntime } from "./modes/raceModeEngine";
 
+export type PhotoCameraPose = {
+  zoom: number;
+  height: number;
+  side: number;
+  lookAhead: number;
+};
+
+export type PhotoFilter = "natural" | "warm" | "cool" | "noir";
+
 export type DriveSceneProps = {
   motionRef: MutableRefObject<VehicleMotionState>;
   controlsRef: MutableRefObject<DriveControls>;
   raceFieldRef: MutableRefObject<RaceFieldState>;
   modeRuntimeRef: MutableRefObject<RaceModeRuntime>;
   cameraMode: DriveCameraMode;
+  photoCamera: PhotoCameraPose;
   track: SplineTrack;
   raceActive: boolean;
   vehicle: VehicleProfile;
