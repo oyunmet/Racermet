@@ -2,7 +2,7 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Son kalite aşaması tamamlandı. Oyun 56 kariyer etkinliği, 12 yarış modu, 14 araç, yerel ilerleme, görevler, başarımlar, yarış sesleri ve fotoğraf modu içerir. Eksik kapsam ve gerçek cihaz denemeleri bu belgenin sonunda açıklanır.
+> **Geliştirme durumu:** Oyun 56 kariyer etkinliği, 12 yarış modu, 14 araç, yerel ilerleme, görevler, başarımlar, yarış sesleri ve fotoğraf modu içerir. Native sürüş sahnesi Expo GL, Replit tarayıcı sürüş sahnesi Three.js WebGL kullanır; oyuncu aracı projede oluşturulan GLB modelidir.
 
 ## Geliştirme ortamı
 
@@ -13,7 +13,7 @@ Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oyn
 - TypeScript (strict)
 - Native 3B: Three.js, React Three Fiber ve Expo GL
 - Ekran yönü: yatay
-- Web fallback: tarayıcıda çökmeden açılan, 3B motor gerektirmeyen önizleme
+- Web sürüş sahnesi: Three.js WebGL, dinamik yarış alanı ve projeye özel GLB araç modeli
 
 ## Kurulum ve çalıştırma
 
@@ -92,8 +92,9 @@ assets/        Kodla üretilen marka görselleri
 Ana menüden **Kariyere Devam Et** ile hikâyeye, **Serbest Yarış · 12 Mod**
 ile pist/mod seçimine, **Garaj** ile araçlara, **Görevler** ile ilerleme
 merkezine ulaşılır. Serbest sürüş denemesi pist/mod seçiminden başlar.
-Native uygulama kodla üretilen 3B araç ve pisti gösterir; Replit web önizlemesi
-etkileşimli 2B fallback kullanır.
+Native uygulama ve Replit web önizlemesi sürüşü gerçek zamanlı 3B sahnede gösterir.
+Web sürüşünde oyuncu aracı yüksek ayrıntılı, projeye özel GLB modelidir; pist ve
+bölge çevresi Three.js geometrisiyle çizilir.
 
 - Native: ekrandaki yön, gaz ve fren düğmeleri; isteğe bağlı eğim direksiyonu
 - Web: ekrandaki düğmeler veya `W`/`↑` gaz, `A`/`D` yön, `S`/`↓`/boşluk fren
@@ -137,7 +138,8 @@ Slipstream ve yakın geçiş bonusları, Aşama 6'da AI ve trafik araçlarının
 - Rakip veya trafik aracının arkasında hizalanınca slipstream hızı ve nitro dolumu; yakın geçişte tek seferlik nitro bonusu ve HUD bildirimi.
 - Sekiz yarışmacılı sıra göstergesi HUD, minimap ve sonuç ekranında yer alır.
 
-Web önizlemesi aynı yarışı etkileşimli 2B pist haritası olarak gösterir; native sürüş sahnesi prosedürel 3B araçları kullanır.
+Web önizlemesi aynı yarışı Three.js WebGL üzerinde 3B olarak gösterir; pist,
+AI araçları, trafik, hava ve kamera mevcut yarış simülasyonuna bağlıdır.
 
 ## Aşama 7 araçlar ve garaj
 
@@ -154,7 +156,7 @@ Web önizlemesi aynı yarışı etkileşimli 2B pist haritası olarak gösterir;
 - İstanbul, Kapadokya, Ege, Pamukkale, Karadeniz, Doğu Anadolu, Güneydoğu ve Ankara için ayrı zemin, gökyüzü, renk ve prosedürel çevre ayrıntıları kullanılır.
 - Yarış öncesi açık hava, yağmur, sis, kar, toz veya rüzgâr; gündüz, gün batımı veya gece seçilebilir. Hava araç tutuşunu etkiler; ışık, sis ve yol rengi sahneyi değiştirir.
 - **Hava ve zaman değişir** seçeneği yarışta hava durumunu 45 saniyede, günün saatini 60 saniyede ilerletir. Sabit koşullar seçilirse yarış boyunca başlangıç ayarları korunur; duraklatılmış yarışta süre ilerlemez.
-- Sürüş HUD'unda aktif bölge, hava ve günün saati gösterilir. Native uygulama prosedürel 3B sahneyi; Replit web önizlemesi etkileşimli 2B pist fallback'ini kullanır.
+- Sürüş HUD'unda aktif bölge, hava ve günün saati gösterilir. Native uygulama Expo GL; Replit web önizlemesi Three.js WebGL sahnesini kullanır.
 
 ## Aşama 9 yarış modları
 
@@ -174,8 +176,8 @@ Bölge ve pist seçtikten sonra **Mod Seç** ekranından 12 moddan birini seç:
 12. **Peşinde** — Hayalet Araç'a 22 metre yaklaş ve sekiz saniye yakın takipte kal.
 
 Her modun hedefi HUD'da ve sonuç ekranında gösterilir. Zaman denemesi hayalet turu
-pist başına cihazda saklanır; native 3B sahnede yarı saydam araç, web fallback'te
-pist haritasında mavi işaret olarak gösterilir. İlk deneme kişisel hayalet kaydını
+pist başına cihazda saklanır; native ve web 3B sahnelerinde yarı saydam araç
+olarak gösterilir. İlk deneme kişisel hayalet kaydını
 oluşturur. Düello ödülü yerel garaj açılımı olarak saklanır.
 
 ## Aşama 10 hikâye ve kariyer
@@ -217,10 +219,12 @@ oluşturur. Düello ödülü yerel garaj açılımı olarak saklanır.
 
 ## Aşama 14 kalite ve performans
 
-- `npm test` 21 odaklı regresyon senaryosu çalıştırır; `npm run typecheck` strict TypeScript kontrolüdür.
-- Native 3B sürüş sahnesi kare süresi uzun süre düşük kalırsa çizim çözünürlüğünü 1.0'dan 0.75'e indirir; performans toparlanınca geri yükseltir.
+- `npm test` fizik, yarış akışı ve GLB varlığı dahil odaklı regresyon senaryoları çalıştırır; `npm run typecheck` strict TypeScript kontrolüdür.
+- Tarayıcı oyuncu aracı `public/models/tulpar-coupe.glb` içindeki 26 birleştirilmiş PBR mesh ve 4 dönen teker pivottan oluşur; kaynak modeli `python tools/create_tulpar_glb.py` yeniden üretir. Harici/telifli araç modeli kullanılmaz.
+- İstanbul, Kapadokya, Ege, Pamukkale, Karadeniz, Doğu Anadolu, Güneydoğu ve Ankara çevreleri WebGL sahnesinde 3B zemin, su, şehir/doğa siluetleri ve bölge ayrıntılarıyla çizilir.
+- Native ve web 3B sahneleri düşük kare hızında çizim çözünürlüğünü düşürüp toparlanınca geri yükseltir.
 - Ekran okuyucu etiketleri ve seçili/anahtar durumları ana menü, kariyer, garaj, görevler, sürüş, fotoğraf ve ses kontrollerinde kullanılır.
-- Replit web önizlemesi 3B yerine etkileşimli 2B fallback kullanır; dokunmatik cihaz, eğim sensörü, native GL ve galeri izinleri gerçek cihazda ayrıca denenmelidir.
+- Replit web önizlemesi Three.js WebGL ile tam 3B sürüş sahnesi kullanır. Dokunmatik cihaz, eğim sensörü, native GL ve galeri izinleri gerçek cihazda ayrıca denenmelidir.
 
 ## Kontroller ve ayarlar
 

@@ -1,432 +1,1442 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
-import Svg, { Circle, Path, Polygon, Rect } from "react-native-svg";
+import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
+import { Suspense, useEffect, useMemo, useRef } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { SURFACE_PROFILES } from "../constants/vehiclePhysics";
-import { getRegionSky, getWeather } from "./track/environment";
-import { stepRaceField } from "./ai/raceField";
 import type { DriveSceneProps } from "./driveSceneTypes";
+import { stepRaceField } from "./ai/raceField";
 import { stepVehicleMotion } from "./physics/arcadePhysics";
 import { stepRaceMode } from "./modes/raceModeEngine";
+import { getRegionSky, getWeather } from "./track/environment";
 import { sampleTrackAtDistance } from "./track/splineTrack";
-import { VEHICLE_FIXED_STEP_SECONDS } from "./vehicleMotion";
+import { getSteeringInput, VEHICLE_FIXED_STEP_SECONDS } from "./vehicleMotion";
 
-type SceneSnapshot = {
+const MODEL_URL = "/models/tulpar-coupe.glb";
+const sceneryGeometry = {
+  box: new THREE.BoxGeometry(1, 1, 1),
+  cone: new THREE.ConeGeometry(1, 1, 8),
+  cylinder: new THREE.CylinderGeometry(0.6, 0.75, 1, 8),
+  rock: new THREE.DodecahedronGeometry(1, 1),
+  sphere: new THREE.IcosahedronGeometry(1, 2),
+};
+
+type ScenicKind =
+  | "city"
+  | "tree"
+  | "olive"
+  | "rock"
+  | "chimney"
+  | "mountain"
+  | "terrace"
+  | "stone-town";
+
+type ScenicItem = {
+  id: string;
+  kind: ScenicKind;
+  x: number;
+  z: number;
+  scale: number;
+  height: number;
+  rotation: number;
+  tone: string;
+};
+
+function createAsphaltTexture() {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 512;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const image = context.createImageData(canvas.width, canvas.height);
+  let seed = 31271;
+  for (let index = 0; index < image.data.length; index += 4) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const noise = (seed & 255) - 128;
+    const base = 178 + noise * 0.22;
+    image.data[index] = base;
+    image.data[index + 1] = base + 2;
+    image.data[index + 2] = base + 6;
+    image.data[index + 3] = 255;
+  }
+  context.putImageData(image, 0, 0);
+  context.globalAlpha = 0.18;
+  context.strokeStyle = "#D7D8D1";
+  context.lineWidth = 1;
+  for (let mark = 0; mark < 450; mark += 1) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const x = seed % canvas.width;
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const y = seed % canvas.height;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + 2 + (seed % 8), y + (seed % 3));
+    context.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+function createFacadeTexture() {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 512;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  context.fillStyle = "#394653";
+  context.fillRect(0, 0, 512, 512);
+  let seed = 8321;
+  const columns = 14;
+  const rows = 22;
+  const cellWidth = 512 / columns;
+  const cellHeight = 512 / rows;
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const lit = (seed & 7) < 5;
+      context.fillStyle = lit
+        ? (seed & 16) ? "rgba(241, 200, 124, 0.86)" : "rgba(161, 197, 209, 0.64)"
+        : "rgba(13, 22, 30, 0.82)";
+      const inset = 5 + (seed % 4);
+      context.fillRect(
+        column * cellWidth + inset,
+        row * cellHeight + 6,
+        cellWidth - inset * 2,
+        cellHeight - 11,
+      );
+    }
+  }
+  context.fillStyle = "rgba(180, 196, 199, 0.12)";
+  for (let row = 0; row < rows; row += 1) {
+    context.fillRect(0, row * cellHeight, 512, 2);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function createRibbonGeometry(
+  track: DriveSceneProps["track"],
+  innerOffset: number,
+  outerOffset: number,
+  height: number,
+  striped = false,
+) {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const red = new THREE.Color("#A93238");
+  const ivory = new THREE.Color("#E7DCC5");
+  for (let index = 0; index < track.samples.length; index += 1) {
+    const point = track.samples[index];
+    if (!point) continue;
+    for (const [side, offset] of [innerOffset, outerOffset].entries()) {
+      positions.push(point.x + point.normalX * offset, height, point.z + point.normalZ * offset);
+      uvs.push(side, point.distance / track.length);
+      if (striped) {
+        const color = Math.floor(index / 8) % 2 === 0 ? red : ivory;
+        colors.push(color.r, color.g, color.b);
+      }
+    }
+  }
+  for (let index = 0; index < track.samples.length; index += 1) {
+    const next = (index + 1) % track.samples.length;
+    const a = index * 2;
+    const b = next * 2;
+    indices.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  if (striped) geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createBarrierGeometry(track: DriveSceneProps["track"], side: -1 | 1) {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const inner = side * (track.roadWidth / 2 + 0.65);
+  const outer = side * (track.roadWidth / 2 + 1.05);
+  for (const point of track.samples) {
+    positions.push(
+      point.x + point.normalX * inner, 0.02, point.z + point.normalZ * inner,
+      point.x + point.normalX * outer, 0.02, point.z + point.normalZ * outer,
+      point.x + point.normalX * inner, 0.88, point.z + point.normalZ * inner,
+      point.x + point.normalX * outer, 0.88, point.z + point.normalZ * outer,
+    );
+  }
+  for (let index = 0; index < track.samples.length; index += 1) {
+    const next = (index + 1) % track.samples.length;
+    const a = index * 4;
+    const b = next * 4;
+    indices.push(
+      a, b, a + 2, a + 2, b, b + 2,
+      a + 1, a + 3, b + 1, a + 3, b + 3, b + 1,
+      a + 2, b + 2, a + 3, a + 3, b + 2, b + 3,
+    );
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createLaneDashMatrices(track: DriveSceneProps["track"]) {
+  const geometry = new THREE.BoxGeometry(0.13, 0.024, 3.1);
+  const material = new THREE.MeshStandardMaterial({
+    color: "#D7D3C7",
+    roughness: 0.82,
+    emissive: "#27241D",
+    emissiveIntensity: 0.16,
+  });
+  const matrices = track.samples
+    .filter((_, index) => index % 13 === 0)
+    .map((point) => {
+      const object = new THREE.Object3D();
+      object.position.set(point.x, 0.045, point.z);
+      object.rotation.y = point.heading;
+      object.updateMatrix();
+      return object.matrix.clone();
+    });
+  return { geometry, material, matrices };
+}
+
+function createScenery(track: DriveSceneProps["track"], theme: string): ScenicItem[] {
+  const items: ScenicItem[] = [];
+  for (let index = 0; index < track.samples.length; index += 11) {
+    const point = track.samples[index];
+    if (!point) continue;
+    for (const side of [-1, 1] as const) {
+      const seed = (index * 73 + (side > 0 ? 37 : 11)) % 997;
+      const jitter = (seed % 31) + 20;
+      const x = point.x + point.normalX * side * (track.roadWidth / 2 + jitter);
+      const z = point.z + point.normalZ * side * (track.roadWidth / 2 + jitter);
+      let kind: ScenicKind;
+      if (theme === "istanbul" || theme === "ankara") kind = "city";
+      else if (theme === "cappadocia") kind = "chimney";
+      else if (theme === "pamukkale") kind = "terrace";
+      else if (theme === "black-sea") kind = seed % 4 === 0 ? "mountain" : "tree";
+      else if (theme === "eastern-mountains") kind = seed % 3 === 0 ? "tree" : "mountain";
+      else if (theme === "southeast") kind = "stone-town";
+      else kind = seed % 3 === 0 ? "olive" : "rock";
+      const tones =
+        kind === "city"
+          ? ["#273445", "#37404B", "#49454B", "#24333D"]
+          : kind === "tree"
+            ? ["#315A43", "#3B694A", "#526E45", "#294C3C"]
+            : kind === "olive"
+              ? ["#526647", "#6A704A", "#768158", "#435940"]
+              : kind === "mountain"
+                ? ["#526B75", "#667C82", "#7B8986", "#415C69"]
+                : kind === "chimney"
+                  ? ["#B9855C", "#A56D4F", "#D4A77B", "#946248"]
+                  : kind === "terrace"
+                    ? ["#E6E2D5", "#C8D5D3", "#F2EEE4", "#B7CBCB"]
+                    : kind === "stone-town"
+                      ? ["#A17F5A", "#B69369", "#8F7154", "#C0A17A"]
+                      : ["#766A55", "#8E795E", "#6D7669", "#A18A6C"];
+      items.push({
+        id: `${index}-${side}`,
+        kind,
+        x,
+        z,
+        scale: 0.72 + (seed % 8) * 0.12,
+        height: kind === "city" ? 18 + (seed % 38) : 6 + (seed % 20),
+        rotation: (seed % 628) / 100,
+        tone: tones[seed % tones.length] ?? tones[0]!,
+      });
+    }
+  }
+  return items;
+}
+
+function ScenicProp({ item }: { item: ScenicItem }) {
+  const { kind, height, scale, tone, rotation } = item;
+  const buildingWidth = 8 + (height % 6);
+  const buildingDepth = 7 + (height % 4);
+  return (
+    <group position={[item.x, 0, item.z]} rotation={[0, rotation, 0]} scale={scale}>
+      {kind === "city" && (
+        <>
+          <mesh
+            position={[0, height / 2, 0]}
+            scale={[buildingWidth, height, buildingDepth]}
+            geometry={sceneryGeometry.box}
+            castShadow
+          >
+            <meshStandardMaterial color={tone} roughness={0.82} metalness={0.18} />
+          </mesh>
+          <mesh position={[0, height + 0.22, 0]} scale={[buildingWidth * 0.82, 0.35, buildingDepth * 0.84]} geometry={sceneryGeometry.box}>
+            <meshStandardMaterial color="#92784E" metalness={0.45} roughness={0.32} />
+          </mesh>
+          <mesh position={[0, height * 0.42, -buildingDepth / 2 - 0.025]} scale={[buildingWidth * 0.76, 0.035, 0.025]}>
+            <boxGeometry />
+            <meshBasicMaterial color="#C39C5B" />
+          </mesh>
+          <mesh position={[0, height * 0.67, -buildingDepth / 2 - 0.025]} scale={[buildingWidth * 0.76, 0.025, 0.025]}>
+            <boxGeometry />
+            <meshBasicMaterial color="#B8D0D1" />
+          </mesh>
+        </>
+      )}
+      {kind === "tree" && (
+        <>
+          <mesh position={[0, 2.7, 0]} scale={[0.48, 5.4, 0.48]} geometry={sceneryGeometry.cylinder} castShadow>
+            <meshStandardMaterial color="#604B37" roughness={1} />
+          </mesh>
+          <mesh position={[0, 6.5, 0]} scale={[3.2, 5.6, 3.2]} geometry={sceneryGeometry.cone} castShadow>
+            <meshStandardMaterial color={tone} roughness={0.92} />
+          </mesh>
+          <mesh position={[0, 9.1, 0]} scale={[2.1, 4.1, 2.1]} geometry={sceneryGeometry.cone} castShadow>
+            <meshStandardMaterial color={tone} roughness={0.95} />
+          </mesh>
+        </>
+      )}
+      {kind === "olive" && (
+        <>
+          <mesh position={[0, 2, 0]} scale={[0.36, 4, 0.36]} geometry={sceneryGeometry.cylinder}>
+            <meshStandardMaterial color="#65543A" roughness={1} />
+          </mesh>
+          <mesh position={[0, 5, 0]} scale={[3.8, 2.7, 3.2]} geometry={sceneryGeometry.sphere} castShadow>
+            <meshStandardMaterial color={tone} roughness={0.95} />
+          </mesh>
+        </>
+      )}
+      {kind === "rock" && (
+        <mesh position={[0, height / 2, 0]} scale={[height * 0.62, height, height * 0.55]} geometry={sceneryGeometry.rock} castShadow>
+          <meshStandardMaterial color={tone} roughness={1} />
+        </mesh>
+      )}
+      {kind === "chimney" && (
+        <>
+          <mesh position={[0, height / 2, 0]} scale={[height * 0.21, height, height * 0.2]} geometry={sceneryGeometry.cone} castShadow>
+            <meshStandardMaterial color={tone} roughness={0.98} />
+          </mesh>
+          <mesh position={[0, height * 0.73, 0]} scale={[height * 0.27, height * 0.16, height * 0.25]} geometry={sceneryGeometry.sphere}>
+            <meshStandardMaterial color="#754B3D" roughness={0.95} />
+          </mesh>
+        </>
+      )}
+      {kind === "mountain" && (
+        <mesh position={[0, height / 2, 0]} scale={[height * 1.2, height, height * 0.82]} geometry={sceneryGeometry.cone} castShadow>
+          <meshStandardMaterial color={tone} roughness={1} />
+        </mesh>
+      )}
+      {kind === "terrace" && (
+        <>
+          {[0, 1, 2, 3].map((step) => (
+            <mesh
+              key={step}
+              position={[0, step * 0.48 + 0.22, 0]}
+              scale={[height * (0.7 + step * 0.24), 0.46, height * 0.72]}
+              geometry={sceneryGeometry.box}
+              receiveShadow
+            >
+              <meshStandardMaterial color={tone} roughness={0.22} metalness={0.06} />
+            </mesh>
+          ))}
+        </>
+      )}
+      {kind === "stone-town" && (
+        <>
+          <mesh position={[0, height / 2, 0]} scale={[height * 0.85, height, height * 0.7]} geometry={sceneryGeometry.box} castShadow>
+            <meshStandardMaterial color={tone} roughness={0.92} />
+          </mesh>
+          <mesh position={[0, height + 0.5, 0]} scale={[height * 0.66, 1, height * 0.55]} geometry={sceneryGeometry.box}>
+            <meshStandardMaterial color="#5B4735" roughness={0.9} />
+          </mesh>
+        </>
+      )}
+    </group>
+  );
+}
+
+type ScenicTransform = {
+  x: number;
+  y: number;
+  z: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  rotation: number;
+  color: string;
+};
+
+type ScenicLayerDefinition = {
+  id: string;
+  geometry: THREE.BufferGeometry;
+  material: { roughness: number; metalness?: number; emissive?: string; emissiveIntensity?: number };
+  items: ScenicTransform[];
+};
+
+function buildScenicLayers(items: ScenicItem[]): ScenicLayerDefinition[] {
+  const layers = new Map<string, ScenicLayerDefinition>();
+  const add = (
+    id: string,
+    geometry: THREE.BufferGeometry,
+    material: ScenicLayerDefinition["material"],
+    item: ScenicItem,
+    transform: Omit<ScenicTransform, "color">,
+  ) => {
+    let layer = layers.get(id);
+    if (!layer) {
+      layer = { id, geometry, material, items: [] };
+      layers.set(id, layer);
+    }
+    layer.items.push({ ...transform, color: item.tone });
+  };
+  for (const item of items) {
+    const { x, z, height, scale, rotation } = item;
+    if (item.kind === "city") {
+      const width = 8 + (height % 6);
+      const depth = 7 + (height % 4);
+      add("city", sceneryGeometry.box, { roughness: 0.82, metalness: 0.18 }, item, {
+        x, y: height / 2, z, sx: width * scale, sy: height * scale, sz: depth * scale, rotation,
+      });
+    } else if (item.kind === "tree" || item.kind === "olive") {
+      const olive = item.kind === "olive";
+      add("trunks", sceneryGeometry.cylinder, { roughness: 1 }, item, {
+        x, y: (olive ? 2 : 2.7) * scale, z, sx: (olive ? 0.36 : 0.48) * scale, sy: (olive ? 4 : 5.4) * scale, sz: (olive ? 0.36 : 0.48) * scale, rotation,
+      });
+      add("crowns", olive ? sceneryGeometry.sphere : sceneryGeometry.cone, { roughness: 0.94 }, item, {
+        x, y: (olive ? 5 : 6.5) * scale, z, sx: (olive ? 3.8 : 3.2) * scale, sy: (olive ? 2.7 : 5.6) * scale, sz: (olive ? 3.2 : 3.2) * scale, rotation,
+      });
+    } else if (item.kind === "rock") {
+      add("rocks", sceneryGeometry.rock, { roughness: 1 }, item, {
+        x, y: (height / 2) * scale, z, sx: height * 0.62 * scale, sy: height * scale, sz: height * 0.55 * scale, rotation,
+      });
+    } else if (item.kind === "chimney") {
+      add("chimneys", sceneryGeometry.cone, { roughness: 0.98 }, item, {
+        x, y: (height / 2) * scale, z, sx: height * 0.21 * scale, sy: height * scale, sz: height * 0.2 * scale, rotation,
+      });
+      add("chimney-caps", sceneryGeometry.sphere, { roughness: 0.95 }, item, {
+        x, y: height * 0.73 * scale, z, sx: height * 0.27 * scale, sy: height * 0.16 * scale, sz: height * 0.25 * scale, rotation,
+      });
+    } else if (item.kind === "mountain") {
+      add("mountains", sceneryGeometry.cone, { roughness: 1 }, item, {
+        x, y: (height / 2) * scale, z, sx: height * 1.2 * scale, sy: height * scale, sz: height * 0.82 * scale, rotation,
+      });
+    } else if (item.kind === "terrace") {
+      add("terraces", sceneryGeometry.box, { roughness: 0.24, metalness: 0.06 }, item, {
+        x, y: 0.38 * scale, z, sx: height * 1.22 * scale, sy: 0.76 * scale, sz: height * 0.72 * scale, rotation,
+      });
+    } else {
+      add("stone-town", sceneryGeometry.box, { roughness: 0.92 }, item, {
+        x, y: height * 0.5 * scale, z, sx: height * 0.85 * scale, sy: height * scale, sz: height * 0.7 * scale, rotation,
+      });
+    }
+  }
+  return [...layers.values()];
+}
+
+function ScenicLayer({ layer }: { layer: ScenicLayerDefinition }) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const map = useMemo(() => layer.id === "city" ? createFacadeTexture() : null, [layer.id]);
+  const material = useMemo(
+    () => new THREE.MeshStandardMaterial({
+      color: "#FFFFFF",
+      map: map ?? undefined,
+      emissiveMap: layer.id === "city" ? map ?? undefined : undefined,
+      emissive: layer.id === "city" ? "#6B5531" : "#000000",
+      emissiveIntensity: layer.id === "city" ? 0.24 : 0,
+      roughness: layer.material.roughness,
+      metalness: layer.material.metalness ?? 0,
+      ...(layer.material.emissive ? { emissive: layer.material.emissive } : {}),
+      ...(layer.material.emissiveIntensity !== undefined ? { emissiveIntensity: layer.material.emissiveIntensity } : {}),
+    }),
+    [layer, map],
+  );
+  useEffect(() => {
+    if (!mesh.current) return;
+    const object = new THREE.Object3D();
+    layer.items.forEach((item, index) => {
+      object.position.set(item.x, item.y, item.z);
+      object.rotation.set(0, item.rotation, 0);
+      object.scale.set(item.sx, item.sy, item.sz);
+      object.updateMatrix();
+      mesh.current?.setMatrixAt(index, object.matrix);
+      mesh.current?.setColorAt(index, new THREE.Color(item.color));
+    });
+    mesh.current.instanceMatrix.needsUpdate = true;
+    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true;
+    return () => {
+      material.dispose();
+      map?.dispose();
+    };
+  }, [layer, map, material]);
+  return (
+    <instancedMesh
+      ref={mesh}
+      args={[layer.geometry, material, layer.items.length]}
+      castShadow
+      receiveShadow
+    />
+  );
+}
+
+function ScenicBatches({ items }: { items: ScenicItem[] }) {
+  const layers = useMemo(() => buildScenicLayers(items), [items]);
+  return <group>{layers.map((layer) => <ScenicLayer key={layer.id} layer={layer} />)}</group>;
+}
+
+function RegionalScenery({ track, region }: Pick<DriveSceneProps, "track" | "region">) {
+  const items = useMemo(() => createScenery(track, region.theme), [region.theme, track]);
+  const city = region.theme === "istanbul" || region.theme === "ankara";
+  const waterPosition = region.theme === "istanbul" || region.theme === "aegean" ? -315 : 330;
+  return (
+    <group>
+      {region.hasWater && (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[waterPosition, -0.22, 30]}>
+            <planeGeometry args={[460, 1080]} />
+            <meshPhysicalMaterial color={region.waterColor} metalness={0.36} roughness={0.23} clearcoat={0.85} clearcoatRoughness={0.2} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[waterPosition + 52, -0.18, 30]} scale={[0.22, 0.8, 1]}>
+            <planeGeometry args={[210, 1080]} />
+            <meshBasicMaterial color={region.accentColor} transparent opacity={0.12} />
+          </mesh>
+        </>
+      )}
+      <ScenicBatches items={items} />
+      {city && (
+        <group position={[0, 0, -110]}>
+          {[-1, 1].map((side) => (
+            <group key={side} position={[side * 10.5, 0, 0]}>
+              <mesh position={[0, 8.2, 0]} castShadow>
+                <boxGeometry args={[0.82, 16.4, 1.25]} />
+                <meshStandardMaterial color="#697684" metalness={0.48} roughness={0.42} />
+              </mesh>
+              <mesh position={[0, 15.8, 0.03]}>
+                <boxGeometry args={[1.0, 0.24, 1.45]} />
+                <meshStandardMaterial color="#D6B36F" emissive="#A36922" emissiveIntensity={0.8} />
+              </mesh>
+            </group>
+          ))}
+          <mesh position={[0, 14.3, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.055, 0.055, 21, 10]} />
+            <meshStandardMaterial color="#D4C49D" metalness={0.35} />
+          </mesh>
+          {[-23, 24].map((x) => (
+            <mesh key={x} position={[x, 9, -18]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.04, 0.04, 48, 8]} />
+              <meshStandardMaterial color="#8796A1" metalness={0.46} />
+            </mesh>
+          ))}
+        </group>
+      )}
+      {region.theme === "cappadocia" && (
+        <group>
+          {[[-70, 92, "#C85240"], [52, 112, "#E7C455"], [126, 77, "#7796B1"], [-144, 124, "#BD7896"], [208, 103, "#E2E0D5"]].map(([x, y, color], index) => (
+            <group key={index} position={[Number(x), Number(y), -165 - index * 35]}>
+              <mesh scale={[3.1, 3.8, 3.1]}>
+                <sphereGeometry args={[1, 20, 14]} />
+                <meshStandardMaterial color={String(color)} roughness={0.84} />
+              </mesh>
+              <mesh position={[0, -4.2, 0]}>
+                <boxGeometry args={[0.9, 0.8, 0.9]} />
+                <meshStandardMaterial color="#5B4636" roughness={0.9} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      )}
+    </group>
+  );
+}
+
+function FinishLine({ track }: Pick<DriveSceneProps, "track">) {
+  const start = useMemo(() => sampleTrackAtDistance(track, 0), [track]);
+  return (
+    <group position={[start.x, 0.05, start.z]} rotation={[0, start.heading, 0]}>
+      {Array.from({ length: 18 }, (_, index) => (
+        <mesh key={index} position={[-track.roadWidth / 2 + 0.42 + index * (track.roadWidth - 0.84) / 18, 0, 0]}>
+          <boxGeometry args={[(track.roadWidth - 0.84) / 18 + 0.02, 0.035, 1.3]} />
+          <meshBasicMaterial color={index % 2 ? "#1C2229" : "#F2EDE2"} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function EventFlags({ props }: { props: DriveSceneProps }) {
+  const { eventDecoration, track } = props;
+  if (!eventDecoration) return null;
+  return (
+    <group>
+      {track.checkpoints.map((checkpoint) => {
+        const point = sampleTrackAtDistance(track, checkpoint.distance);
+        return (
+          <group
+            key={checkpoint.label}
+            position={[point.x, 0, point.z]}
+            rotation={[0, point.heading, 0]}
+          >
+            {[-1, 1].map((side) => (
+              <group key={side} position={[side * (track.roadWidth / 2 + 3), 0, 0]}>
+                <mesh position={[0, 2.2, 0]}>
+                  <cylinderGeometry args={[0.035, 0.045, 4.4, 8]} />
+                  <meshStandardMaterial color="#D9CBA9" metalness={0.28} />
+                </mesh>
+                <mesh position={[0.9, 3.55, 0]}>
+                  <planeGeometry args={[1.8, 1.1]} />
+                  <meshBasicMaterial
+                    color={eventDecoration === "national" ? "#D52D3B" : "#B48A3B"}
+                    side={THREE.DoubleSide}
+                  />
+                </mesh>
+                {eventDecoration === "national" && (
+                  <>
+                    <mesh position={[0.56, 3.55, 0.02]}>
+                      <circleGeometry args={[0.22, 16]} />
+                      <meshBasicMaterial color="#FFF1D5" />
+                    </mesh>
+                    <mesh position={[0.64, 3.58, 0.04]}>
+                      <circleGeometry args={[0.17, 16]} />
+                      <meshBasicMaterial color="#D52D3B" />
+                    </mesh>
+                  </>
+                )}
+              </group>
+            ))}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+function TrackCourse(props: DriveSceneProps) {
+  const { track, region, conditions } = props;
+  const road = useMemo(
+    () => createRibbonGeometry(track, -track.roadWidth / 2, track.roadWidth / 2, 0.018),
+    [track],
+  );
+  const leftKerb = useMemo(
+    () => createRibbonGeometry(track, -track.roadWidth / 2 - 1.45, -track.roadWidth / 2, 0.026, true),
+    [track],
+  );
+  const rightKerb = useMemo(
+    () => createRibbonGeometry(track, track.roadWidth / 2, track.roadWidth / 2 + 1.45, 0.026, true),
+    [track],
+  );
+  const leftBarrier = useMemo(() => createBarrierGeometry(track, -1), [track]);
+  const rightBarrier = useMemo(() => createBarrierGeometry(track, 1), [track]);
+  const lanes = useMemo(() => createLaneDashMatrices(track), [track]);
+  const laneMesh = useRef<THREE.InstancedMesh>(null);
+  const texture = useMemo(createAsphaltTexture, []);
+  const terrainColor = useMemo(() => {
+    const base = new THREE.Color(region.groundColor);
+    if (conditions.timeOfDay === "day") return base.lerp(new THREE.Color("#76827B"), 0.62);
+    if (conditions.timeOfDay === "sunset") return base.lerp(new THREE.Color("#78685C"), 0.36);
+    return base;
+  }, [conditions.timeOfDay, region.groundColor]);
+  const roadColor = conditions.weather === "clear"
+    ? (conditions.timeOfDay === "day"
+      ? "#46545D"
+      : SURFACE_PROFILES[props.motionRef.current.surface].color)
+    : (conditions.weather === "rain" && conditions.timeOfDay === "day"
+      ? "#3E4D57"
+      : getWeather(conditions.weather).roadColor);
+
+  useEffect(() => () => {
+    road.dispose();
+    leftKerb.dispose();
+    rightKerb.dispose();
+    leftBarrier.dispose();
+    rightBarrier.dispose();
+    lanes.geometry.dispose();
+    lanes.material.dispose();
+    texture?.dispose();
+  }, [lanes.geometry, lanes.material, leftBarrier, leftKerb, rightBarrier, road, texture]);
+  useEffect(() => {
+    if (!laneMesh.current) return;
+    lanes.matrices.forEach((matrix, index) => laneMesh.current?.setMatrixAt(index, matrix));
+    laneMesh.current.instanceMatrix.needsUpdate = true;
+  }, [lanes.matrices]);
+  useEffect(() => {
+    texture?.repeat.set(1, Math.max(1, track.length / 36));
+  }, [texture, track.length]);
+
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.3, -30]} receiveShadow>
+        <planeGeometry args={[1400, 1400]} />
+        <meshStandardMaterial color={terrainColor} roughness={1} />
+      </mesh>
+      <RegionalScenery track={track} region={region} />
+      <mesh geometry={road} receiveShadow>
+        <meshStandardMaterial
+          color={roadColor}
+          map={texture ?? undefined}
+          roughness={conditions.weather === "rain" ? 0.2 : 0.86}
+          metalness={conditions.weather === "rain" ? 0.42 : 0.03}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      <mesh geometry={leftKerb}>
+        <meshStandardMaterial vertexColors roughness={0.75} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={rightKerb}>
+        <meshStandardMaterial vertexColors roughness={0.75} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={leftBarrier} castShadow receiveShadow>
+        <meshStandardMaterial color="#4A5662" metalness={0.42} roughness={0.5} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={rightBarrier} castShadow receiveShadow>
+        <meshStandardMaterial color="#4A5662" metalness={0.42} roughness={0.5} side={THREE.DoubleSide} />
+      </mesh>
+      <instancedMesh
+        ref={laneMesh}
+        args={[lanes.geometry, lanes.material, lanes.matrices.length]}
+        receiveShadow
+      />
+      {track.rampDistances.map((distance) => {
+        const point = sampleTrackAtDistance(track, distance);
+        return (
+          <mesh key={distance} position={[point.x, 0.16, point.z]} rotation={[0.14, point.heading, 0]} castShadow>
+            <boxGeometry args={[track.roadWidth * 0.55, 0.32, 6.5]} />
+            <meshStandardMaterial color="#46515C" metalness={0.22} roughness={0.48} />
+          </mesh>
+        );
+      })}
+      <FinishLine track={track} />
+      <EventFlags props={props} />
+      {track.checkpoints.map((checkpoint) => {
+        const point = sampleTrackAtDistance(track, checkpoint.distance);
+        return (
+          <group key={checkpoint.label} position={[point.x, 0, point.z]} rotation={[0, point.heading, 0]}>
+            {[-1, 1].map((side) => (
+              <mesh key={side} position={[side * (track.roadWidth / 2 - 0.35), 1.8, 0]} castShadow>
+                <boxGeometry args={[0.14, 3.6, 0.14]} />
+                <meshStandardMaterial color={region.accentColor} emissive={region.accentColor} emissiveIntensity={0.16} metalness={0.55} />
+              </mesh>
+            ))}
+            <mesh position={[0, 3.55, 0]} castShadow>
+              <boxGeometry args={[track.roadWidth - 0.3, 0.14, 0.15]} />
+              <meshStandardMaterial color={region.accentColor} metalness={0.72} roughness={0.28} />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+function SimulationLoop(props: DriveSceneProps) {
+  const accumulator = useRef(0);
+  useFrame((_, delta) => {
+    if (!props.raceActive) {
+      accumulator.current = 0;
+      return;
+    }
+    accumulator.current += Math.min(delta, 0.12);
+    while (accumulator.current >= VEHICLE_FIXED_STEP_SECONDS) {
+      stepVehicleMotion(
+        props.motionRef.current,
+        props.controlsRef.current,
+        VEHICLE_FIXED_STEP_SECONDS,
+        props.track,
+        props.conditions.weather,
+      );
+      stepRaceField(
+        props.raceFieldRef.current,
+        props.track,
+        props.motionRef.current,
+        VEHICLE_FIXED_STEP_SECONDS,
+        props.controlsRef.current,
+      );
+      stepRaceMode(
+        props.modeRuntimeRef.current,
+        props.track,
+        props.motionRef.current,
+        props.raceFieldRef.current,
+        VEHICLE_FIXED_STEP_SECONDS,
+      );
+      accumulator.current -= VEHICLE_FIXED_STEP_SECONDS;
+    }
+  });
+  return null;
+}
+
+function cloneCarScene(scene: THREE.Group, color: string, ghost = false) {
+  const clone = scene.clone(true);
+  clone.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    object.castShadow = true;
+    object.receiveShadow = true;
+    const update = (material: THREE.Material) => {
+      const copy = material.clone();
+      if (copy instanceof THREE.MeshStandardMaterial || copy instanceof THREE.MeshPhysicalMaterial) {
+        if (material.name.toLowerCase().includes("paint")) {
+          copy.color.set(color);
+          copy.metalness = 0.84;
+          copy.roughness = 0.22;
+        }
+        if (ghost) {
+          copy.color.set("#8BDBE8");
+          copy.transparent = true;
+          copy.opacity = 0.32;
+          copy.depthWrite = false;
+          copy.emissive.set("#3AA8C6");
+          copy.emissiveIntensity = 0.62;
+        }
+      }
+      return copy;
+    };
+    object.material = Array.isArray(object.material)
+      ? object.material.map(update)
+      : update(object.material);
+  });
+  return clone;
+}
+
+type CarSource = "player" | "racer" | "traffic" | "ghost";
+
+type TrackedCarPose = {
   x: number;
   z: number;
   heading: number;
-  slipAngle: number;
-  nitroActive: boolean;
-  drifting: boolean;
-  surface: keyof typeof SURFACE_PROFILES;
-  racers: Array<{
-    id: string;
-    color: string;
-    distance: number;
-    lateralOffset: number;
-  }>;
-  traffic: Array<{
-    id: string;
-    color: string;
-    distance: number;
-    lateralOffset: number;
-    kind: string;
-  }>;
-  ghostDistance: number | null;
-  ghostLateralOffset: number | null;
+  speed: number;
+  visible: boolean;
 };
 
-export function DriveScene({
-  motionRef,
-  controlsRef,
-  raceFieldRef,
-  modeRuntimeRef,
-  cameraMode,
-  track,
-  raceActive,
-  vehicle,
-  region,
-  conditions,
-  photoCamera,
-  eventDecoration,
-}: DriveSceneProps) {
-  const [snapshot, setSnapshot] = useState<SceneSnapshot>({
-    x: 0,
-    z: 0,
-    heading: 0,
-    slipAngle: 0,
-    nitroActive: false,
-    drifting: false,
-    surface: "asphalt",
-    racers: [],
-    traffic: [],
-    ghostDistance: null,
-    ghostLateralOffset: null,
+function readTrackedCarPose(
+  props: DriveSceneProps,
+  source: Exclude<CarSource, "player">,
+  id?: string,
+): TrackedCarPose {
+  if (source === "racer") {
+    const racer = props.raceFieldRef.current.racers.find((entry) => entry.id === id);
+    if (!racer || racer.eliminated) return { x: 0, z: 0, heading: 0, speed: 0, visible: false };
+    const point = sampleTrackAtDistance(props.track, racer.distance);
+    return {
+      x: point.x + point.normalX * racer.lateralOffset,
+      z: point.z + point.normalZ * racer.lateralOffset,
+      heading: point.heading,
+      speed: racer.speedMps,
+      visible: true,
+    };
+  }
+  if (source === "traffic") {
+    const vehicle = props.raceFieldRef.current.traffic.find((entry) => entry.id === id);
+    if (!vehicle) return { x: 0, z: 0, heading: 0, speed: 0, visible: false };
+    const point = sampleTrackAtDistance(props.track, vehicle.distance);
+    return {
+      x: point.x + point.normalX * vehicle.lateralOffset,
+      z: point.z + point.normalZ * vehicle.lateralOffset,
+      heading: point.heading,
+      speed: vehicle.speedMps,
+      visible: true,
+    };
+  }
+  const ghost = props.modeRuntimeRef.current;
+  if (ghost.ghostDistance === null || ghost.ghostLateralOffset === null) {
+    return { x: 0, z: 0, heading: 0, speed: 0, visible: false };
+  }
+  const point = sampleTrackAtDistance(props.track, ghost.ghostDistance);
+  return {
+    x: point.x + point.normalX * ghost.ghostLateralOffset,
+    z: point.z + point.normalZ * ghost.ghostLateralOffset,
+    heading: point.heading,
+    speed: 0,
+    visible: true,
+  };
+}
+
+function SimpleRaceCar({
+  props,
+  source,
+  id,
+  color,
+  scale = 1,
+}: {
+  props: DriveSceneProps;
+  source: Exclude<CarSource, "player">;
+  id?: string;
+  color: string;
+  scale?: number;
+}) {
+  const car = useRef<THREE.Group>(null);
+  const wheels = useRef<THREE.Mesh[]>([]);
+  const ghost = source === "ghost";
+  const paint = ghost ? "#79DCEB" : color;
+  useFrame((_, delta) => {
+    if (!car.current) return;
+    const pose = readTrackedCarPose(props, source, id);
+    car.current.visible = pose.visible;
+    if (!pose.visible) return;
+    car.current.position.set(pose.x, 0.02, pose.z);
+    car.current.rotation.y = pose.heading;
+    car.current.scale.setScalar(scale);
+    for (const wheel of wheels.current) wheel.rotation.x -= (pose.speed * delta) / 0.34;
   });
-  const path = useMemo(
-    () =>
-      `${track.samples.map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.z}`).join(" ")} Z`,
-    [track],
+  const tire = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: "#101319", roughness: 0.82 }),
+    [],
   );
-  const shortcutPaths = useMemo(
-    () =>
-      track.shortcuts.map((shortcut) => {
-        const segments = Math.max(12, Math.ceil((shortcut.exitDistance - shortcut.entryDistance) / 5));
-        return Array.from({ length: segments + 1 }, (_, index) => {
-          const distance =
-            shortcut.entryDistance +
-            ((shortcut.exitDistance - shortcut.entryDistance) * index) / segments;
-          const point = sampleTrackAtDistance(track, distance);
-          const offset = shortcut.side * (track.roadWidth / 2 - 2.2);
-          const x = point.x + point.normalX * offset;
-          const z = point.z + point.normalZ * offset;
-          return `${index === 0 ? "M" : "L"}${x},${z}`;
-        }).join(" ");
-      }),
-    [track],
+  const alloy = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: "#AEB9C2", metalness: 0.9, roughness: 0.24 }),
+    [],
   );
-  const startLine = useMemo(() => sampleTrackAtDistance(track, 0), [track]);
-  const weather = getWeather(conditions.weather);
-  const skyColor = getRegionSky(region, conditions.timeOfDay, conditions.weather);
+  const glass = useMemo(
+    () => new THREE.MeshPhysicalMaterial({ color: "#122F3B", metalness: 0.46, roughness: 0.14, clearcoat: 0.8 }),
+    [],
+  );
+  const paintMaterial = useMemo(
+    () => new THREE.MeshPhysicalMaterial({
+      color: paint,
+      metalness: 0.82,
+      roughness: 0.22,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.18,
+      transparent: ghost,
+      opacity: ghost ? 0.28 : 1,
+      emissive: ghost ? "#38AFC6" : "#000000",
+      emissiveIntensity: ghost ? 0.72 : 0,
+    }),
+    [ghost, paint],
+  );
+  return (
+    <group ref={car}>
+      <mesh position={[0, 0.58, 0]} material={paintMaterial} castShadow>
+        <boxGeometry args={[1.83, 0.56, 4.04, 2, 1, 5]} />
+      </mesh>
+      <mesh position={[0, 1.02, 0.12]} material={paintMaterial} castShadow>
+        <boxGeometry args={[1.34, 0.55, 1.72, 2, 1, 3]} />
+      </mesh>
+      <mesh position={[0, 1.03, -0.62]} rotation={[0.42, 0, 0]} material={glass}>
+        <boxGeometry args={[1.18, 0.42, 0.075]} />
+      </mesh>
+      <mesh position={[0, 1.03, 0.88]} rotation={[-0.36, 0, 0]} material={glass}>
+        <boxGeometry args={[1.14, 0.36, 0.075]} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <mesh position={[side * 0.93, 0.48, -1.28]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.34, 0.34, 0.19, 20]} />
+            <primitive object={tire} attach="material" />
+          </mesh>
+          <mesh
+            ref={(node) => { if (node) wheels.current[side < 0 ? 0 : 1] = node; }}
+            position={[side * 1.04, 0.48, -1.28]}
+            rotation={[0, 0, Math.PI / 2]}
+          >
+            <cylinderGeometry args={[0.20, 0.20, 0.035, 18]} />
+            <primitive object={alloy} attach="material" />
+          </mesh>
+          <mesh position={[side * 0.93, 0.48, 1.28]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.34, 0.34, 0.19, 20]} />
+            <primitive object={tire} attach="material" />
+          </mesh>
+          <mesh
+            ref={(node) => { if (node) wheels.current[side < 0 ? 2 : 3] = node; }}
+            position={[side * 1.04, 0.48, 1.28]}
+            rotation={[0, 0, Math.PI / 2]}
+          >
+            <cylinderGeometry args={[0.20, 0.20, 0.035, 18]} />
+            <primitive object={alloy} attach="material" />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0.30, -2.07]} material={paintMaterial}>
+        <boxGeometry args={[1.9, 0.13, 0.28]} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <mesh position={[side * 0.61, 0.70, -2.04]}>
+            <boxGeometry args={[0.40, 0.09, 0.055]} />
+            <meshBasicMaterial color="#FFF2CC" />
+          </mesh>
+          <mesh position={[side * 0.60, 0.70, 2.04]}>
+            <boxGeometry args={[0.42, 0.09, 0.055]} />
+            <meshBasicMaterial color="#F23C40" />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 1.29, 1.52]} material={paintMaterial}>
+        <boxGeometry args={[1.75, 0.07, 0.20]} />
+      </mesh>
+    </group>
+  );
+}
+
+type FieldCarEntry = {
+  source: Exclude<CarSource, "player">;
+  id?: string;
+  color: string;
+  scale: number;
+};
+
+function InstancedRaceField(props: DriveSceneProps) {
+  const entries = useMemo<FieldCarEntry[]>(() => [
+    ...props.raceFieldRef.current.racers.map((racer) => ({
+      source: "racer" as const,
+      id: racer.id,
+      color: racer.color,
+      scale: 0.94,
+    })),
+    ...props.raceFieldRef.current.traffic.map((vehicle) => ({
+      source: "traffic" as const,
+      id: vehicle.id,
+      color: vehicle.color,
+      scale: vehicle.kind === "truck" ? 1.12 : vehicle.kind === "minibus" ? 1.02 : 0.9,
+    })),
+    { source: "ghost", color: "#79DCEB", scale: 1.01 },
+  ], [props.raceFieldRef]);
+  const body = useRef<THREE.InstancedMesh>(null);
+  const cabin = useRef<THREE.InstancedMesh>(null);
+  const frontGlass = useRef<THREE.InstancedMesh>(null);
+  const rearGlass = useRef<THREE.InstancedMesh>(null);
+  const tires = useRef<THREE.InstancedMesh>(null);
+  const alloys = useRef<THREE.InstancedMesh>(null);
+  const headlights = useRef<THREE.InstancedMesh>(null);
+  const taillights = useRef<THREE.InstancedMesh>(null);
+  const bodyMaterial = useMemo(
+    () => new THREE.MeshPhysicalMaterial({
+      color: "#FFFFFF",
+      metalness: 0.82,
+      roughness: 0.22,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.2,
+      emissive: "#080A0C",
+    }),
+    [],
+  );
+  const glassMaterial = useMemo(
+    () => new THREE.MeshPhysicalMaterial({
+      color: "#173744",
+      metalness: 0.42,
+      roughness: 0.13,
+      clearcoat: 0.85,
+    }),
+    [],
+  );
+  const tireMaterial = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: "#101319", roughness: 0.84 }),
+    [],
+  );
+  const alloyMaterial = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: "#AEB9C2", metalness: 0.9, roughness: 0.25 }),
+    [],
+  );
+  const headlightMaterial = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#FFF1D2" }),
+    [],
+  );
+  const taillightMaterial = useMemo(
+    () => new THREE.MeshBasicMaterial({ color: "#F23C40" }),
+    [],
+  );
+  const wheelRotation = useRef<number[]>([]);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const up = useMemo(() => new THREE.Vector3(0, 1, 0), []);
+  const localX = useMemo(() => new THREE.Vector3(1, 0, 0), []);
+  const localWheel = useMemo(() => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2), []);
+  const position = useMemo(() => new THREE.Vector3(), []);
+  const origin = useMemo(() => new THREE.Vector3(), []);
+  const localOffset = useMemo(() => new THREE.Vector3(), []);
+  const rootRotation = useMemo(() => new THREE.Quaternion(), []);
+  const partRotation = useMemo(() => new THREE.Quaternion(), []);
+  const spinRotation = useMemo(() => new THREE.Quaternion(), []);
 
   useEffect(() => {
-    let frame = 0;
-    let previousTime = 0;
-    let lastPaint = 0;
-    let accumulator = 0;
+    entries.forEach((entry, index) => {
+      const color = new THREE.Color(entry.color);
+      body.current?.setColorAt(index, color);
+      cabin.current?.setColorAt(index, color);
+    });
+    if (body.current?.instanceColor) body.current.instanceColor.needsUpdate = true;
+    if (cabin.current?.instanceColor) cabin.current.instanceColor.needsUpdate = true;
+  }, [entries]);
 
-    const tick = (time: number) => {
-      if (raceActive && previousTime > 0) {
-        accumulator += Math.min((time - previousTime) / 1000, 0.1);
-        while (accumulator >= VEHICLE_FIXED_STEP_SECONDS) {
-          stepVehicleMotion(
-            motionRef.current,
-            controlsRef.current,
-            VEHICLE_FIXED_STEP_SECONDS,
-            track,
-            conditions.weather,
-          );
-          stepRaceField(
-            raceFieldRef.current,
-            track,
-            motionRef.current,
-            VEHICLE_FIXED_STEP_SECONDS,
-            controlsRef.current,
-          );
-          stepRaceMode(
-            modeRuntimeRef.current,
-            track,
-            motionRef.current,
-            raceFieldRef.current,
-            VEHICLE_FIXED_STEP_SECONDS,
-          );
-          accumulator -= VEHICLE_FIXED_STEP_SECONDS;
-        }
-        if (time - lastPaint >= 50) {
-          const { x, z, heading, slipAngle, nitroActive, drifting, surface } = motionRef.current;
-          setSnapshot({
-            x,
-            z,
-            heading,
-            slipAngle,
-            nitroActive,
-            drifting,
-            surface,
-            racers: raceFieldRef.current.racers
-              .filter((racer) => !racer.eliminated)
-              .map(({ id, color, distance, lateralOffset }) => ({
-              id,
-              color,
-              distance,
-              lateralOffset,
-            })),
-            traffic: raceFieldRef.current.traffic.map(({ id, color, distance, lateralOffset, kind }) => ({
-              id,
-              color,
-              distance,
-              lateralOffset,
-              kind,
-            })),
-            ghostDistance: modeRuntimeRef.current.ghostDistance,
-            ghostLateralOffset: modeRuntimeRef.current.ghostLateralOffset,
-          });
-          lastPaint = time;
-        }
-      } else if (!raceActive) {
-        accumulator = 0;
-      }
-      previousTime = time;
-      frame = requestAnimationFrame(tick);
+  useFrame((_, delta) => {
+    if (!body.current || !cabin.current || !frontGlass.current || !rearGlass.current ||
+      !tires.current || !alloys.current || !headlights.current || !taillights.current) return;
+    const apply = (
+      mesh: THREE.InstancedMesh,
+      index: number,
+      origin: THREE.Vector3,
+      rotation: THREE.Quaternion,
+      local: THREE.Vector3,
+      scale: number,
+    ) => {
+      position.copy(local).applyQuaternion(rotation).add(origin);
+      dummy.position.copy(position);
+      dummy.quaternion.copy(rotation);
+      dummy.scale.set(scale, scale, scale);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(index, dummy.matrix);
     };
-
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [conditions.weather, controlsRef, modeRuntimeRef, motionRef, raceActive, raceFieldRef, track]);
-
-  const mapSpan = (cameraMode === "hood" ? 360 : cameraMode === "wide" ? 860 : 640) / photoCamera.zoom;
-  const cameraLookAhead = photoCamera.lookAhead + photoCamera.height * 2;
-  const centerX =
-    snapshot.x +
-    Math.cos(snapshot.heading) * photoCamera.side -
-    Math.sin(snapshot.heading) * cameraLookAhead;
-  const centerZ =
-    snapshot.z -
-    Math.sin(snapshot.heading) * photoCamera.side -
-    Math.cos(snapshot.heading) * cameraLookAhead;
-  const viewBox = `${centerX - mapSpan / 2} ${centerZ - mapSpan / 2} ${mapSpan} ${mapSpan}`;
-
+    entries.forEach((entry, index) => {
+      const pose = readTrackedCarPose(props, entry.source, entry.id);
+      const scale = pose.visible ? entry.scale : 0;
+      origin.set(pose.x, 0.02, pose.z);
+      rootRotation.setFromAxisAngle(up, pose.heading);
+      localOffset.set(0, 0.58, 0);
+      apply(body.current!, index, origin, rootRotation, localOffset, scale);
+      localOffset.set(0, 1.02, 0.12);
+      apply(cabin.current!, index, origin, rootRotation, localOffset, scale);
+      localOffset.set(0, 1.03, -0.62);
+      apply(frontGlass.current!, index, origin, rootRotation, localOffset, scale);
+      localOffset.set(0, 1.03, 0.88);
+      apply(rearGlass.current!, index, origin, rootRotation, localOffset, scale);
+      for (let wheelIndex = 0; wheelIndex < 4; wheelIndex += 1) {
+        const side = wheelIndex % 2 === 0 ? -1 : 1;
+        const z = wheelIndex < 2 ? -1.28 : 1.28;
+        const angleIndex = index * 4 + wheelIndex;
+        wheelRotation.current[angleIndex] = (wheelRotation.current[angleIndex] ?? 0) +
+          (pose.visible ? pose.speed * delta / 0.34 : 0);
+        spinRotation.setFromAxisAngle(localX, wheelRotation.current[angleIndex] ?? 0);
+        partRotation.copy(rootRotation).multiply(localWheel).multiply(spinRotation);
+        localOffset.set(side * 0.93, 0.48, z);
+        apply(tires.current!, angleIndex, origin, partRotation, localOffset, scale);
+        localOffset.set(side * 1.04, 0.48, z);
+        apply(alloys.current!, angleIndex, origin, partRotation, localOffset, scale);
+      }
+      for (const side of [-1, 1] as const) {
+        const lightIndex = index * 2 + (side > 0 ? 1 : 0);
+        localOffset.set(side * 0.61, 0.70, -2.04);
+        apply(headlights.current!, lightIndex, origin, rootRotation, localOffset, scale);
+        localOffset.set(side * 0.60, 0.70, 2.04);
+        apply(taillights.current!, lightIndex, origin, rootRotation, localOffset, scale);
+      }
+    });
+    for (const mesh of [body.current, cabin.current, frontGlass.current, rearGlass.current, tires.current, alloys.current, headlights.current, taillights.current]) {
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  });
+  const count = entries.length;
   return (
-    <View pointerEvents="none" style={[styles.scene, { backgroundColor: skyColor }]}>
-        <View
-          style={[
-            styles.waterGlow,
-            { backgroundColor: region.waterColor, opacity: region.hasWater ? 0.48 : 0.08 },
-          ]}
+    <group>
+      <instancedMesh ref={body} args={[new THREE.BoxGeometry(1.83, 0.56, 4.04, 2, 1, 5), bodyMaterial, count]} castShadow />
+      <instancedMesh ref={cabin} args={[new THREE.BoxGeometry(1.34, 0.55, 1.72, 2, 1, 3), bodyMaterial, count]} castShadow />
+      <instancedMesh ref={frontGlass} args={[new THREE.BoxGeometry(1.18, 0.42, 0.075), glassMaterial, count]} />
+      <instancedMesh ref={rearGlass} args={[new THREE.BoxGeometry(1.14, 0.36, 0.075), glassMaterial, count]} />
+      <instancedMesh ref={tires} args={[new THREE.CylinderGeometry(0.34, 0.34, 0.19, 18), tireMaterial, count * 4]} />
+      <instancedMesh ref={alloys} args={[new THREE.CylinderGeometry(0.2, 0.2, 0.035, 16), alloyMaterial, count * 4]} />
+      <instancedMesh ref={headlights} args={[new THREE.BoxGeometry(0.40, 0.09, 0.055), headlightMaterial, count * 2]} />
+      <instancedMesh ref={taillights} args={[new THREE.BoxGeometry(0.42, 0.09, 0.055), taillightMaterial, count * 2]} />
+    </group>
+  );
+}
+
+function RaceCar({
+  props,
+  source,
+  id,
+  color,
+  scale = 1,
+}: {
+  props: DriveSceneProps;
+  source: CarSource;
+  id?: string;
+  color: string;
+  scale?: number;
+}) {
+  const gltf = useLoader(GLTFLoader, MODEL_URL);
+  const model = useMemo(() => cloneCarScene(gltf.scene, color, source === "ghost"), [color, gltf.scene, source]);
+  const car = useRef<THREE.Group>(null);
+  const nitroEffect = useRef<THREE.Group>(null);
+  const wheels = useMemo(() => {
+    const nodes: THREE.Object3D[] = [];
+    model.traverse((object) => {
+      if (object.name.startsWith("Wheel_")) nodes.push(object);
+    });
+    return nodes;
+  }, [model]);
+  useFrame((_, delta) => {
+    if (!car.current) return;
+    let x = 0;
+    let z = 0;
+    let heading = 0;
+    let speed = 0;
+    let y = 0.02;
+    let visible = true;
+    if (source === "player") {
+      const motion = props.motionRef.current;
+      x = motion.x;
+      z = motion.z;
+      heading = motion.heading;
+      speed = motion.speedMps;
+      y += motion.height + motion.suspensionOffset;
+      car.current.rotation.z = -getSteeringInput(props.controlsRef.current) * 0.04 + motion.bodyRoll;
+      car.current.rotation.x = motion.bodyPitch + (motion.airborne ? -motion.verticalSpeed * 0.012 : 0);
+      if (nitroEffect.current) nitroEffect.current.visible = motion.nitroActive;
+    } else if (source === "racer") {
+      const racer = props.raceFieldRef.current.racers.find((entry) => entry.id === id);
+      if (!racer || racer.eliminated) {
+        visible = false;
+      } else {
+        const point = sampleTrackAtDistance(props.track, racer.distance);
+        x = point.x + point.normalX * racer.lateralOffset;
+        z = point.z + point.normalZ * racer.lateralOffset;
+        heading = point.heading;
+        speed = racer.speedMps;
+      }
+    } else if (source === "traffic") {
+      const vehicle = props.raceFieldRef.current.traffic.find((entry) => entry.id === id);
+      if (!vehicle) {
+        visible = false;
+      } else {
+        const point = sampleTrackAtDistance(props.track, vehicle.distance);
+        x = point.x + point.normalX * vehicle.lateralOffset;
+        z = point.z + point.normalZ * vehicle.lateralOffset;
+        heading = point.heading;
+        speed = vehicle.speedMps;
+      }
+    } else {
+      const ghost = props.modeRuntimeRef.current;
+      if (ghost.ghostDistance === null || ghost.ghostLateralOffset === null) {
+        visible = false;
+      } else {
+        const point = sampleTrackAtDistance(props.track, ghost.ghostDistance);
+        x = point.x + point.normalX * ghost.ghostLateralOffset;
+        z = point.z + point.normalZ * ghost.ghostLateralOffset;
+        heading = point.heading;
+      }
+    }
+    car.current.visible = visible;
+    if (!visible) return;
+    car.current.position.set(x, y, z);
+    car.current.rotation.y = heading;
+    if (source !== "player") car.current.rotation.z = 0;
+    car.current.scale.set(scale, scale, scale);
+    for (const wheel of wheels) wheel.rotation.x -= (speed * delta) / 0.34;
+  });
+  return (
+    <group ref={car}>
+      <primitive object={model} />
+      {source === "player" && (
+        <group ref={nitroEffect} position={[0, 0.2, 1.58]} visible={false}>
+          <mesh rotation={[Math.PI, 0, 0]}>
+            <coneGeometry args={[0.2, 1.15, 12]} />
+            <meshBasicMaterial color="#35C8FF" transparent opacity={0.9} />
+          </mesh>
+          <pointLight color="#21BFFF" intensity={2.4} distance={5} />
+        </group>
+      )}
+    </group>
+  );
+}
+
+function RaceFieldCars(props: DriveSceneProps) {
+  return (
+    <group>
+      {props.raceFieldRef.current.racers.map((racer) => (
+        <RaceCar
+          key={racer.id}
+          props={props}
+          source="racer"
+          id={racer.id}
+          color={racer.color}
+          scale={0.94}
         />
-        <View
-          style={[
-            styles.cityLights,
-            {
-              backgroundColor: region.accentColor,
-              opacity: conditions.timeOfDay === "night" ? 0.2 : 0.1,
-            },
-          ]}
+      ))}
+      {props.raceFieldRef.current.traffic.map((vehicle) => (
+        <RaceCar
+          key={vehicle.id}
+          props={props}
+          source="traffic"
+          id={vehicle.id}
+          color={vehicle.color}
+          scale={vehicle.kind === "truck" ? 1.12 : vehicle.kind === "minibus" ? 1.02 : 0.9}
         />
-        <View
-          style={[
-            styles.weatherWash,
-            { backgroundColor: weather.skyTint, opacity: weather.fogDensity * 0.24 },
-          ]}
-        />
-      <Svg style={styles.trackMap} viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
-        <Path
-          d={path}
-          fill="none"
-          stroke="#59636D"
-          strokeWidth={track.roadWidth + 16}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Path
-          d={path}
-          fill="none"
-          stroke="#B39A66"
-          strokeWidth={track.roadWidth + 10}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Path
-          d={path}
-          fill="none"
-          stroke={
-            conditions.weather === "clear"
-              ? SURFACE_PROFILES[snapshot.surface].color
-              : weather.roadColor
-          }
-          strokeWidth={track.roadWidth}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <Path
-          d={path}
-          fill="none"
-          stroke="#E4DCC7"
-          strokeWidth={0.45}
-          strokeDasharray="4 10"
-          strokeLinecap="round"
-        />
-        {shortcutPaths.map((shortcutPath, index) => (
-          <Path
-            key={track.shortcuts[index]?.id ?? index}
-            d={shortcutPath}
-            fill="none"
-            stroke="#E5C372"
-            strokeWidth={1.1}
-            strokeDasharray="1.5 3"
-            opacity={0.55}
-            strokeLinecap="round"
-          />
-        ))}
-        <Path
-          d={`M${startLine.x - track.roadWidth / 2},${startLine.z} L${startLine.x + track.roadWidth / 2},${startLine.z}`}
-          stroke="#FFF1D5"
-          strokeWidth={2}
-        />
-        {eventDecoration && track.checkpoints.flatMap((checkpoint) => {
-          const point = sampleTrackAtDistance(track, checkpoint.distance);
-          return [-1, 1].map((side) => {
-            const x = point.x + point.normalX * side * (track.roadWidth / 2 + 4);
-            const z = point.z + point.normalZ * side * (track.roadWidth / 2 + 4);
-            return (
-              <Fragment key={`event-${checkpoint.label}-${side}`}>
-                <Path
-                  d={`M${x},${z} L${x},${z - 4.2}`}
-                  stroke="#D8CBA9"
-                  strokeWidth={0.35}
-                />
-                <Rect
-                  x={x}
-                  y={z - 4}
-                  width={2.5}
-                  height={1.35}
-                  fill={eventDecoration === "national" ? "#D52D3B" : "#B48A3B"}
-                  stroke="#F3D58A"
-                  strokeWidth={0.12}
-                  transform={`rotate(${point.heading * (180 / Math.PI)} ${x} ${z - 3.3})`}
-                />
-                {eventDecoration === "national" && (
-                  <>
-                    <Circle cx={x + 0.78} cy={z - 3.32} r={0.26} fill="#FFF4E4" />
-                    <Circle cx={x + 0.88} cy={z - 3.27} r={0.21} fill="#D52D3B" />
-                    <Path
-                      d={`M${x + 1.48},${z - 3.18} l0.11,-0.26 0.11,0.26 0.27,0.02 -0.21,0.16 0.08,0.26 -0.25,-0.15 -0.23,0.15 0.07,-0.26 -0.2,-0.16z`}
-                      fill="#FFF4E4"
-                    />
-                  </>
-                )}
-              </Fragment>
-            );
-          });
-        })}
-        {track.checkpoints.map((checkpoint) => {
-          const point = sampleTrackAtDistance(track, checkpoint.distance);
-          return (
-            <Circle
-              key={checkpoint.label}
-              cx={point.x}
-              cy={point.z}
-              r={2.5}
-              fill="#E4B950"
-              stroke="#101927"
-              strokeWidth={1}
-            />
-          );
-        })}
-        {snapshot.traffic.map((vehicle) => {
-          const point = sampleTrackAtDistance(track, vehicle.distance);
-          const x = point.x + point.normalX * vehicle.lateralOffset;
-          const z = point.z + point.normalZ * vehicle.lateralOffset;
-          return (
-            <Rect
-              key={vehicle.id}
-              x={x - (vehicle.kind === "truck" ? 4.2 : 3)}
-              y={z - (vehicle.kind === "truck" ? 2.2 : 1.8)}
-              width={vehicle.kind === "truck" ? 8.4 : 6}
-              height={vehicle.kind === "truck" ? 4.4 : 3.6}
-              rx={1}
-              fill={vehicle.color}
-              stroke="#101927"
-              strokeWidth={0.8}
-              transform={`rotate(${point.heading * (180 / Math.PI)} ${x} ${z})`}
-            />
-          );
-        })}
-        {snapshot.racers.map((racer) => {
-          const point = sampleTrackAtDistance(track, racer.distance);
-          const x = point.x + point.normalX * racer.lateralOffset;
-          const z = point.z + point.normalZ * racer.lateralOffset;
-          return (
-            <Rect
-              key={racer.id}
-              x={x - 2.7}
-              y={z - 1.7}
-              width={5.4}
-              height={3.4}
-              rx={1}
-              fill={racer.color}
-              stroke="#FFF1D5"
-              strokeWidth={0.9}
-              transform={`rotate(${point.heading * (180 / Math.PI)} ${x} ${z})`}
-            />
-          );
-        })}
-        {snapshot.ghostDistance !== null && snapshot.ghostLateralOffset !== null && (() => {
-          const point = sampleTrackAtDistance(track, snapshot.ghostDistance);
-          const x = point.x + point.normalX * snapshot.ghostLateralOffset;
-          const z = point.z + point.normalZ * snapshot.ghostLateralOffset;
-          return (
-            <Rect
-              x={x - 2.7}
-              y={z - 1.7}
-              width={5.4}
-              height={3.4}
-              rx={1}
-              fill="#73E5F0"
-              opacity={0.75}
-              stroke="#E8FCFF"
-              strokeWidth={0.9}
-              transform={`rotate(${point.heading * (180 / Math.PI)} ${x} ${z})`}
-            />
-          );
-        })()}
-        {snapshot.drifting && (() => {
-          const rearX = snapshot.x + Math.sin(snapshot.heading) * 8;
-          const rearZ = snapshot.z + Math.cos(snapshot.heading) * 8;
-          const sideX = Math.cos(snapshot.heading) * 6;
-          const sideZ = -Math.sin(snapshot.heading) * 6;
-          return (
-            <g>
-              <Circle cx={rearX - sideX} cy={rearZ - sideZ} r={3.4} fill="#C4C9CD" opacity={0.44} />
-              <Circle cx={rearX + sideX} cy={rearZ + sideZ} r={3.4} fill="#C4C9CD" opacity={0.44} />
-            </g>
-          );
-        })()}
-        {snapshot.nitroActive && (
-          <Circle
-            cx={snapshot.x + Math.sin(snapshot.heading) * 10}
-            cy={snapshot.z + Math.cos(snapshot.heading) * 10}
-            r={4.5}
-            fill="#FF9B32"
-            opacity={0.8}
-          />
-        )}
-        <Circle
-          cx={snapshot.x}
-          cy={snapshot.z}
-          r={5}
-          fill={snapshot.nitroActive ? "#FFB547" : vehicle.color}
-          stroke="#FFF1D5"
-          strokeWidth={1.4}
-        />
-        <Polygon
-          points="0,-9 6,7 0,4 -6,7"
-          transform={`translate(${snapshot.x} ${snapshot.z}) rotate(${(snapshot.heading + snapshot.slipAngle * 0.45) * (180 / Math.PI)})`}
-          fill="#FFF1D5"
-        />
-      </Svg>
+      ))}
+      <RaceCar props={props} source="ghost" color="#79DCEB" scale={1.01} />
+    </group>
+  );
+}
+
+function FollowCamera(props: DriveSceneProps) {
+  const { camera } = useThree();
+  const desired = useMemo(() => new THREE.Vector3(), []);
+  const target = useMemo(() => new THREE.Vector3(), []);
+  useFrame((_, delta) => {
+    const { x, z, heading } = props.motionRef.current;
+    const isHood = props.cameraMode === "hood";
+    const distance = (props.cameraMode === "wide" ? 14.8 : 8.9) / props.photoCamera.zoom;
+    const height = (props.cameraMode === "wide" ? 7.2 : 3.65) + props.photoCamera.height;
+    const localZ = isHood ? -0.28 : distance;
+    const offsetX = -Math.sin(heading) * localZ + Math.cos(heading) * props.photoCamera.side;
+    const offsetZ = Math.cos(heading) * localZ - Math.sin(heading) * props.photoCamera.side;
+    desired.set(x + offsetX, (isHood ? 1.65 : height) + props.photoCamera.height, z + offsetZ);
+    const lookDistance = isHood ? 13 : 6.5;
+    target.set(
+      x - Math.sin(heading) * lookDistance + Math.cos(heading) * props.photoCamera.side,
+      0.72 + props.photoCamera.height,
+      z - Math.cos(heading) * lookDistance - Math.sin(heading) * props.photoCamera.side,
+    );
+    if (camera instanceof THREE.PerspectiveCamera) {
+      camera.fov = THREE.MathUtils.clamp(57 / props.photoCamera.zoom, 35, 78);
+      camera.updateProjectionMatrix();
+    }
+    camera.position.lerp(desired, 1 - Math.exp(-delta * 5.4));
+    camera.lookAt(target);
+  });
+  return null;
+}
+
+function WeatherParticles({
+  condition,
+  motionRef,
+}: {
+  condition: DriveSceneProps["conditions"]["weather"];
+  motionRef: DriveSceneProps["motionRef"];
+}) {
+  const particles = useRef<THREE.Points>(null);
+  const count = condition === "clear" || condition === "fog" || condition === "wind" ? 0 : 420;
+  const geometry = useMemo(() => {
+    const values = new Float32Array(Math.max(1, count) * 3);
+    let seed = 537;
+    for (let index = 0; index < values.length; index += 1) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      values[index] = (seed / 4294967296 - 0.5) * (index % 3 === 1 ? 28 : 74);
+    }
+    const result = new THREE.BufferGeometry();
+    result.setAttribute("position", new THREE.BufferAttribute(values, 3));
+    return result;
+  }, [count]);
+  useFrame((_, delta) => {
+    if (!particles.current || count === 0) return;
+    const values = particles.current.geometry.getAttribute("position") as THREE.BufferAttribute;
+    const speed = condition === "snow" ? 2.6 : condition === "dust" ? 9 : 30;
+    for (let index = 0; index < count; index += 1) {
+      let y = values.getY(index) - speed * delta;
+      if (y < -14) y = 14;
+      values.setY(index, y);
+    }
+    values.needsUpdate = true;
+    const { x, z } = motionRef.current;
+    particles.current.position.set(x, 3, z);
+  });
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return count > 0 ? (
+    <points ref={particles} geometry={geometry}>
+      <pointsMaterial
+        color={condition === "dust" ? "#D3A56E" : condition === "snow" ? "#E5F4FF" : "#B9DBEC"}
+        size={condition === "snow" ? 0.16 : condition === "dust" ? 0.11 : 0.055}
+        transparent
+        opacity={condition === "rain" ? 0.68 : 0.8}
+        sizeAttenuation
+        depthWrite={false}
+      />
+    </points>
+  ) : null;
+}
+
+function AdaptiveResolution() {
+  const setDpr = useThree((state) => state.setDpr);
+  const averageFrameSeconds = useRef(1 / 60);
+  const elapsed = useRef(0);
+  const currentScale = useRef(1);
+  useEffect(() => setDpr(1), [setDpr]);
+  useFrame((_, delta) => {
+    if (delta <= 0 || delta > 0.25) return;
+    averageFrameSeconds.current += (delta - averageFrameSeconds.current) * 0.08;
+    elapsed.current += delta;
+    if (elapsed.current < 2.5) return;
+    elapsed.current = 0;
+    const nextScale = averageFrameSeconds.current > 1 / 44 ? 0.76 : averageFrameSeconds.current < 1 / 58 ? 1 : currentScale.current;
+    if (nextScale !== currentScale.current) {
+      currentScale.current = nextScale;
+      setDpr(nextScale);
+    }
+  });
+  return null;
+}
+
+function SceneContents(props: DriveSceneProps) {
+  const sky = getRegionSky(props.region, props.conditions.timeOfDay, props.conditions.weather);
+  const weather = getWeather(props.conditions.weather);
+  const night = props.conditions.timeOfDay === "night";
+  const sunset = props.conditions.timeOfDay === "sunset";
+  return (
+    <>
+      <AdaptiveResolution />
+      <SimulationLoop {...props} />
+      <color attach="background" args={[sky]} />
+      <fog attach="fog" args={[weather.fogDensity > 0.12 ? weather.skyTint : sky, weather.fogDensity > 0.5 ? 24 : 90, weather.fogDensity > 0.5 ? 145 : 360]} />
+      <ambientLight intensity={night ? 1.12 : sunset ? 1.0 : 1.08} />
+      <hemisphereLight args={[night ? "#8097B4" : sunset ? "#F2B68D" : "#B6D4E4", props.region.groundColor, night ? 0.9 : 1.15]} />
+      <directionalLight
+        color={night ? "#AEC5E5" : sunset ? "#FFC178" : "#FFF0D3"}
+        intensity={night ? 1.55 : sunset ? 1.65 : 2.3}
+        position={[-75, 120, -90]}
+        castShadow
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
+        shadow-camera-near={1}
+        shadow-camera-far={420}
+        shadow-camera-left={-110}
+        shadow-camera-right={110}
+        shadow-camera-top={110}
+        shadow-camera-bottom={-110}
+        shadow-bias={-0.0002}
+      />
+      {night && (
+        <>
+          <mesh position={[80, 88, -130]}>
+            <sphereGeometry args={[8, 24, 18]} />
+            <meshBasicMaterial color="#E2E9EC" />
+          </mesh>
+          <pointLight position={[80, 82, -130]} color="#B9D7ED" intensity={1.4} distance={160} />
+        </>
+      )}
+      <TrackCourse {...props} />
+      <RaceFieldCars {...props} />
+      <RaceCar props={props} source="player" color={props.vehicle.color} scale={1} />
+      <WeatherParticles condition={props.conditions.weather} motionRef={props.motionRef} />
+      <FollowCamera {...props} />
+    </>
+  );
+}
+
+export function DriveScene(props: DriveSceneProps) {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scene]}>
+      <Canvas
+        camera={{ position: [0, 5, 10], fov: 57, near: 0.08, far: 700 }}
+        dpr={[0.76, 1.15]}
+        gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
+        fallback={
+          <View style={styles.webGlFallback}>
+            <Text style={styles.webGlMessage}>Bu tarayıcı WebGL 2.0 desteği sunmuyor.</Text>
+          </View>
+        }
+      >
+        <Suspense fallback={null}>
+          <SceneContents {...props} />
+        </Suspense>
+      </Canvas>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   scene: {
-    ...StyleSheet.absoluteFill,
     backgroundColor: "#101A28",
     overflow: "hidden",
   },
-  weatherWash: {
+  webGlFallback: {
     ...StyleSheet.absoluteFill,
+    backgroundColor: "#111A27",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  waterGlow: {
-    backgroundColor: "rgba(19, 65, 83, 0.52)",
-    borderRadius: 500,
-    height: 520,
-    position: "absolute",
-    right: "-22%",
-    top: "-18%",
-    width: 520,
-  },
-  cityLights: {
-    backgroundColor: "rgba(198, 145, 63, 0.12)",
-    borderRadius: 320,
-    bottom: "-34%",
-    height: 470,
-    left: "-18%",
-    position: "absolute",
-    width: 470,
-  },
-  trackMap: {
-    ...StyleSheet.absoluteFill,
-    height: "100%",
-    width: "100%",
+  webGlMessage: {
+    color: "#F4EAD2",
+    fontSize: 16,
+    fontWeight: "600",
   },
 });

@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
 Son güncelleme: 2026-11-30 14:06 Europe/Istanbul
-Genel durum: Aşama 14/14 tamamlandı – Aşama 13 takvim ve kestirme kapsamı tamamlandı
+Genel durum: Aşama 14/14 tamamlandı – web sürüşü de gerçek zamanlı 3B WebGL sahnesine geçirildi
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -18,13 +18,13 @@ Genel durum: Aşama 14/14 tamamlandı – Aşama 13 takvim ve kestirme kapsamı 
 | 11 | Garaj, ekonomi, geliştirme ve mağaza | Tamamlandı | Yarış ödülleri, Altın/XP, alış-satış, dokuz parçada beş seviye yükseltme doğrulandı |
 | 12 | Ses, müzik, parçacık efektleri ve fotoğraf modu | Tamamlandı | TypeScript, Expo uyumluluğu, web önizlemesi ve Android JS paketi doğrulandı |
 | 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Tamamlandı | Gece yarısı, Bayram ve ulusal gün etkinlikleri; 16 gizli kestirme |
-| 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 21 regresyon testi; Expo TypeScript kontrolü, Vercel uyumlu NPM kilidi ve web/native görselleri doğrulandı |
+| 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 22 regresyon testi; özel GLB araç, 3B web sahnesi ve Expo/Android/web paketleri doğrulandı |
 
 ## Şu An Yapılan
-Takvim etkinlikleri ve gizli kestirmeler uygulandı. Vercel kurulum hatasının kaynağı olan 626 Replit iç registry adresi önceki commit'te `registry.npmjs.org` adreslerine çevrilmişti; bu oturumda kilit dosyasıyla `npm ci` çalıştı, URL regresyon testi geçti ve yeni özelliklerin testleri eklendi.
+Tarayıcıda 2B pist haritası yerine gerçek zamanlı Three.js WebGL sürüş sahnesi çalışıyor. Özgün TULPAR yarış aracı GLB olarak projede oluşturuldu; 8 bölgenin 3B çevresi, AI/ trafik araçları, hareketli tekerlekler, hava, ışık ve takip kamerası sahneye bağlandı.
 
 ## Sıradaki Adım
-1. Expo Go'da yatay ekranı, sensörleri, GL sahnesini ve yeni pist flamalarını gerçek cihazda dene.
+1. Expo Go'da yatay ekranı, sensörleri, native GL sahnesini ve yeni pist flamalarını gerçek cihazda dene.
 2. Bayram tarihleri 2030 sonrasına yayımlanınca takvim tablosunu güncelle.
 
 ## Tamamlanan Özellikler
@@ -103,19 +103,22 @@ Takvim etkinlikleri ve gizli kestirmeler uygulandı. Vercel kurulum hatasının 
 - Ses sessize alma ve fotoğraf filtresi kontrolleri ekran okuyucu durum/etiketleriyle tamamlandı.
 - README.md kurulum, Expo Go, tüm oyun sistemleri, kontroller, test komutları ve doğrulanmamış cihaz özellikleriyle güncellendi.
 - Aşama 14 doğrulaması: 21/21 test ve strict TypeScript geçti. Önceki Vercel kilit düzeltmesiyle 626 paket doğrudan HTTPS npm adresinden `npm ci` ile kuruldu; taşınabilirlik regresyon testi geçti.
+- Replit web sürüşünde 2B SVG yerine gerçek 3B WebGL sahnesi kullanılıyor; gerçek pist fiziği, AI rakipler, trafik, yağış/kar parçacıkları, bölgesel çevre ve kamera aynı yarış kayıtlarına bağlı.
+- TULPAR için harici model kullanmadan 26 birleştirilmiş PBR mesh, 9 materyal ve tekerlek pivotları içeren GLB üretildi; Python kaynak oluşturucusu ve varlık doğrulama testi eklendi.
+- Web sahnesi performansı için çevre nesneleri ve rakip araçlar instanced mesh ile çiziliyor; çizim ölçeği düşük kare hızında adaptif olarak düşüyor.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
 - Native 3B görünüm Expo Go ile gerçek cihazda henüz doğrulanmadı.
 - Native fotoğraf kaydı, GL sahne yakalama izinleri ve ses oynatımı gerçek cihazda doğrulanmadı.
-- Web önizlemesi 3B yerine etkileşimli 2B sürüş fallback'i gösterir.
+- WebGL sahnesi tarayıcı önizlemesinde görüntülendi; WebGL desteklemeyen eski tarayıcılarda sahne çalışmaz.
 - Uygulama içi grafik kalite, haptik, özel kontrol hassasiyeti/ölü bölge, renk körlüğü paleti, büyük yazı anahtarı ve dil seçimi henüz yok; README'de sınırlar açıkça belgelenmiştir.
 - Diyanet'in tarih tablosu Bayram etkinlikleri için 2026–2030 aralığında tanımlı; 2030 sonrasının tarihleri eklenmedi.
 
 ## Mimari Kararlar
 - Expo SDK 58.1.0, React Native 0.88.1 ve React 19.3.0: güncel Expo 58 uyumlu temel.
 - Expo Router ile dosya tabanlı ekranlar; `src/app` altında route'lar.
-- Native 3D için React Three Fiber ve expo-gl; Replit web görünümü için çökmeden açılan React Native web fallback'i.
+- Native 3D için React Three Fiber ve expo-gl; Replit web sürüşü için React Three Fiber WebGL ve platforma özel sahne dosyası.
 - Uygulama yatay ekran için yapılandırılır; fizik, UI ve oyun verileri ayrı modüllerde tutulur.
 - Sürüş girdileri ve hareket durumu kare döngüsünde mutable ref olarak tutulur; hız göstergesi 10 Hz güncellenir.
 - React Native 0.88.1'in motor gereksinimini karşılamak için Node.js 24 kullanılır.
@@ -214,3 +217,4 @@ Takvim etkinlikleri ve gizli kestirmeler uygulandı. Vercel kurulum hatasının 
 - 2026-11-30 – Vercel npm install hatasının nedeni olan 626 Replit iç registry adresi taşınabilir HTTPS npm adreslerine çevrildi; sürüm/integrity değerleri korundu ve kilit dosyası testi eklendi.
 - 2026-11-30 – Yerel saatli Gece Yarısı Yarışı, 2026–2030 Bayram rotaları ve 30 Ağustos/29 Ekim süslemeleri eklendi; tarih aralıkları Diyanet takviminden doğrulandı.
 - 2026-11-30 – 16 pistte iç çizgi kestirmeleri, nitro/ilerleme bonusu, tek seferlik keşif ödülü ve rota ipuçları eklendi; 21 regresyon testi ve strict TypeScript kontrolü geçti.
+- 2026-11-30 – Replit tarayıcı sürüşü gerçek 3B WebGL sahnesine geçirildi; özgün TULPAR GLB aracı, bölge çevreleri ve instanced AI/traffic araçları eklendi, model varlığı testi ve strict TypeScript kontrolü geçti.
