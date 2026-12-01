@@ -96,7 +96,9 @@ const racerCabinGeometry = createVehicleProfileGeometry([
 type ScenicKind =
   | "city"
   | "house"
+  | "villa"
   | "park"
+  | "streetlight"
   | "tree"
   | "olive"
   | "rock"
@@ -108,7 +110,9 @@ type ScenicKind =
 const SCENIC_TONES: Record<ScenicKind, readonly string[]> = {
   city: ["#273445", "#37404B", "#49454B", "#24333D"],
   house: ["#D6BE99", "#CFB49A", "#C8C2A5", "#B99778"],
+  villa: ["#E7DDC9", "#D2C5AC", "#F0E9DB", "#C9D2CF"],
   park: ["#4F8053", "#648B58", "#567A4A", "#78965F"],
+  streetlight: ["#65737A", "#8B9695", "#9B835B"],
   tree: ["#315A43", "#3B694A", "#526E45", "#294C3C"],
   olive: ["#526647", "#6A704A", "#768158", "#435940"],
   rock: ["#766A55", "#8E795E", "#6D7669", "#A18A6C"],
@@ -364,13 +368,17 @@ function createScenery(track: DriveSceneProps["track"], theme: string): ScenicIt
       let kind: ScenicKind;
       if (theme === "istanbul" || theme === "ankara") {
         kind = istanbulTheme
-          ? seed % 19 === 0
-            ? "park"
-            : seed % 3 === 0
-              ? "tree"
-              : seed % 7 === 0
-                ? "house"
-                : "city"
+          ? seed % 23 === 0
+            ? "streetlight"
+            : seed % 17 === 0
+              ? "park"
+              : seed % 4 === 0
+                ? "tree"
+                : seed % 5 === 0
+                  ? "villa"
+                  : seed % 9 === 0
+                    ? "house"
+                    : "city"
           : seed % 5 === 0
             ? "tree"
             : "city";
@@ -381,7 +389,14 @@ function createScenery(track: DriveSceneProps["track"], theme: string): ScenicIt
       else if (theme === "eastern-mountains") kind = seed % 3 === 0 ? "tree" : "mountain";
       else if (theme === "southeast") kind = "stone-town";
       else kind = seed % 3 === 0 ? "olive" : "rock";
-      const offset = kind === "park" ? 19 + (seed % 10) : roadsideOffset;
+      const offset =
+        kind === "park"
+          ? 19 + (seed % 10)
+          : kind === "villa"
+            ? 9 + (seed % 5)
+            : kind === "streetlight"
+              ? 4 + (seed % 3)
+              : roadsideOffset;
       const x = point.x + point.normalX * side * (track.roadWidth / 2 + offset);
       const z = point.z + point.normalZ * side * (track.roadWidth / 2 + offset);
       const tones = kind === "city"
@@ -395,6 +410,8 @@ function createScenery(track: DriveSceneProps["track"], theme: string): ScenicIt
           : 0.42 + (seed % 5) * 0.06
         : kind === "house"
           ? 0.78 + (seed % 4) * 0.08
+          : kind === "villa"
+            ? 0.92 + (seed % 5) * 0.1
           : kind === "park"
             ? 1.1 + (seed % 3) * 0.12
             : 0.72 + (seed % 8) * 0.12;
@@ -402,9 +419,14 @@ function createScenery(track: DriveSceneProps["track"], theme: string): ScenicIt
         ? (istanbulTheme ? 8 : 6) + (seed % 16)
         : kind === "house"
           ? 5 + (seed % 5)
+          : kind === "villa"
+            ? 8 + (seed % 5)
+            : kind === "streetlight"
+              ? 10 + (seed % 2)
           : kind === "park"
             ? 16 + (seed % 5)
             : 6 + (seed % 20);
+      const roadFacing = Math.atan2(side * point.normalX, side * point.normalZ);
       items.push({
         id: `${index}-${side}`,
         kind,
@@ -412,7 +434,10 @@ function createScenery(track: DriveSceneProps["track"], theme: string): ScenicIt
         z,
         scale,
         height,
-        rotation: (seed % 628) / 100,
+        rotation:
+          kind === "villa" || kind === "house"
+            ? roadFacing + ((seed % 5) - 2) * 0.055
+            : (seed % 628) / 100,
         tone: tones[seed % tones.length] ?? tones[0]!,
       });
     }
@@ -561,11 +586,129 @@ function buildScenicLayers(items: ScenicItem[]): ScenicLayerDefinition[] {
   });
   for (const item of items) {
     const { x, z, height, scale, rotation } = item;
-    if (item.kind === "city") {
+    if (item.kind === "streetlight") {
+      add("streetlight-poles", sceneryGeometry.cylinder, { roughness: 0.42, metalness: 0.68 }, item, {
+        x, y: height * 0.48, z, sx: 0.13 * scale, sy: height * 0.96, sz: 0.13 * scale, rotation,
+      });
+      add("streetlight-arms", sceneryGeometry.box, { roughness: 0.38, metalness: 0.64 }, item, {
+        x, y: height * 0.91, z, sx: 2.35 * scale, sy: 0.14 * scale, sz: 0.15 * scale, rotation,
+      });
+      const lamp = worldPosition(item, 0.84 * scale, -0.22 * scale);
+      add("streetlight-heads", sceneryGeometry.box, {
+        roughness: 0.26,
+        metalness: 0.36,
+        emissive: "#FFE6A1",
+        emissiveIntensity: 0.55,
+      }, item, {
+        ...lamp, y: height * 0.88, sx: 0.72 * scale, sy: 0.22 * scale, sz: 0.38 * scale,
+        rotation, color: "#E7D6A8",
+      });
+    } else if (item.kind === "city") {
       const width = 8 + (height % 6);
       const depth = 7 + (height % 4);
       add("city", sceneryGeometry.box, { roughness: 0.82, metalness: 0.18 }, item, {
         x, y: height / 2, z, sx: width * scale, sy: height * scale, sz: depth * scale, rotation,
+      });
+    } else if (item.kind === "villa") {
+      const width = 15 + (height % 4);
+      const depth = 12 + (height % 3);
+      add("villa-gardens", sceneryGeometry.box, { roughness: 0.98 }, item, {
+        x, y: 0.07, z, sx: (width + 8) * scale, sy: 0.12, sz: (depth + 10) * scale,
+        rotation, color: "#53734C",
+      });
+      add("villa-plinths", sceneryGeometry.box, { roughness: 0.78 }, item, {
+        x, y: 0.42 * scale, z, sx: (width + 1.2) * scale, sy: 0.5 * scale, sz: (depth + 1) * scale,
+        rotation, color: "#B8B4A6",
+      });
+      add("villas", sceneryGeometry.box, { roughness: 0.76 }, item, {
+        x, y: height * 0.43 * scale, z, sx: width * scale, sy: height * 0.76 * scale, sz: depth * scale, rotation,
+      });
+      const upper = worldPosition(item, -width * 0.08 * scale, depth * 0.06 * scale);
+      add("villa-upper-floors", sceneryGeometry.box, { roughness: 0.72 }, item, {
+        ...upper, y: height * 0.72 * scale, sx: width * 0.72 * scale,
+        sy: height * 0.42 * scale, sz: depth * 0.72 * scale, rotation, color: "#E9E4D6",
+      });
+      add("villa-roofs", sceneryGeometry.box, { roughness: 0.38, metalness: 0.28 }, item, {
+        x, y: height * 0.84 * scale, z, sx: (width + 1.5) * scale,
+        sy: 0.32 * scale, sz: (depth + 1.5) * scale, rotation, color: "#59656A",
+      });
+      for (const floor of [0.34, 0.67]) {
+        for (const side of [-1, 1] as const) {
+          const window = worldPosition(item, side * width * 0.29 * scale, -depth * 0.5 * scale - 0.07);
+          add("villa-glass", sceneryGeometry.box, { roughness: 0.2, metalness: 0.22 }, item, {
+            ...window, y: height * floor * scale, sx: width * 0.28 * scale,
+            sy: height * 0.22 * scale, sz: 0.1, rotation, color: "#7FA8AC",
+          });
+          const windowWidth = width * 0.28 * scale;
+          const windowHeight = height * 0.22 * scale;
+          const windowZ = -depth * 0.5 * scale - 0.14;
+          const windowCenterX = side * width * 0.29 * scale;
+          const horizontalFrame = worldPosition(item, windowCenterX, windowZ);
+          for (const frameY of [
+            height * floor * scale - windowHeight * 0.52,
+            height * floor * scale + windowHeight * 0.52,
+          ]) {
+            add("villa-window-horizontal-frames", sceneryGeometry.box, { roughness: 0.48, metalness: 0.14 }, item, {
+              ...horizontalFrame, y: frameY, sx: windowWidth * 1.08,
+              sy: 0.11 * scale, sz: 0.08, rotation, color: "#F2E8D3",
+            });
+          }
+          for (const frameX of [
+            windowCenterX - windowWidth * 0.52,
+            windowCenterX + windowWidth * 0.52,
+          ]) {
+            const frame = worldPosition(item, frameX, windowZ);
+            add("villa-window-vertical-frames", sceneryGeometry.box, { roughness: 0.48, metalness: 0.14 }, item, {
+              ...frame, y: height * floor * scale, sx: 0.11 * scale,
+              sy: windowHeight * 1.08, sz: 0.08, rotation, color: "#F2E8D3",
+            });
+          }
+        }
+      }
+      const balcony = worldPosition(item, 0, -depth * 0.5 * scale - 0.52 * scale);
+      add("villa-balconies", sceneryGeometry.box, { roughness: 0.48, metalness: 0.16 }, item, {
+        ...balcony, y: height * 0.59 * scale, sx: width * 0.74 * scale,
+        sy: 0.16 * scale, sz: 1.15 * scale, rotation, color: "#D5C7AB",
+      });
+      add("villa-railings", sceneryGeometry.box, { roughness: 0.32, metalness: 0.62 }, item, {
+        ...balcony, y: height * 0.66 * scale, sx: width * 0.7 * scale,
+        sy: 0.55 * scale, sz: 0.075 * scale, rotation, color: "#738185",
+      });
+      const garage = worldPosition(item, 0, -depth * 0.5 * scale - 0.08);
+      add("villa-garage-doors", sceneryGeometry.box, { roughness: 0.42, metalness: 0.2 }, item, {
+        ...garage, y: height * 0.2 * scale, sx: width * 0.28 * scale,
+        sy: height * 0.28 * scale, sz: 0.12, rotation, color: "#53636A",
+      });
+      for (const side of [-1, 1] as const) {
+        const column = worldPosition(item, side * width * 0.37 * scale, -depth * 0.5 * scale - 0.32 * scale);
+        add("villa-columns", sceneryGeometry.cylinder, { roughness: 0.54 }, item, {
+          ...column, y: height * 0.24 * scale, sx: 0.24 * scale,
+          sy: height * 0.46 * scale, sz: 0.24 * scale, rotation, color: "#EEE6D6",
+        });
+        const hedge = worldPosition(item, side * width * 0.42 * scale, -depth * 0.5 * scale - 2.9 * scale);
+        add("villa-hedges", sceneryGeometry.box, { roughness: 0.96 }, item, {
+          ...hedge, y: 0.9 * scale, sx: width * 0.22 * scale,
+          sy: 1.8 * scale, sz: 1.3 * scale, rotation, color: side < 0 ? "#4D744E" : "#64875A",
+        });
+      }
+      const pool = worldPosition(item, width * 0.72 * scale, depth * 0.15 * scale);
+      add("villa-pool-coping", sceneryGeometry.box, { roughness: 0.34 }, item, {
+        ...pool, y: 0.12, sx: 6.3 * scale, sy: 0.2, sz: 9.2 * scale,
+        rotation, color: "#E4DDCA",
+      });
+      add("villa-pools", sceneryGeometry.box, { roughness: 0.19, metalness: 0.14 }, item, {
+        ...pool, y: 0.23, sx: 5.45 * scale, sy: 0.12, sz: 8.35 * scale,
+        rotation, color: "#72B9BD",
+      });
+      const gate = worldPosition(item, 0, -depth * 0.5 * scale - 6.1 * scale);
+      add("villa-gates", sceneryGeometry.box, { roughness: 0.38, metalness: 0.62 }, item, {
+        ...gate, y: 1.0 * scale, sx: 5.2 * scale, sy: 2.0 * scale,
+        sz: 0.12 * scale, rotation, color: "#59696C",
+      });
+      add("villa-driveways", sceneryGeometry.box, { roughness: 0.84 }, item, {
+        ...worldPosition(item, 0, -depth * 0.5 * scale - 3.4 * scale),
+        y: 0.11, sx: 4.8 * scale, sy: 0.08, sz: 5.2 * scale,
+        rotation, color: "#B9B5A7",
       });
     } else if (item.kind === "house") {
       const width = 9 + (height % 3);
@@ -713,8 +856,8 @@ function ScenicLayer({ layer, night }: { layer: ScenicLayerDefinition; night: bo
     <instancedMesh
       ref={mesh}
       args={[layer.geometry, material, layer.items.length]}
-      castShadow
-      receiveShadow
+      castShadow={false}
+      receiveShadow={false}
     />
   );
 }
@@ -1888,8 +2031,9 @@ function FollowCamera(props: DriveSceneProps) {
       target.lerp(desiredTarget, 1 - Math.exp(-delta * 8));
     }
     if (camera instanceof THREE.PerspectiveCamera) {
+      const racingFov = viewport.height > viewport.width ? 72 : 68;
       camera.fov = THREE.MathUtils.clamp(
-        (viewport.height > viewport.width ? 72 : 57) / props.photoCamera.zoom +
+        racingFov / props.photoCamera.zoom +
           speedRatio * 6 +
           (motion.nitroActive ? 7 : 0),
         35,

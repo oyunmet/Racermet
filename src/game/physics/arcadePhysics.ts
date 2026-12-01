@@ -250,6 +250,11 @@ export function stepVehicleMotion(
     : getTestTrackSurface(motion.z);
   motion.shortcutPulseSeconds = Math.max(0, motion.shortcutPulseSeconds - delta);
   motion.collisionCooldown = Math.max(0, motion.collisionCooldown - delta);
+  if (controls.throttle && motion.reverse) {
+    motion.reverse = false;
+    motion.speedMps = 0;
+    motion.lateralSpeedMps = 0;
+  }
   updateTransmission(motion, delta);
 
   const surface = SURFACE_PROFILES[motion.surface];
@@ -264,6 +269,9 @@ export function stepVehicleMotion(
   const gearRatio =
     VEHICLE_PHYSICS.gearRatios[motion.gear - 1] ?? VEHICLE_PHYSICS.gearRatios[5];
   const torque = calculateEngineTorque(motion.rpm);
+  // Forward acceleration wins if both pedals are touched together. A stale
+  // brake press must never make the accelerator keep the car in reverse.
+  const brakeHeld = controls.brake && !controls.throttle;
   const drivetrainForce =
     (torque *
       gearRatio *
@@ -272,7 +280,7 @@ export function stepVehicleMotion(
     VEHICLE_PHYSICS.wheelRadiusM;
   const engineAcceleration =
     controls.throttle &&
-    !controls.brake &&
+    !brakeHeld &&
     !motion.reverse &&
     !(track && motion.finished)
       ? (drivetrainForce / motion.tuning.massKg) *
@@ -319,7 +327,7 @@ export function stepVehicleMotion(
         VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier;
     }
   }
-  if (controls.brake) {
+  if (brakeHeld) {
     if (!motion.reverse && motion.speedMps > 0.5) {
       longitudinalAcceleration -=
         VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier;
@@ -333,7 +341,7 @@ export function stepVehicleMotion(
     longitudinalAcceleration =
       -VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier;
   }
-  if (motion.reverse && !controls.brake) {
+  if (motion.reverse && !brakeHeld) {
     longitudinalAcceleration =
       (controls.throttle
         ? -VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier

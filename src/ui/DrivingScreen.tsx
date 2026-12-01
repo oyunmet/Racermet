@@ -788,7 +788,10 @@ export function DrivingScreen() {
       const control = keyMap[key];
       if (!control) return;
       event.preventDefault();
-      if (controlsActiveRef.current) controlsRef.current[control] = pressed;
+      if (!controlsActiveRef.current) return;
+      if (pressed && control === "throttle") controlsRef.current.brake = false;
+      if (pressed && control === "brake") controlsRef.current.throttle = false;
+      controlsRef.current[control] = pressed;
     };
     const down = (event: KeyboardEvent) => setKey(event, true);
     const up = (event: KeyboardEvent) => setKey(event, false);
@@ -815,6 +818,8 @@ export function DrivingScreen() {
 
   const setButton = (button: DriveButton, pressed: boolean) => {
     if (!controlsActiveRef.current) return;
+    if (pressed && button === "throttle") controlsRef.current.brake = false;
+    if (pressed && button === "brake") controlsRef.current.throttle = false;
     controlsRef.current[button] = pressed;
   };
   const setSteering = (value: number) => {
@@ -1381,24 +1386,32 @@ function ControlButton({
   compact?: boolean;
   dense?: boolean;
 }) {
+  const pedal = label === "GAZ" || label === "FREN";
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint="Basılı tutarak sürüş kontrolünü kullan"
       onPress={() => {}}
       onPressIn={() => onChange(true)}
       onPressOut={() => onChange(false)}
       style={({ pressed }) => [
         styles.controlButton,
         dense && styles.controlButtonDense,
-        primary && styles.gasButton,
-        dense && primary && styles.gasButtonDense,
-        secondary && styles.brakeButton,
-        dense && secondary && styles.brakeButtonDense,
+        primary && (label === "GAZ" ? styles.gasButton : styles.nitroButton),
+        dense && primary && label === "GAZ" && styles.gasButtonDense,
+        secondary && (label === "FREN" ? styles.brakeButton : styles.utilityButton),
+        dense && secondary && label === "FREN" && styles.brakeButtonDense,
         compact && styles.compactButton,
         pressed && styles.controlPressed,
       ]}
     >
+      <View pointerEvents="none" style={styles.controlButtonContent}>
+        {pedal && (
+          <Text style={[styles.controlGlyph, label === "GAZ" ? styles.gasText : styles.brakeText]}>
+            {label === "GAZ" ? "▲" : "■"}
+          </Text>
+        )}
         <Text
           pointerEvents="none"
         style={[
@@ -1410,6 +1423,7 @@ function ControlButton({
       >
         {label}
       </Text>
+      </View>
     </Pressable>
   );
 }
@@ -1424,7 +1438,7 @@ function SteeringJoystick({
   const [steering, setSteering] = useState(0);
   const onChangeRef = useRef(onChange);
   const activeTouchIdRef = useRef<number | null>(null);
-  const activeMousePointerIdRef = useRef<number | null>(null);
+  const activePointerIdRef = useRef<number | null>(null);
   onChangeRef.current = onChange;
   const updateSteering = (value: number) => {
     const next = clamp(value, -1, 1);
@@ -1435,6 +1449,21 @@ function SteeringJoystick({
     const width = compact ? 116 : 126;
     updateSteering((locationX - width / 2) / 42);
   };
+  const localXForInput = (
+    localX: number | undefined,
+    clientX: number | undefined,
+    target: unknown,
+  ) => {
+    // React Native Web touch objects may omit locationX; resolve browser coordinates from the element bounds.
+    let resolvedX = localX;
+    if ((!Number.isFinite(resolvedX) || resolvedX === undefined) && clientX !== undefined) {
+      const element = target as { getBoundingClientRect?: () => { left: number } } | null;
+      const bounds = element?.getBoundingClientRect?.();
+      if (bounds) resolvedX = clientX - bounds.left;
+    }
+    const width = compact ? 116 : 126;
+    steeringFromX(Number.isFinite(resolvedX) ? resolvedX! : width / 2);
+  };
 
   return (
     <View
@@ -1442,55 +1471,75 @@ function SteeringJoystick({
       accessibilityRole="adjustable"
       accessibilityLabel="Direksiyon joystick'i"
       style={[styles.joystick, compact && styles.joystickCompact]}
-      onTouchStart={(event) => {
+      onTouchStart={Platform.OS === "web" ? undefined : (event) => {
         if (activeTouchIdRef.current !== null) return;
-        const touch = event.nativeEvent.changedTouches[0];
+        const touch = event.nativeEvent.changedTouches[0] as unknown as
+          | { identifier: number; locationX?: number; clientX?: number }
+          | undefined;
         if (!touch) return;
         activeTouchIdRef.current = touch.identifier;
-        steeringFromX(touch.locationX);
+        localXForInput(touch.locationX, touch.clientX, event.currentTarget);
       }}
-      onTouchMove={(event) => {
+      onTouchMove={Platform.OS === "web" ? undefined : (event) => {
         const activeTouchId = activeTouchIdRef.current;
         if (activeTouchId === null) return;
-        const touch = event.nativeEvent.touches.find(
-          (entry) => entry.identifier === activeTouchId,
-        );
-        if (touch) steeringFromX(touch.locationX);
+        const touches = event.nativeEvent.touches as unknown as Array<{
+          identifier: number;
+          locationX?: number;
+          clientX?: number;
+        }>;
+        const touch = touches.find((entry) => entry.identifier === activeTouchId);
+        if (touch) localXForInput(touch.locationX, touch.clientX, event.currentTarget);
       }}
-      onTouchEnd={(event) => {
+      onTouchEnd={Platform.OS === "web" ? undefined : (event) => {
         const activeTouchId = activeTouchIdRef.current;
+        const changedTouches = event.nativeEvent.changedTouches as unknown as Array<{
+          identifier: number;
+        }>;
         if (
           activeTouchId !== null &&
-          event.nativeEvent.changedTouches.some(
-            (entry) => entry.identifier === activeTouchId,
-          )
+          changedTouches.some((entry) => entry.identifier === activeTouchId)
         ) {
           activeTouchIdRef.current = null;
           updateSteering(0);
         }
       }}
-      onTouchCancel={() => {
+      onTouchCancel={Platform.OS === "web" ? undefined : () => {
         activeTouchIdRef.current = null;
         updateSteering(0);
       }}
-      onPointerDown={(event) => {
-        if (event.nativeEvent.pointerType !== "mouse") return;
-        activeMousePointerIdRef.current = event.nativeEvent.pointerId;
-        steeringFromX(event.nativeEvent.offsetX);
-      }}
-      onPointerMove={(event) => {
-        if (activeMousePointerIdRef.current !== event.nativeEvent.pointerId) return;
-        steeringFromX(event.nativeEvent.offsetX);
-      }}
-      onPointerUp={(event) => {
-        if (activeMousePointerIdRef.current !== event.nativeEvent.pointerId) return;
-        activeMousePointerIdRef.current = null;
+      onPointerDown={Platform.OS === "web" ? (event) => {
+        if (activePointerIdRef.current !== null) return;
+        const pointer = event.nativeEvent as typeof event.nativeEvent & {
+          offsetX?: number;
+          locationX?: number;
+          clientX?: number;
+        };
+        activePointerIdRef.current = pointer.pointerId;
+        const target = event.currentTarget as unknown as {
+          setPointerCapture?: (pointerId: number) => void;
+        };
+        target.setPointerCapture?.(pointer.pointerId);
+        localXForInput(pointer.offsetX ?? pointer.locationX, pointer.clientX, event.currentTarget);
+      } : undefined}
+      onPointerMove={Platform.OS === "web" ? (event) => {
+        if (activePointerIdRef.current !== event.nativeEvent.pointerId) return;
+        const pointer = event.nativeEvent as typeof event.nativeEvent & {
+          offsetX?: number;
+          locationX?: number;
+          clientX?: number;
+        };
+        localXForInput(pointer.offsetX ?? pointer.locationX, pointer.clientX, event.currentTarget);
+      } : undefined}
+      onPointerUp={Platform.OS === "web" ? (event) => {
+        if (activePointerIdRef.current !== event.nativeEvent.pointerId) return;
+        activePointerIdRef.current = null;
         updateSteering(0);
-      }}
-      onPointerCancel={() => {
-        activeMousePointerIdRef.current = null;
+      } : undefined}
+      onPointerCancel={Platform.OS === "web" ? () => {
+        activePointerIdRef.current = null;
         updateSteering(0);
-      }}
+      } : undefined}
     >
       <View pointerEvents="none" style={styles.joystickRing}>
         <View style={styles.joystickCenterLine} />
@@ -1544,8 +1593,8 @@ const styles = StyleSheet.create({
   },
   menuButton: {
     alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.94)",
-    borderColor: "#E3D8C2",
+    backgroundColor: "rgba(13, 25, 34, 0.86)",
+    borderColor: "rgba(255, 255, 255, 0.28)",
     borderRadius: 15,
     borderWidth: 1,
     flexDirection: "row",
@@ -1559,20 +1608,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   backArrow: {
-    color: palette.goldLight,
+    color: "#E7C77C",
     fontSize: 25,
     lineHeight: 27,
   },
   menuButtonText: {
-    color: palette.cream,
+    color: "#F2F5F4",
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1.4,
   },
   trackChip: {
     alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.94)",
-    borderColor: "#E3D8C2",
+    backgroundColor: "rgba(13, 25, 34, 0.82)",
+    borderColor: "rgba(255, 255, 255, 0.24)",
     borderRadius: 15,
     borderWidth: 1,
     flexDirection: "row",
@@ -1595,7 +1644,7 @@ const styles = StyleSheet.create({
     width: 7,
   },
   trackTitle: {
-    color: palette.cream,
+    color: "#F2F5F4",
     fontSize: 9,
     fontWeight: "800",
     letterSpacing: 1.3,
@@ -1606,7 +1655,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.55,
   },
   trackSubtitle: {
-    color: palette.gold,
+    color: "#E7C77C",
     fontSize: 8,
     fontWeight: "700",
     letterSpacing: 1.6,
@@ -1618,7 +1667,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   trackConditions: {
-    color: palette.goldLight,
+    color: "#C6D1D1",
     fontSize: 7,
     fontWeight: "800",
     letterSpacing: 0.8,
@@ -1631,8 +1680,8 @@ const styles = StyleSheet.create({
   },
   cameraButton: {
     alignItems: "flex-end",
-    backgroundColor: "rgba(255, 255, 255, 0.94)",
-    borderColor: "#E3D8C2",
+    backgroundColor: "rgba(13, 25, 34, 0.86)",
+    borderColor: "rgba(255, 255, 255, 0.28)",
     borderRadius: 15,
     borderWidth: 1,
     minHeight: 45,
@@ -1646,13 +1695,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   cameraCaption: {
-    color: palette.muted,
+    color: "#B6C4C6",
     fontSize: 7,
     fontWeight: "800",
     letterSpacing: 1.4,
   },
   cameraName: {
-    color: palette.goldLight,
+    color: "#E7C77C",
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1.2,
@@ -1660,8 +1709,8 @@ const styles = StyleSheet.create({
   },
   pauseButton: {
     alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.94)",
-    borderColor: "#E3D8C2",
+    backgroundColor: "rgba(13, 25, 34, 0.86)",
+    borderColor: "rgba(255, 255, 255, 0.28)",
     borderRadius: 14,
     borderWidth: 1,
     flexDirection: "row",
@@ -1675,20 +1724,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   pauseSymbol: {
-    color: palette.goldLight,
+    color: "#E7C77C",
     fontSize: 14,
     fontWeight: "900",
   },
   pauseText: {
-    color: palette.cream,
+    color: "#F2F5F4",
     fontSize: 7,
     fontWeight: "800",
     letterSpacing: 0.8,
   },
   speedPanel: {
     alignSelf: "flex-start",
-    backgroundColor: "rgba(255, 255, 255, 0.92)",
-    borderColor: "#E3D8C2",
+    backgroundColor: "rgba(10, 22, 31, 0.84)",
+    borderColor: "rgba(255, 255, 255, 0.24)",
     borderRadius: 17,
     borderWidth: 1,
     elevation: 5,
@@ -1712,7 +1761,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   speedLabel: {
-    color: palette.muted,
+    color: "#B6C4C6",
     fontSize: 8,
     fontWeight: "800",
     letterSpacing: 2,
@@ -1724,20 +1773,20 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   speedValue: {
-    color: palette.cream,
+    color: "#F4F7F5",
     fontSize: 33,
     fontVariant: ["tabular-nums"],
     fontWeight: "800",
     letterSpacing: -1,
   },
   speedUnit: {
-    color: palette.gold,
+    color: "#E7C77C",
     fontSize: 8,
     fontWeight: "800",
     letterSpacing: 1,
   },
   speedTrack: {
-    backgroundColor: "#E8E3D9",
+    backgroundColor: "rgba(230, 241, 240, 0.22)",
     borderRadius: 3,
     height: 4,
     marginTop: 4,
@@ -1745,7 +1794,7 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   speedFill: {
-    backgroundColor: palette.red,
+    backgroundColor: "#52D3A9",
     borderRadius: 3,
     height: "100%",
   },
@@ -1756,7 +1805,7 @@ const styles = StyleSheet.create({
     marginTop: 7,
   },
   engineText: {
-    color: "#53616B",
+    color: "#D2DDDC",
     fontSize: 8,
     fontVariant: ["tabular-nums"],
     fontWeight: "800",
@@ -1769,19 +1818,19 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   nitroLabel: {
-    color: palette.goldLight,
+    color: "#E7C77C",
     fontSize: 7,
     fontWeight: "800",
     letterSpacing: 1.1,
   },
   nitroPercent: {
-    color: palette.cream,
+    color: "#F4F7F5",
     fontSize: 7,
     fontVariant: ["tabular-nums"],
     fontWeight: "800",
   },
   nitroTrack: {
-    backgroundColor: "#E8E3D9",
+    backgroundColor: "rgba(230, 241, 240, 0.22)",
     borderRadius: 3,
     height: 4,
     marginTop: 4,
@@ -1792,7 +1841,7 @@ const styles = StyleSheet.create({
     height: "100%",
   },
   damageText: {
-    color: "#53616B",
+    color: "#B6C4C6",
     fontSize: 7,
     fontWeight: "800",
     letterSpacing: 1,
@@ -1813,8 +1862,8 @@ const styles = StyleSheet.create({
     width: "48%",
   },
   headerAction: {
-    backgroundColor: "rgba(255, 255, 255, 0.94)",
-    borderColor: "#E3D8C2",
+    backgroundColor: "rgba(13, 25, 34, 0.86)",
+    borderColor: "rgba(255, 255, 255, 0.28)",
     borderRadius: 12,
     borderWidth: 1,
     height: 45,
@@ -1828,15 +1877,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
   },
   headerActionText: {
-    color: palette.goldLight,
+    color: "#E7C77C",
     fontSize: 7,
     fontWeight: "900",
     letterSpacing: 0.8,
     textAlign: "center",
   },
   modeChip: {
-    backgroundColor: "rgba(255, 255, 255, 0.94)",
-    borderColor: "#E3D8C2",
+    backgroundColor: "rgba(10, 22, 31, 0.84)",
+    borderColor: "rgba(255, 255, 255, 0.24)",
     borderRadius: 13,
     borderWidth: 1,
     maxWidth: 230,
@@ -1850,21 +1899,21 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   modeChipTitle: {
-    color: palette.gold,
+    color: "#E7C77C",
     fontSize: 8,
     fontWeight: "900",
     letterSpacing: 1,
   },
   modeChipObjective: {
-    color: palette.cream,
+    color: "#EAF0EE",
     fontSize: 8,
     fontVariant: ["tabular-nums"],
     fontWeight: "700",
     marginTop: 3,
   },
   racePanel: {
-    backgroundColor: "rgba(255, 255, 255, 0.94)",
-    borderColor: "#E3D8C2",
+    backgroundColor: "rgba(10, 22, 31, 0.84)",
+    borderColor: "rgba(255, 255, 255, 0.24)",
     borderRadius: 16,
     borderWidth: 1,
     minWidth: 178,
@@ -1883,24 +1932,24 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   raceLabel: {
-    color: palette.gold,
+    color: "#E7C77C",
     fontSize: 8,
     fontWeight: "900",
     letterSpacing: 1.5,
   },
   raceLap: {
-    color: palette.cream,
+    color: "#F4F7F5",
     fontSize: 15,
     fontVariant: ["tabular-nums"],
     fontWeight: "900",
   },
   raceLapTotal: {
-    color: palette.muted,
+    color: "#B6C4C6",
     fontSize: 9,
     fontWeight: "700",
   },
   raceDivider: {
-    backgroundColor: "#E9DFC9",
+    backgroundColor: "rgba(230, 241, 240, 0.18)",
     height: 1,
     marginVertical: 5,
   },
@@ -1911,19 +1960,19 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   raceMetaLabel: {
-    color: palette.muted,
+    color: "#B6C4C6",
     fontSize: 7,
     fontWeight: "800",
     letterSpacing: 1,
   },
   raceTime: {
-    color: palette.cream,
+    color: "#F4F7F5",
     fontSize: 9,
     fontVariant: ["tabular-nums"],
     fontWeight: "800",
   },
   checkpointText: {
-    color: palette.goldLight,
+    color: "#E7C77C",
     fontSize: 7,
     fontWeight: "800",
     letterSpacing: 1.1,
@@ -2199,44 +2248,53 @@ const styles = StyleSheet.create({
   },
   controlButton: {
     alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.93)",
-    borderColor: "#D9CBAF",
-    borderRadius: 20,
-    borderWidth: 1,
+    backgroundColor: "rgba(13, 25, 34, 0.9)",
+    borderColor: "rgba(245, 248, 246, 0.6)",
+    borderRadius: 18,
+    borderWidth: 2,
     elevation: 5,
-    height: 62,
+    height: 66,
     justifyContent: "center",
-    minWidth: 68,
+    minWidth: 76,
     paddingHorizontal: 14,
-    shadowColor: "#403320",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.14,
-    shadowRadius: 9,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.32,
+    shadowRadius: 8,
   },
   controlButtonDense: {
-    borderRadius: 14,
+    borderRadius: 16,
     height: 54,
-    minWidth: 56,
+    minWidth: 60,
     paddingHorizontal: 10,
   },
   gasButton: {
-    backgroundColor: palette.red,
-    borderColor: "#E05D50",
-    height: 76,
+    backgroundColor: "#168B6B",
+    borderColor: "#79E7C0",
+    height: 78,
     minWidth: 88,
   },
   gasButtonDense: {
-    height: 62,
-    minWidth: 64,
+    height: 68,
+    minWidth: 72,
+  },
+  nitroButton: {
+    backgroundColor: palette.red,
+    borderColor: "#F07D72",
   },
   brakeButton: {
-    backgroundColor: "rgba(255, 255, 255, 0.97)",
-    height: 62,
-    minWidth: 76,
+    backgroundColor: "#B9403B",
+    borderColor: "#F28A7F",
+    height: 68,
+    minWidth: 72,
   },
   brakeButtonDense: {
-    height: 54,
-    minWidth: 58,
+    height: 64,
+    minWidth: 68,
+  },
+  utilityButton: {
+    backgroundColor: "rgba(13, 25, 34, 0.9)",
+    borderColor: "rgba(255, 255, 255, 0.44)",
   },
   compactButton: {
     borderRadius: 11,
@@ -2249,23 +2307,33 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   controlPressed: {
-    opacity: 0.68,
-    transform: [{ scale: 0.96 }],
+    borderColor: "#FFF4D6",
+    elevation: 1,
+    opacity: 0.88,
+    shadowOpacity: 0.12,
+    transform: [{ scale: 0.94 }, { translateY: 2 }],
+  },
+  controlButtonContent: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+  },
+  controlGlyph: {
+    fontSize: 13,
+    fontWeight: "900",
+    lineHeight: 15,
   },
   controlText: {
-    color: palette.cream,
-    fontSize: 21,
-    fontWeight: "800",
+    color: "#F2F5F4",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 1.1,
   },
   gasText: {
-    color: "#FFF3DC",
-    fontSize: 12,
-    letterSpacing: 1.4,
+    color: "#E7FFF5",
   },
   brakeText: {
-    color: "#36434C",
-    fontSize: 10,
-    letterSpacing: 1.2,
+    color: "#FFF0ED",
   },
   pressed: {
     opacity: 0.72,

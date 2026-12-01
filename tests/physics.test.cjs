@@ -41,6 +41,41 @@ test("throttle accelerates and braking reduces speed", () => {
   assert.ok(motion.speedMps >= 0);
 });
 
+test("forward throttle takes priority over a lingering brake input", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const motion = createInitialTrackMotion({}, track);
+  const controls = createDriveControls();
+  const startingDistance = motion.distanceAlongTrack;
+  controls.throttle = true;
+  controls.brake = true;
+
+  for (let index = 0; index < 120; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60, track);
+  }
+
+  assert.equal(motion.reverse, false);
+  assert.ok(motion.speedMps > 0);
+  assert.ok(motion.distanceAlongTrack > startingDistance);
+});
+
+test("accelerator cancels reverse and starts the car forward", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const motion = createInitialTrackMotion({}, track);
+  const controls = createDriveControls();
+  const startingDistance = motion.distanceAlongTrack;
+  motion.reverse = true;
+  motion.speedMps = 8;
+  controls.throttle = true;
+
+  for (let index = 0; index < 120; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60, track);
+  }
+
+  assert.equal(motion.reverse, false);
+  assert.ok(motion.speedMps > 0);
+  assert.ok(motion.distanceAlongTrack > startingDistance);
+});
+
 test("throttle moves the player forward along the selected track", () => {
   const track = ISTANBUL_BOGAZ_GECESI;
   const motion = createInitialTrackMotion({}, track);

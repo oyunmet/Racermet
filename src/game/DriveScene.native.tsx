@@ -623,7 +623,7 @@ function RegionalScenery({
   const city = region.theme === "istanbul" || region.theme === "ankara";
   const landmarks = useMemo(
     () => {
-      const count = city ? 40 : 16;
+      const count = city ? 96 : 16;
       return Array.from({ length: count }, (_, index) => {
         const point = sampleTrackAtDistance(
           track,
@@ -631,15 +631,18 @@ function RegionalScenery({
         );
         const side = index % 2 === 0 ? -1 : 1;
         const kind = city
-          ? index % 11 === 0
+          ? index % 19 === 0
             ? "park"
-            : index % 4 === 0
+            : index % 5 === 0
               ? "tree"
-              : index % 6 === 0
-                ? "house"
-                : "city"
+              : index % 7 === 0
+                ? "villa"
+                : index % 11 === 0
+                  ? "house"
+                  : "city"
           : "landmark";
-        const roadsideDistance = track.roadWidth / 2 + 12 + (index % 3) * 5;
+        const roadsideDistance =
+          track.roadWidth / 2 + (city ? 8 + (index % 3) * 2 : 12 + (index % 3) * 5);
         const offset =
           side * (roadsideDistance + (kind === "park" ? 6 : 0));
         return {
@@ -707,6 +710,77 @@ function RegionalScenery({
                 </mesh>
               ))}
             </>
+          ) : landmark.kind === "villa" ? (
+            <group>
+              <mesh position={[0, 0.08, 0]} receiveShadow>
+                <boxGeometry args={[25, 0.16, 24]} />
+                <meshStandardMaterial color="#52764E" roughness={0.98} />
+              </mesh>
+              <mesh position={[0, 0.35, 0]} castShadow>
+                <boxGeometry args={[15.5, 0.5, 12.8]} />
+                <meshStandardMaterial color="#C7C0AF" roughness={0.78} />
+              </mesh>
+              <mesh position={[0, 3.9, 0]} castShadow>
+                <boxGeometry args={[14, 7, 11.5]} />
+                <meshStandardMaterial color="#E9E2D2" roughness={0.76} />
+              </mesh>
+              <mesh position={[-0.9, 8.1, 0.4]} castShadow>
+                <boxGeometry args={[10.5, 3.5, 8.4]} />
+                <meshStandardMaterial color="#D4D1C7" roughness={0.7} />
+              </mesh>
+              <mesh position={[0, 10.05, 0.1]}>
+                <boxGeometry args={[16.2, 0.34, 13.5]} />
+                <meshStandardMaterial color="#58666A" metalness={0.3} roughness={0.4} />
+              </mesh>
+              {[-1, 1].map((side) => (
+                <group key={side}>
+                  <mesh position={[side * 3.7, 4.05, -5.86]}>
+                    <boxGeometry args={[3.5, 2.9, 0.1]} />
+                    <meshStandardMaterial color="#75A8AE" metalness={0.2} roughness={0.2} />
+                  </mesh>
+                  <mesh position={[side * 2.7 - 0.9, 8.1, -3.86]}>
+                    <boxGeometry args={[2.6, 1.65, 0.1]} />
+                    <meshStandardMaterial color="#79AEB3" metalness={0.18} roughness={0.22} />
+                  </mesh>
+                  <mesh position={[side * 4.6, 5.55, -6.3]}>
+                    <boxGeometry args={[0.2, 3.5, 0.2]} />
+                    <meshStandardMaterial color="#F2E9D8" roughness={0.6} />
+                  </mesh>
+                  <mesh position={[side * 5.5, 1.25, -8.2]}>
+                    <boxGeometry args={[5.8, 2.3, 0.24]} />
+                    <meshStandardMaterial color="#52646A" metalness={0.35} roughness={0.42} />
+                  </mesh>
+                  <mesh position={[side * 9, 0.95, -7.5]}>
+                    <sphereGeometry args={[1.7, 10, 8]} />
+                    <meshStandardMaterial color={side < 0 ? "#4A754C" : "#668A56"} roughness={0.94} />
+                  </mesh>
+                </group>
+              ))}
+              <mesh position={[0, 6.2, -6.35]}>
+                <boxGeometry args={[8.4, 0.18, 1.2]} />
+                <meshStandardMaterial color="#D1C4A7" roughness={0.55} />
+              </mesh>
+              <mesh position={[0, 6.75, -6.84]}>
+                <boxGeometry args={[8.2, 0.58, 0.1]} />
+                <meshStandardMaterial color="#727F7F" metalness={0.6} roughness={0.36} />
+              </mesh>
+              <mesh position={[0, 1.65, -5.9]}>
+                <boxGeometry args={[4.1, 2.6, 0.16]} />
+                <meshStandardMaterial color="#46565D" metalness={0.24} roughness={0.48} />
+              </mesh>
+              <mesh position={[9.6, 0.18, 1.5]}>
+                <boxGeometry args={[6.3, 0.16, 10]} />
+                <meshStandardMaterial color="#E2D9C7" roughness={0.42} />
+              </mesh>
+              <mesh position={[9.6, 0.25, 1.5]}>
+                <boxGeometry args={[5.6, 0.12, 9.2]} />
+                <meshStandardMaterial color="#68B5BC" metalness={0.16} roughness={0.18} />
+              </mesh>
+              <mesh position={[0, 1.1, -10.8]}>
+                <boxGeometry args={[7.2, 2.1, 0.16]} />
+                <meshStandardMaterial color="#59696B" metalness={0.6} roughness={0.4} />
+              </mesh>
+            </group>
           ) : landmark.kind === "house" ? (
             <>
               <mesh position={[0, 2.65, 0]} castShadow>
