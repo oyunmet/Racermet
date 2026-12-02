@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-12-01 (Europe/Istanbul)
-Genel durum: Aşama 14/14 tamamlandı – 3B yol çevresi ve kamera akıcılığı güçlendirildi
+Son güncelleme: 2026-12-02 (Europe/Istanbul)
+Genel durum: Aşama 14/14 tamamlandı – performans kalite altyapısı eklendi ve doğrulandı
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -21,10 +21,11 @@ Genel durum: Aşama 14/14 tamamlandı – 3B yol çevresi ve kamera akıcılığ
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 23 regresyon testi; özel GLB araç, 3B web sahnesi ve Expo/Android/web paketleri doğrulandı |
 
 ## Şu An Yapılan
-Web ve native sürüş sahnelerinde çevre nesneleri sıklaştırıldı. İstanbul rotasına cephe pencereli şehir blokları, kapı ve pencereli evler, yürüyüş yolu ve bankları olan küçük parklar, daha doğal taçlı ağaçlar eklendi. Her iki sürüş kamerasının hedefi yumuşatıldı; native kamerada hız ve nitroya göre görüş açısı da genişliyor. Web önizlemesi, Android paketi, TypeScript ve 34 regresyon testi doğrulandı.
+İstek notundaki performans temeli web ve native sürüş sahnelerinde tamamlandı: otomatik/düşük/orta/yüksek kalite, 40 FPS altında otomatik kalite düşürme, sınırlı piksel oranı ve gölgeler, instanced çevre çizimi, mesafe kısma/sis ve 60 Hz sabit fizik adımı. 41/41 regresyon testi, TypeScript, Expo sürüm kontrolü, web/Android paketleri ve Replit önizlemesi doğrulandı. Orta seviye gerçek telefonda FPS ve dokunmatik davranış testi henüz yapılamadı.
 
 ## Sıradaki Adım
-1. Yeni 3B çevreyi ve kamera takibini gerçek telefonda doğrula; bu ortamda fiziksel cihaz testi yapılamadı.
+1. Replit GitHub bağlantısını yeniden kurup yerel ilerleme kaydını uzak depoya gönder; push denemesi bağlantı kopukluğu nedeniyle reddedildi.
+2. Otomatik kalite ayarının 40 FPS düşürme davranışını, 3B sahneyi ve mobil dokunmatik/eğim kontrollerini gerçek telefonda doğrula; bu ortamda fiziksel cihaz testi yapılamadı.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -110,6 +111,7 @@ Web ve native sürüş sahnelerinde çevre nesneleri sıklaştırıldı. İstanb
 - Replit web sürüşünde 2B SVG yerine gerçek 3B WebGL sahnesi kullanılıyor; gerçek pist fiziği, AI rakipler, trafik, yağış/kar parçacıkları, bölgesel çevre ve kamera aynı yarış kayıtlarına bağlı.
 - TULPAR için harici model kullanmadan 26 birleştirilmiş PBR mesh, 9 materyal ve tekerlek pivotları içeren GLB üretildi; Python kaynak oluşturucusu ve varlık doğrulama testi eklendi.
 - Web sahnesi performansı için çevre nesneleri ve rakip araçlar instanced mesh ile çiziliyor; çizim ölçeği düşük kare hızında adaptif olarak düşüyor.
+- Web/native performans ayarlarında otomatik ve elle seçilen düşük/orta/yüksek kalite, 40 FPS altında otomatik kademe düşürme, en fazla 2x piksel oranı, sınırlı gölge haritaları, mesafe sis/kısması ve sabit 60 Hz simülasyon bulunuyor. 41/41 test, strict TypeScript, Expo uyumluluğu ve web/Android dışa aktarımları geçti.
 - Kullanıcı geri bildirimi sonrası İstanbul başlangıç koşulları gündüze alındı, prosedürel bina yüzeyi ve ufuk düzenlendi, mobil ana/kariyer/sürüş ekranları yeniden akıtıldı; geri sayımda sürüş kontrollerinin kilitli olduğu açıkça belirtiliyor. 23 regresyon testi ve TypeScript kontrolü geçti.
 - İstanbul ve Ankara sürüş sahnelerinde yol kenarı şehir dokusu yoğunlaştırıldı; İstanbul'da pencereli cepheler, evler ve banklı yürüyüş yolları olan parklar, doğal taçlı ağaçlar çiziliyor. Native sürüş sahnesinde de şehir çevresi 40 bölgesel nesneyle dolduruldu.
 - Web ve native takip kameralarında bakış hedefi yumuşatıldı; native görüş açısı hız ve nitroya göre genişliyor.
@@ -120,7 +122,7 @@ Web ve native sürüş sahnelerinde çevre nesneleri sıklaştırıldı. İstanb
 - Mobil web joystick ve pedalların gerçek iPhone Safari dokunma davranışı fiziksel cihazda henüz doğrulanmadı.
 - Native fotoğraf kaydı, GL sahne yakalama izinleri ve ses oynatımı gerçek cihazda doğrulanmadı.
 - WebGL sahnesi tarayıcı önizlemesinde görüntülendi; WebGL desteklemeyen eski tarayıcılarda sahne çalışmaz.
-- Uygulama içi grafik kalite, haptik, özel kontrol hassasiyeti/ölü bölge, renk körlüğü paleti, büyük yazı anahtarı ve dil seçimi henüz yok; README'de sınırlar açıkça belgelenmiştir.
+- Grafik kalite seçimi otomatik/düşük/orta/yüksek olarak mevcut; orta seviye telefonda gerçek FPS davranışı henüz ölçülmedi. Haptik, özel kontrol hassasiyeti/ölü bölge, renk körlüğü paleti, büyük yazı anahtarı ve dil seçimi henüz yok; README'de sınırlar açıkça belgelenmiştir.
 - Diyanet'in tarih tablosu Bayram etkinlikleri için 2026–2030 aralığında tanımlı; 2030 sonrasının tarihleri eklenmedi.
 
 ## Mimari Kararlar
@@ -151,6 +153,7 @@ Web ve native sürüş sahnelerinde çevre nesneleri sıklaştırıldı. İstanb
 | `src/game/GameScene.web.tsx` | Web önizlemesi için güvenli sahne |
 | `src/game/DriveScene.native.tsx` | Prosedürel araç ve native test pisti |
 | `src/game/DriveScene.web.tsx` | Etkileşimli web sürüş fallback'i |
+| `src/game/performanceQuality.ts` | Otomatik grafik kalite kademeleri ve performans profilleri |
 | `src/game/track/splineTrack.ts` | Kapalı spline, pist örnekleme, yüzey ve bariyer sınırları |
 | `src/game/track/istanbulBogazGecesi.ts` | İstanbul rotası, kontrol noktaları ve yüzey/rampa tanımı |
 | `src/data/regions.ts` | Sekiz bölge profili ve 16 rota kataloğu |
@@ -232,3 +235,5 @@ Web ve native sürüş sahnelerinde çevre nesneleri sıklaştırıldı. İstanb
 - 2026-11-30 – Direksiyon girdisi yumuşatıldı ve hız arttıkça tekerlek açısı azaltıldı; 0–100 km/sa hızlanma, 200+ km/sa azami hız, %35 nitro rezervi, geri vites, 32/32 regresyon testi, strict TypeScript, web dışa aktarımı ve iki yarış ekranı görüntüsü doğrulandı.
 - 2026-11-30 – Mobil direksiyon butonları analog joystick ile değiştirildi; gaz/fren etkileşimi ve HUD çakışmaları düzeltildi, İstanbul'da yol kenarı ev/ağaç/şehir yoğunluğu artırıldı; TypeScript ve 34/34 test geçti, Replit web önizlemesi açıldı.
 - 2026-12-01 – Şehir rotalarına pencereli cepheler, evler, küçük parklar ve daha doğal ağaçlar eklendi; web/native kamera takibi yumuşatıldı. TypeScript, 34/34 test, Android dışa aktarımı ve web önizlemesi geçti.
+- 2026-12-02 – İstek notundaki performans temeli doğrulandı; otomatik kalite kademeleri ve 40 FPS eşiği, sabit adım fiziği ve sahne optimizasyonlarıyla birlikte 41/41 test, strict TypeScript, Expo uyumluluğu, web/Android dışa aktarımları ve çalışan Replit önizlemesi kontrol edildi. Gerçek telefon FPS testi bekliyor.
+- 2026-12-02 – GitHub push ön kontrolü, Replit GitHub bağlantısı kopuk olduğu için reddedildi; yerel ilerleme kaydı hazır, uzak depoya gönderim bağlantı yenilendikten sonra tamamlanmalı.
