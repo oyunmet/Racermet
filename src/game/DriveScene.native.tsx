@@ -12,6 +12,7 @@ import { getRegionSky, getWeather } from "./track/environment";
 import { sampleTrackAtDistance, type SplineTrack } from "./track/splineTrack";
 import { createPixelTextGeometry } from "./track/textGeometry";
 import { createRaceNumberGeometry } from "./track/numberGeometry";
+import { SpeedLines } from "./SpeedLines";
 import {
   getVehicleForwardVector,
   getVehicleModelYaw,
@@ -448,6 +449,54 @@ function TulparPrototype(props: DriveSceneProps) {
         <boxGeometry args={[1.58, 0.09, 0.2]} />
         <meshStandardMaterial color={vehicle.color} metalness={0.56} roughness={0.28} />
       </mesh>
+      <NativeNitroFlame motionRef={motionRef} />
+    </group>
+  );
+}
+
+function NativeNitroFlame({
+  motionRef,
+}: Pick<DriveSceneProps, "motionRef">) {
+  const flame = useRef<THREE.Group>(null);
+  const clock = useRef(0);
+
+  useFrame((_, delta) => {
+    if (!flame.current) return;
+    const active = motionRef.current.nitroActive;
+    flame.current.visible = active;
+    if (!active) return;
+    clock.current += delta * 24;
+    flame.current.scale.set(1, 1, 0.86 + Math.sin(clock.current) * 0.14);
+  });
+
+  return (
+    <group ref={flame} position={[0, 0.32, 1.92]} visible={false}>
+      {[-0.42, 0.42].map((side) => (
+        <group key={side} position={[side, 0, 0]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <coneGeometry args={[0.17, 0.95, 8]} />
+            <meshBasicMaterial
+              color="#FF7A32"
+              transparent
+              opacity={0.78}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <coneGeometry args={[0.075, 0.63, 7]} />
+            <meshBasicMaterial
+              color="#BDF8FF"
+              transparent
+              opacity={0.94}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
@@ -1657,6 +1706,7 @@ function SceneContents(props: DriveSceneProps) {
         tier={props.graphicsQualityTier}
         onTierChange={props.onGraphicsQualityChange}
       />
+      <NativeVehicleStudioEnvironment />
       <color attach="background" args={[skyColor]} />
       <fog
         attach="fog"
@@ -1700,6 +1750,7 @@ function SceneContents(props: DriveSceneProps) {
       <TimeTrialGhost modeRuntimeRef={props.modeRuntimeRef} track={props.track} />
       <TulparPrototype {...props} />
       <VehicleEffects motionRef={props.motionRef} />
+      <SpeedLines motionRef={props.motionRef} />
       <FollowCamera
         motionRef={props.motionRef}
         cameraMode={props.cameraMode}
@@ -1707,6 +1758,40 @@ function SceneContents(props: DriveSceneProps) {
       />
     </>
   );
+}
+
+function NativeVehicleStudioEnvironment() {
+  const scene = useThree((state) => state.scene);
+  useEffect(() => {
+    const width = 32;
+    const height = 16;
+    const pixels = new Uint8Array(width * height * 4);
+    for (let y = 0; y < height; y += 1) {
+      const color = y < 6
+        ? [166, 198, 215]
+        : y < 9
+          ? [238, 224, 194]
+          : [86, 103, 111];
+      for (let x = 0; x < width; x += 1) {
+        const index = (y * width + x) * 4;
+        pixels[index] = color[0]!;
+        pixels[index + 1] = color[1]!;
+        pixels[index + 2] = color[2]!;
+        pixels[index + 3] = 255;
+      }
+    }
+    const environment = new THREE.DataTexture(pixels, width, height, THREE.RGBAFormat);
+    environment.mapping = THREE.EquirectangularReflectionMapping;
+    environment.colorSpace = THREE.SRGBColorSpace;
+    environment.needsUpdate = true;
+    const previousEnvironment = scene.environment;
+    scene.environment = environment;
+    return () => {
+      scene.environment = previousEnvironment;
+      environment.dispose();
+    };
+  }, [scene]);
+  return null;
 }
 
 export function DriveScene(props: DriveSceneProps) {

@@ -3,6 +3,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { DriveSceneProps } from "./driveSceneTypes";
 import { stepRaceField } from "./ai/raceField";
@@ -13,6 +14,7 @@ import { sampleTrackAtDistance } from "./track/splineTrack";
 import { createPixelTextGeometry } from "./track/textGeometry";
 import { createRaceNumberGeometry } from "./track/numberGeometry";
 import { createPhysicalPaintMaterial } from "./vehicleMaterials";
+import { SpeedLines } from "./SpeedLines";
 import { getVehicleModelId, getVehicleModelPath } from "../data/vehicleModels";
 import {
   getVehicleForwardVector,
@@ -38,6 +40,10 @@ const sceneryGeometry = {
 };
 const vehicleModelProgress = new Map<string, number>();
 const vehicleModelProgressListeners = new Set<() => void>();
+
+function configureVehicleGLTFLoader(loader: GLTFLoader) {
+  loader.setMeshoptDecoder(MeshoptDecoder);
+}
 
 function reportVehicleModelProgress(url: string, loaded: number, total: number) {
   const next = total > 0 ? THREE.MathUtils.clamp(loaded / total, 0, 0.99) : 0;
@@ -1837,7 +1843,7 @@ function DetailedRacerModel({
       reportVehicleModelProgress(modelUrl, event.loaded, event.total),
     [modelUrl],
   );
-  const gltf = useLoader(GLTFLoader, modelUrl, undefined, onProgress);
+  const gltf = useLoader(GLTFLoader, modelUrl, configureVehicleGLTFLoader, onProgress);
   useEffect(() => markVehicleModelLoaded(modelUrl), [gltf.scene, modelUrl]);
   const parts = useMemo<MergedVehiclePart[]>(() => {
     const root = gltf.scene;
@@ -1993,7 +1999,7 @@ function RaceCar({
       reportVehicleModelProgress(modelUrl, event.loaded, event.total),
     [modelUrl],
   );
-  const gltf = useLoader(GLTFLoader, modelUrl, undefined, onProgress);
+  const gltf = useLoader(GLTFLoader, modelUrl, configureVehicleGLTFLoader, onProgress);
   useEffect(() => markVehicleModelLoaded(modelUrl), [gltf.scene, modelUrl]);
   const model = useMemo(() => cloneCarScene(gltf.scene, color, source === "ghost"), [color, gltf.scene, source]);
   const car = useRef<THREE.Group>(null);
@@ -2727,6 +2733,7 @@ function SceneContents(props: DriveSceneProps & { debugMode?: boolean; driveDebu
           <RaceCar props={props} source="player" color={props.vehicle.color} scale={1} />
           {props.driveDebug && <VehicleDirectionDebug motionRef={props.motionRef} />}
           <NitroTrail motionRef={props.motionRef} />
+          <SpeedLines motionRef={props.motionRef} />
           <WeatherParticles
             condition={props.conditions.weather}
             motionRef={props.motionRef}

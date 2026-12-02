@@ -81,6 +81,10 @@ test("every garage and AI GLB stays below the size and triangle budgets", () => 
     const { bytes, gltf, triangles } = readGlb(modelPath);
     assert.ok(bytes.length <= 1_500_000, `${id} exceeds the 1.5 MB limit`);
     assert.ok(triangles <= 60_000, `${id} exceeds the 60k triangle limit`);
+    assert.ok(
+      gltf.extensionsRequired?.includes("EXT_meshopt_compression"),
+      `${id} must use Meshopt geometry compression`,
+    );
     assert.ok(gltf.nodes.some((node) => node.name === "Wheel_front_left"), `${id} is missing its front wheel pivot`);
     assert.ok(gltf.nodes.some((node) => node.name === "Wheel_rear_right"), `${id} is missing its rear wheel pivot`);
     assert.ok(gltf.materials.some((material) => material.name === "Brake lamps"), `${id} is missing separate brake lamps`);
