@@ -35,6 +35,15 @@ export type TrackShortcut = {
   nitroReward: number;
 };
 
+export type TrackRamp = {
+  id: string;
+  distance: number;
+  length: number;
+  width: number;
+  height: number;
+  launchAngleRadians: number;
+};
+
 export type SplineTrack = {
   id: string;
   name: string;
@@ -45,6 +54,7 @@ export type SplineTrack = {
   samples: TrackPoint[];
   checkpoints: TrackCheckpoint[];
   surfaceZones: TrackSurfaceZone[];
+  ramps: TrackRamp[];
   rampDistances: number[];
   shortcuts: TrackShortcut[];
 };
@@ -461,6 +471,19 @@ export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
       endDistance: section.endFraction * length,
       surface: section.surface,
     })),
+    ramps: (options.rampFractions ?? []).map((fraction, index) => {
+      const angleDegrees = 10 + (index % 3) * 4;
+      const launchAngleRadians = (angleDegrees * Math.PI) / 180;
+      const rampLength = 10;
+      return {
+        id: `${options.id}-ramp-${index + 1}`,
+        distance: fraction * length,
+        length: rampLength,
+        width: options.roadWidth * 0.72,
+        height: Math.tan(launchAngleRadians) * rampLength,
+        launchAngleRadians,
+      };
+    }),
     rampDistances: (options.rampFractions ?? []).map((fraction) => fraction * length),
     shortcuts: options.shortcut
       ? [{

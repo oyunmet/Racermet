@@ -20,6 +20,7 @@ import {
   getTrackSurfaceAtDistance,
   sampleTrackAtDistance,
   type SplineTrack,
+  type TrackRamp,
   type TrackShortcut,
 } from "../track/splineTrack";
 import { getWeather, type WeatherCondition } from "../track/environment";
@@ -36,6 +37,15 @@ export function getTestTrackSurface(z: number): SurfaceType {
   );
   return zone?.surface ?? "asphalt";
 }
+
+const TEST_TRACK_RAMPS: TrackRamp[] = RAMP_Z_POSITIONS.map((distance, index) => ({
+  id: `test-ramp-${index}`,
+  distance,
+  length: 10,
+  width: ROAD_HALF_WIDTH * 2,
+  height: Math.tan((14 * Math.PI) / 180) * 10,
+  launchAngleRadians: (14 * Math.PI) / 180,
+}));
 
 export function calculateEngineTorque(rpm: number): number {
   const normalizedDistance = (rpm - 4_250) / 2_450;
@@ -94,18 +104,41 @@ function applyRampAndAirborneMotion(
   previousPosition: number,
   nextPosition: number,
   delta: number,
-  rampPositions: readonly number[],
+  ramps: readonly TrackRamp[],
   increasingPosition: boolean,
+  lateralOffset: number,
+  loopLength?: number,
 ): void {
   motion.rampCooldown = Math.max(0, motion.rampCooldown - delta);
-  const crossedRamp = rampPositions.some((rampPosition) =>
-    increasingPosition
+  const crossedRamp = ramps.find((ramp) => {
+    const lapBase = loopLength
+      ? Math.floor(previousPosition / loopLength) * loopLength
+      : 0;
+    const rampPosition = lapBase + ramp.distance;
+    const crossed = increasingPosition
       ? previousPosition < rampPosition && nextPosition >= rampPosition
-      : previousPosition > rampPosition && nextPosition <= rampPosition,
-  );
+      : previousPosition > rampPosition && nextPosition <= rampPosition;
+    return crossed && Math.abs(lateralOffset) <= ramp.width / 2 - 1.05;
+  });
 
-  if (crossedRamp && motion.rampCooldown === 0 && motion.speedMps > 12) {
-    motion.verticalSpeed = Math.min(11, 6.4 + motion.speedMps * 0.075);
+  if (
+    crossedRamp &&
+    motion.rampCooldown === 0 &&
+    motion.speedMps > 8 &&
+    !motion.reverse
+  ) {
+    const launchAngle = clamp(crossedRamp.launchAngleRadians, 0.08, 0.5);
+    motion.rampLaunchAngleRadians = launchAngle;
+    motion.speedMps = Math.min(
+      motion.tuning.maxSpeedMps * 1.18,
+      motion.speedMps * (1 + Math.tan(launchAngle) * 0.32),
+    );
+    motion.rampBoostSeconds = 0.78;
+    motion.verticalSpeed = Math.min(
+      13,
+      Math.max(3.4, motion.speedMps * Math.sin(launchAngle) * 1.42),
+    );
+    motion.bodyPitch = Math.max(motion.bodyPitch, launchAngle * 0.62);
     motion.rampCooldown = 2.4;
   }
 
@@ -253,6 +286,7 @@ export function stepVehicleMotion(
     : getTestTrackSurface(motion.z);
   motion.shortcutPulseSeconds = Math.max(0, motion.shortcutPulseSeconds - delta);
   motion.collisionCooldown = Math.max(0, motion.collisionCooldown - delta);
+  motion.rampBoostSeconds = Math.max(0, motion.rampBoostSeconds - delta);
   if (controls.throttle && motion.reverse) {
     motion.reverse = false;
     motion.speedMps = 0;
@@ -322,11 +356,16 @@ export function stepVehicleMotion(
     !controls.throttle && !brakeHeld && !motion.reverse && motion.speedMps > 0.1
       ? 0.24 + gearRatio * 0.11
       : 0;
+  const rampBoostAcceleration =
+    motion.rampBoostSeconds > 0
+      ? 3 + Math.tan(motion.rampLaunchAngleRadians) * 8
+      : 0;
 
   let longitudinalAcceleration =
     engineAcceleration +
     nitroAcceleration +
-    slipstreamAcceleration -
+    slipstreamAcceleration +
+    rampBoostAcceleration -
     aerodynamicDrag -
     rollingResistance -
     engineBraking;
@@ -370,13 +409,17 @@ export function stepVehicleMotion(
     -0.12,
     0.12,
   );
-  const pitchTarget = clamp(-longitudinalAcceleration * 0.0025, -0.06, 0.08);
+  const pitchTarget = clamp(longitudinalAcceleration * 0.0025, -0.08, 0.06);
   motion.bodyPitch += (pitchTarget - motion.bodyPitch) * clamp(delta * 8, 0, 1);
 
   const speedLimit = motion.reverse
     ? VEHICLE_PHYSICS.maxReverseSpeedMps
     : motion.tuning.maxSpeedMps *
-      (controlsBoost ? 1 + VEHICLE_PHYSICS.nitroSpeedBoostRatio : 1);
+      (controlsBoost
+        ? 1 + VEHICLE_PHYSICS.nitroSpeedBoostRatio
+        : motion.rampBoostSeconds > 0
+          ? 1.18
+          : 1);
   const softenedSpeedLimit =
     motion.speedMps > speedLimit ? Math.max(speedLimit, motion.speedMps - 2.8 * delta) : speedLimit;
   motion.speedMps = clamp(
@@ -520,8 +563,10 @@ export function stepVehicleMotion(
       previousTrackDistance,
       nextDistance,
       delta,
-      track.rampDistances,
+      track.ramps,
       true,
+      motion.lateralOffset,
+      track.length,
     );
     motion.surface = getTrackSurfaceAtDistance(track, nextDistance);
   } else {
@@ -549,8 +594,9 @@ export function stepVehicleMotion(
       previousZ,
       nextZ,
       delta,
-      RAMP_Z_POSITIONS,
+      TEST_TRACK_RAMPS,
       false,
+      motion.x,
     );
     motion.surface = getTestTrackSurface(motion.z);
   }

@@ -10,6 +10,7 @@ import { stepVehicleMotion } from "./physics/arcadePhysics";
 import { stepRaceMode } from "./modes/raceModeEngine";
 import { getRegionSky, getWeather } from "./track/environment";
 import { sampleTrackAtDistance, type SplineTrack } from "./track/splineTrack";
+import { createRampGeometry } from "./track/rampGeometry";
 import { createPixelTextGeometry } from "./track/textGeometry";
 import { createRaceNumberGeometry } from "./track/numberGeometry";
 import { SpeedLines } from "./SpeedLines";
@@ -159,14 +160,16 @@ function createBarrierGeometry(track: SplineTrack, side: -1 | 1): THREE.BufferGe
 
 function makeVehicleBody(style: VehicleBodyStyle): THREE.BufferGeometry {
   const baseSections = [
-    { z: -1.85, width: 0.72, roof: 0.45, shoulder: 0.38 },
-    { z: -1.45, width: 0.86, roof: 0.59, shoulder: 0.48 },
-    { z: -0.92, width: 0.91, roof: 0.92, shoulder: 0.57 },
-    { z: -0.3, width: 0.92, roof: 1.3, shoulder: 0.59 },
-    { z: 0.43, width: 0.92, roof: 1.28, shoulder: 0.58 },
-    { z: 1.1, width: 0.88, roof: 0.83, shoulder: 0.52 },
+    { z: -1.9, width: 0.64, roof: 0.43, shoulder: 0.34 },
+    { z: -1.64, width: 0.77, roof: 0.5, shoulder: 0.42 },
+    { z: -1.28, width: 0.87, roof: 0.61, shoulder: 0.51 },
+    { z: -0.88, width: 0.91, roof: 0.92, shoulder: 0.57 },
+    { z: -0.35, width: 0.93, roof: 1.3, shoulder: 0.6 },
+    { z: 0.36, width: 0.92, roof: 1.28, shoulder: 0.59 },
+    { z: 0.88, width: 0.9, roof: 1.02, shoulder: 0.55 },
+    { z: 1.22, width: 0.86, roof: 0.78, shoulder: 0.5 },
     { z: 1.62, width: 0.79, roof: 0.65, shoulder: 0.43 },
-    { z: 1.85, width: 0.7, roof: 0.52, shoulder: 0.34 },
+    { z: 1.9, width: 0.68, roof: 0.5, shoulder: 0.33 },
   ];
   const widthFactor =
     style === "muscle" ? 1.1 : style === "rally" ? 1.06 : style === "hyper" ? 0.94 : 1;
@@ -183,19 +186,23 @@ function makeVehicleBody(style: VehicleBodyStyle): THREE.BufferGeometry {
   for (const section of sections) {
     const { width, roof, shoulder, z } = section;
     const ring: [number, number][] = [
-      [-width * 0.84, 0.17],
-      [width * 0.84, 0.17],
+      [-width * 0.78, 0.16],
+      [width * 0.78, 0.16],
       [width, 0.34],
       [width * 0.96, shoulder],
+      [width * 0.82, shoulder + (roof - shoulder) * 0.36],
       [width * 0.7, roof],
+      [width * 0.34, roof + 0.035],
+      [-width * 0.34, roof + 0.035],
       [-width * 0.7, roof],
+      [-width * 0.82, shoulder + (roof - shoulder) * 0.36],
       [-width * 0.96, shoulder],
       [-width, 0.34],
     ];
     for (const [x, y] of ring) positions.push(x, y, z);
   }
 
-  const ringSize = 8;
+  const ringSize = 12;
   for (let section = 0; section < sections.length - 1; section += 1) {
     for (let point = 0; point < ringSize; point += 1) {
       const nextPoint = (point + 1) % ringSize;
@@ -228,7 +235,7 @@ function Wheel({
   controlsRef: DriveSceneProps["controlsRef"];
 }) {
   const steeringPivot = useRef<THREE.Group>(null);
-  const wheel = useRef<THREE.Mesh>(null);
+  const wheel = useRef<THREE.Group>(null);
 
   useFrame((_, delta) => {
     if (steeringPivot.current && front) {
@@ -246,18 +253,36 @@ function Wheel({
 
   return (
     <group ref={steeringPivot} position={[x, 0.36, z]}>
-      <mesh ref={wheel} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.36, 0.36, 0.23, 20]} />
-        <meshStandardMaterial color="#11151B" roughness={0.88} />
-      </mesh>
-      <mesh rotation={[0, 0, Math.PI / 2]} position={[x > 0 ? 0.12 : -0.12, 0, 0]}>
-        <cylinderGeometry args={[0.205, 0.205, 0.025, 16]} />
-        <meshStandardMaterial color="#A9B4C2" metalness={0.85} roughness={0.27} />
-      </mesh>
-      <mesh position={[0, 0, -0.015]}>
-        <cylinderGeometry args={[0.075, 0.075, 0.035, 12]} />
-        <meshStandardMaterial color="#D8AA55" metalness={0.72} roughness={0.3} />
-      </mesh>
+      <group ref={wheel}>
+        <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.36, 0.36, 0.23, 24]} />
+          <meshStandardMaterial color="#11151B" roughness={0.88} />
+        </mesh>
+        <mesh
+          rotation={[0, 0, Math.PI / 2]}
+          position={[x > 0 ? 0.13 : -0.13, 0, 0]}
+        >
+          <cylinderGeometry args={[0.205, 0.205, 0.035, 20]} />
+          <meshStandardMaterial color="#A9B4C2" metalness={0.85} roughness={0.27} />
+        </mesh>
+        <mesh
+          rotation={[0, 0, Math.PI / 2]}
+          position={[x > 0 ? 0.153 : -0.153, 0, 0]}
+        >
+          <cylinderGeometry args={[0.074, 0.074, 0.04, 14]} />
+          <meshStandardMaterial color="#D8AA55" metalness={0.72} roughness={0.3} />
+        </mesh>
+        {Array.from({ length: 5 }, (_, index) => (
+          <mesh
+            key={index}
+            position={[x > 0 ? 0.153 : -0.153, 0, 0]}
+            rotation={[index * ((Math.PI * 2) / 5), 0, 0]}
+          >
+            <boxGeometry args={[0.035, 0.04, 0.21]} />
+            <meshStandardMaterial color="#D4DCE0" metalness={0.82} roughness={0.25} />
+          </mesh>
+        ))}
+      </group>
     </group>
   );
 }
@@ -334,7 +359,7 @@ function TulparPrototype(props: DriveSceneProps) {
         motion.lateralSpeedMps * 0.006 +
         motion.bodyRoll;
       car.current.rotation.x =
-        motion.bodyPitch + (motion.airborne ? -motion.verticalSpeed * 0.014 : 0);
+        motion.bodyPitch + (motion.airborne ? motion.verticalSpeed * 0.014 : 0);
     }
   });
 
@@ -354,6 +379,40 @@ function TulparPrototype(props: DriveSceneProps) {
         <boxGeometry args={[1.62, 0.22, 3.45]} />
         <meshStandardMaterial color={vehicle.secondaryColor} metalness={0.45} roughness={0.34} />
       </mesh>
+      <mesh position={[0, 0.36, -1.91]}>
+        <boxGeometry args={[1.08, 0.22, 0.075]} />
+        <meshStandardMaterial color="#141A21" metalness={0.32} roughness={0.62} />
+      </mesh>
+      {[-0.32, -0.16, 0, 0.16, 0.32].map((x) => (
+        <mesh key={x} position={[x, 0.36, -1.955]}>
+          <boxGeometry args={[0.035, 0.17, 0.018]} />
+          <meshStandardMaterial color="#8A969E" metalness={0.76} roughness={0.34} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.19, -1.94]}>
+        <boxGeometry args={[1.62, 0.075, 0.24]} />
+        <meshStandardMaterial color="#202731" metalness={0.66} roughness={0.35} />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <group key={`body-detail-${side}`}>
+          <mesh position={[side * 0.92, 0.56, 0.02]}>
+            <boxGeometry args={[0.025, 0.3, 1.06]} />
+            <meshStandardMaterial color="#26303A" metalness={0.58} roughness={0.42} />
+          </mesh>
+          <mesh position={[side * 0.92, 0.28, 0.05]}>
+            <boxGeometry args={[0.12, 0.14, 1.85]} />
+            <meshStandardMaterial color="#252D37" metalness={0.55} roughness={0.38} />
+          </mesh>
+          <mesh position={[side * 0.36, 0.53, -1.2]}>
+            <boxGeometry args={[0.07, 0.035, 0.46]} />
+            <meshStandardMaterial color="#252D37" metalness={0.68} roughness={0.32} />
+          </mesh>
+          <mesh position={[side * 0.43, 0.29, 1.98]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.085, 0.085, 0.18, 12]} />
+            <meshStandardMaterial color="#89949B" metalness={0.88} roughness={0.24} />
+          </mesh>
+        </group>
+      ))}
       <mesh position={[0, 1.28, 0.04]} castShadow>
         <boxGeometry args={[1.12, 0.13, 0.92]} />
         <meshPhysicalMaterial
@@ -448,6 +507,10 @@ function TulparPrototype(props: DriveSceneProps) {
       <mesh position={[0, 1.03, 1.47]}>
         <boxGeometry args={[1.58, 0.09, 0.2]} />
         <meshStandardMaterial color={vehicle.color} metalness={0.56} roughness={0.28} />
+      </mesh>
+      <mesh position={[0, 0.34, 1.87]}>
+        <boxGeometry args={[1.5, 0.16, 0.18]} />
+        <meshStandardMaterial color="#202731" metalness={0.68} roughness={0.36} />
       </mesh>
       <NativeNitroFlame motionRef={motionRef} />
     </group>
@@ -682,17 +745,25 @@ function MovingTrackVehicle({ vehicle, track, scale = 1 }: MovingTrackVehiclePro
   const modelId = "modelId" in vehicle ? vehicle.modelId : "";
   const isRally = modelId.includes("zirve") || modelId.includes("kervan");
   const isSupercar = modelId.includes("poyraz") || modelId.includes("kuzgun");
+  const bodyStyle: VehicleBodyStyle = isRally ? "rally" : isSupercar ? "hyper" : "coupe";
   const bodyWidth = isTruck ? 1.95 : racerNumber ? 1.48 + racerNumber * 0.025 : 1.65;
   const bodyLength = isTruck ? 4.7 : racerNumber ? 2.98 + racerNumber * 0.045 : 3.25;
   const bodyHeight = isTruck ? 1.05 : racerNumber ? 0.47 + racerNumber * 0.018 : 0.55;
   const cabinWidth = isTruck ? 1.55 : bodyWidth * (isRally ? 0.72 : isSupercar ? 0.62 : 0.68);
   const cabinHeight = isTruck ? 1.05 : isRally ? 0.52 : isSupercar ? 0.34 : 0.4;
-  const cabinY = isTruck ? 1.35 : 0.58 + bodyHeight / 2 + cabinHeight / 2;
+  const cabinY = isTruck ? 1.35 : 0.9;
+  const bodyGeometry = useMemo(
+    () => isTruck ? null : makeVehicleBody(bodyStyle),
+    [bodyStyle, isTruck],
+  );
   const numberGeometry = useMemo(
     () => racerNumber === null ? null : createRaceNumberGeometry(racerNumber),
     [racerNumber],
   );
-  useEffect(() => () => numberGeometry?.dispose(), [numberGeometry]);
+  useEffect(() => () => {
+    bodyGeometry?.dispose();
+    numberGeometry?.dispose();
+  }, [bodyGeometry, numberGeometry]);
 
   useFrame(() => {
     if (!group.current) return;
@@ -707,14 +778,50 @@ function MovingTrackVehicle({ vehicle, track, scale = 1 }: MovingTrackVehiclePro
 
   return (
     <group ref={group} scale={scale * (isTruck ? 1.18 : 1)}>
-      <mesh position={[0, 0.48, 0]} castShadow receiveShadow>
-        <boxGeometry args={[bodyWidth, bodyHeight, bodyLength]} />
-        <meshPhysicalMaterial color={vehicle.color} metalness={0.38} roughness={0.34} clearcoat={0.56} />
-      </mesh>
-      <mesh position={isTruck ? [0, cabinY, -1.35] : [0, cabinY, -0.18]}>
-        <boxGeometry args={isTruck ? [cabinWidth, cabinHeight, 1.85] : [cabinWidth, cabinHeight, 1.22]} />
-        <meshPhysicalMaterial color="#83AAB4" roughness={0.18} metalness={0.12} transparent opacity={0.84} />
-      </mesh>
+      {isTruck ? (
+        <mesh position={[0, 0.48, 0]} castShadow receiveShadow>
+          <boxGeometry args={[bodyWidth, bodyHeight, bodyLength]} />
+          <meshPhysicalMaterial color={vehicle.color} metalness={0.38} roughness={0.34} clearcoat={0.56} />
+        </mesh>
+      ) : bodyGeometry && (
+        <mesh geometry={bodyGeometry} castShadow receiveShadow scale={[bodyWidth / 1.84, 0.92, bodyLength / 3.8]}>
+          <meshPhysicalMaterial
+            color={vehicle.color}
+            metalness={0.56}
+            roughness={0.29}
+            clearcoat={0.86}
+            clearcoatRoughness={0.2}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      )}
+      {isTruck ? (
+        <mesh position={[0, cabinY, -1.35]}>
+          <boxGeometry args={[cabinWidth, cabinHeight, 1.85]} />
+          <meshPhysicalMaterial color="#83AAB4" roughness={0.18} metalness={0.12} transparent opacity={0.84} />
+        </mesh>
+      ) : (
+        <>
+          <mesh position={[0, 0.96, -0.72]} rotation={[0.46, 0, 0]}>
+            <boxGeometry args={[cabinWidth * 0.92, cabinHeight * 0.9, 0.055]} />
+            <meshPhysicalMaterial color="#78A5AF" roughness={0.15} metalness={0.16} transparent opacity={0.78} />
+          </mesh>
+          <mesh position={[0, 0.96, 0.74]} rotation={[-0.46, 0, 0]}>
+            <boxGeometry args={[cabinWidth * 0.88, cabinHeight * 0.8, 0.05]} />
+            <meshPhysicalMaterial color="#668E99" roughness={0.18} metalness={0.12} transparent opacity={0.76} />
+          </mesh>
+          <mesh position={[0, 1.2, 0.02]}>
+            <boxGeometry args={[cabinWidth * 0.92, 0.09, 0.78]} />
+            <meshPhysicalMaterial color="#26323D" metalness={0.42} roughness={0.3} />
+          </mesh>
+          {[-1, 1].map((side) => (
+            <mesh key={`side-window-${side}`} position={[side * bodyWidth * 0.37, 0.99, 0.02]}>
+              <boxGeometry args={[0.045, cabinHeight * 0.66, 0.68]} />
+              <meshPhysicalMaterial color="#719AA3" roughness={0.18} transparent opacity={0.72} />
+            </mesh>
+          ))}
+        </>
+      )}
       {numberGeometry && (
         <mesh
           geometry={numberGeometry}
@@ -726,10 +833,29 @@ function MovingTrackVehicle({ vehicle, track, scale = 1 }: MovingTrackVehiclePro
       )}
       {[-1, 1].map((side) => (
         <group key={side}>
-          <mesh position={[side * (isTruck ? 1 : 0.85), 0.36, isTruck ? -1.65 : -1.25]}>
-            <cylinderGeometry args={[0.3, 0.3, 0.2, 12]} />
-            <meshStandardMaterial color="#11151B" roughness={0.9} />
-          </mesh>
+          {[-1, 1].map((axle) => (
+            <group
+              key={`wheel-${axle}`}
+              position={[
+                side * (isTruck ? 1 : 0.85),
+                0.36,
+                axle * (isTruck ? 1.65 : 1.25),
+              ]}
+            >
+              <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+                <cylinderGeometry args={[isTruck ? 0.3 : 0.33, isTruck ? 0.3 : 0.33, 0.22, 16]} />
+                <meshStandardMaterial color="#11151B" roughness={0.9} />
+              </mesh>
+              <mesh position={[side * 0.12, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[0.18, 0.18, 0.035, 16]} />
+                <meshStandardMaterial color="#A9B4C2" metalness={0.82} roughness={0.27} />
+              </mesh>
+              <mesh position={[side * 0.143, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[0.065, 0.065, 0.04, 12]} />
+                <meshStandardMaterial color="#D8AA55" metalness={0.76} roughness={0.26} />
+              </mesh>
+            </group>
+          ))}
           <mesh position={[side * 0.78, 0.45, isTruck ? -2.15 : -1.57]}>
             <boxGeometry args={[0.27, 0.1, 0.06]} />
             <meshStandardMaterial color="#F4E9CB" emissive="#F1CF8D" emissiveIntensity={0.55} />
@@ -738,12 +864,6 @@ function MovingTrackVehicle({ vehicle, track, scale = 1 }: MovingTrackVehiclePro
             <boxGeometry args={[0.27, 0.1, 0.06]} />
             <meshStandardMaterial color="#D23A3D" emissive="#B8232B" emissiveIntensity={0.35} />
           </mesh>
-          {isTruck && (
-            <mesh position={[side * 1, 0.36, 1.55]}>
-              <cylinderGeometry args={[0.3, 0.3, 0.2, 12]} />
-              <meshStandardMaterial color="#11151B" roughness={0.9} />
-            </mesh>
-          )}
         </group>
       ))}
     </group>
@@ -1272,15 +1392,20 @@ function TrackCourse({
     () => track.shortcuts.map((shortcut) => createShortcutRibbonGeometry(track, shortcut)),
     [track],
   );
+  const rampGeometries = useMemo(
+    () => track.ramps.map((ramp) => createRampGeometry(ramp)),
+    [track],
+  );
   const flagStar = useMemo(createFivePointStarGeometry, []);
   const startLine = useMemo(() => sampleTrackAtDistance(track, 0), [track]);
 
   useEffect(
     () => () => {
       shortcutRibbons.forEach((geometry) => geometry.dispose());
+      rampGeometries.forEach((geometry) => geometry.dispose());
       flagStar.dispose();
     },
-    [flagStar, shortcutRibbons],
+    [flagStar, rampGeometries, shortcutRibbons],
   );
 
   return (
@@ -1438,18 +1563,40 @@ function TrackCourse({
           </group>
         );
       })}
-      {track.rampDistances.map((distance) => {
-        const point = sampleTrackAtDistance(track, distance);
+      {track.ramps.map((ramp, index) => {
+        const point = sampleTrackAtDistance(track, ramp.distance);
+        const geometry = rampGeometries[index];
+        if (!geometry) return null;
         return (
-          <mesh
-            key={distance}
-            position={[point.x, 0.16, point.z]}
-            rotation={[0.15, point.heading, 0]}
-            castShadow
+          <group
+            key={ramp.id}
+            position={[point.x, 0.03, point.z]}
+            rotation={[0, getVehicleModelYaw(point.heading), 0]}
           >
-            <boxGeometry args={[8, 0.3, 7]} />
-            <meshStandardMaterial color="#46505B" metalness={0.25} roughness={0.48} />
-          </mesh>
+            <mesh geometry={geometry} castShadow receiveShadow>
+              <meshStandardMaterial
+                color="#424D59"
+                metalness={0.34}
+                roughness={0.42}
+                side={THREE.DoubleSide}
+              />
+            </mesh>
+            {[0.22, 0.42, 0.62, 0.82].map((progress) => (
+              <mesh
+                key={progress}
+                position={[0, ramp.height * progress + 0.025, ramp.length / 2 - ramp.length * progress]}
+                rotation={[ramp.launchAngleRadians, 0, 0]}
+              >
+                <boxGeometry args={[ramp.width * 0.88, 0.035, 0.2]} />
+                <meshStandardMaterial
+                  color={index % 2 === 0 ? "#E8B84E" : "#F0E5C9"}
+                  emissive="#6D4D18"
+                  emissiveIntensity={0.18}
+                  roughness={0.55}
+                />
+              </mesh>
+            ))}
+          </group>
         );
       })}
       {region.theme === "istanbul" && (

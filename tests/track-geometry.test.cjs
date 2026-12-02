@@ -8,6 +8,7 @@ const {
   createSplineTrack,
   validateTrackGeometry,
 } = require("../src/game/track/splineTrack.ts");
+const { createRampGeometry } = require("../src/game/track/rampGeometry.ts");
 
 test("the Istanbul course is a smooth, non-crossing 3 km loop", () => {
   const track = ISTANBUL_BOGAZ_GECESI;
@@ -18,6 +19,27 @@ test("the Istanbul course is a smooth, non-crossing 3 km loop", () => {
   assert.deepEqual(validation.selfIntersections, []);
   assert.ok(validation.minimumSeparation >= validation.requiredSeparation);
   assert.ok(validation.minimumTurnRadius >= 35);
+});
+
+test("Istanbul jump ramps have visible geometry and progressively steeper launch slopes", () => {
+  const ramps = ISTANBUL_BOGAZ_GECESI.ramps;
+  assert.equal(ramps.length, 3);
+  assert.ok(ramps[0].launchAngleRadians < ramps[1].launchAngleRadians);
+  assert.ok(ramps[1].launchAngleRadians < ramps[2].launchAngleRadians);
+
+  for (const ramp of ramps) {
+    const geometry = createRampGeometry(ramp);
+    const positions = geometry.getAttribute("position");
+    const normals = geometry.getAttribute("normal");
+    geometry.computeBoundingBox();
+
+    assert.ok(positions.count > 0);
+    assert.ok(Math.abs(geometry.boundingBox.max.y - ramp.height) < 1e-5);
+    for (let index = 0; index < 6; index += 1) {
+      assert.ok(normals.getY(index) > 0.8, "ramp top normals should face upward");
+    }
+    geometry.dispose();
+  }
 });
 
 test("all regional courses meet the loop clearance and sampling requirements", () => {

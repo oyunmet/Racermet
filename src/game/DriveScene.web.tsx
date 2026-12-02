@@ -11,6 +11,7 @@ import { stepVehicleMotion } from "./physics/arcadePhysics";
 import { stepRaceMode } from "./modes/raceModeEngine";
 import { getRegionSky, getWeather } from "./track/environment";
 import { sampleTrackAtDistance } from "./track/splineTrack";
+import { createRampGeometry } from "./track/rampGeometry";
 import { createPixelTextGeometry } from "./track/textGeometry";
 import { createRaceNumberGeometry } from "./track/numberGeometry";
 import { createPhysicalPaintMaterial } from "./vehicleMaterials";
@@ -1231,6 +1232,10 @@ function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
   const rightGuardrail = useMemo(() => createGuardrailGeometry(track, 1), [track]);
   const guardrailPosts = useMemo(() => createGuardrailPostMatrices(track), [track]);
   const lanes = useMemo(() => createLaneDashMatrices(track), [track]);
+  const rampGeometries = useMemo(
+    () => track.ramps.map((ramp) => createRampGeometry(ramp)),
+    [track],
+  );
   const laneMesh = useRef<THREE.InstancedMesh>(null);
   const guardrailPostMesh = useRef<THREE.InstancedMesh>(null);
   const guardrailPostMaterial = useMemo(
@@ -1253,6 +1258,7 @@ function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
     road.dispose();
     leftKerb.dispose();
     rightKerb.dispose();
+    rampGeometries.forEach((geometry) => geometry.dispose());
     leftBarrier.dispose();
     rightBarrier.dispose();
     leftGuardrail.dispose();
@@ -1271,6 +1277,7 @@ function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
     leftKerb,
     rightBarrier,
     rightGuardrail,
+    rampGeometries,
     road,
   ]);
   useEffect(() => () => {
@@ -1354,13 +1361,40 @@ function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
         args={[lanes.geometry, lanes.material, lanes.matrices.length]}
         receiveShadow
       />
-      {track.rampDistances.map((distance) => {
-        const point = sampleTrackAtDistance(track, distance);
+      {track.ramps.map((ramp, index) => {
+        const point = sampleTrackAtDistance(track, ramp.distance);
+        const geometry = rampGeometries[index];
+        if (!geometry) return null;
         return (
-          <mesh key={distance} position={[point.x, 0.16, point.z]} rotation={[0.14, point.heading, 0]} castShadow>
-            <boxGeometry args={[track.roadWidth * 0.55, 0.32, 6.5]} />
-            <meshStandardMaterial color="#46515C" metalness={0.22} roughness={0.48} />
-          </mesh>
+          <group
+            key={ramp.id}
+            position={[point.x, 0.03, point.z]}
+            rotation={[0, getVehicleModelYaw(point.heading), 0]}
+          >
+            <mesh geometry={geometry} castShadow receiveShadow>
+              <meshStandardMaterial
+                color="#424D59"
+                metalness={0.34}
+                roughness={0.42}
+                side={THREE.DoubleSide}
+              />
+            </mesh>
+            {[0.22, 0.42, 0.62, 0.82].map((progress) => (
+              <mesh
+                key={progress}
+                position={[0, ramp.height * progress + 0.025, ramp.length / 2 - ramp.length * progress]}
+                rotation={[ramp.launchAngleRadians, 0, 0]}
+              >
+                <boxGeometry args={[ramp.width * 0.88, 0.035, 0.2]} />
+                <meshStandardMaterial
+                  color={index % 2 === 0 ? "#E8B84E" : "#F0E5C9"}
+                  emissive="#6D4D18"
+                  emissiveIntensity={0.18}
+                  roughness={0.55}
+                />
+              </mesh>
+            ))}
+          </group>
         );
       })}
       <FinishLine track={track} />
@@ -2058,7 +2092,7 @@ function RaceCar({
       }
       y += motion.height + motion.suspensionOffset;
       car.current.rotation.z = -motion.steeringInput * 0.04 + motion.bodyRoll;
-      car.current.rotation.x = motion.bodyPitch + (motion.airborne ? -motion.verticalSpeed * 0.012 : 0);
+      car.current.rotation.x = motion.bodyPitch + (motion.airborne ? motion.verticalSpeed * 0.012 : 0);
       if (nitroEffect.current) {
         nitroEffect.current.visible = motion.nitroActive;
         if (motion.nitroActive) {

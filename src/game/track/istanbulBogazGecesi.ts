@@ -9,7 +9,7 @@ export const ISTANBUL_BOGAZ_GECESI = createSplineTrack({
   samplesPerSegment: 64,
   checkpointLabels: ["KÖPRÜ KULESİ", "KIYI VIRAJI", "SURLAR"],
   wetSurfaceSections: [{ startFraction: 0.38, endFraction: 0.54, surface: "wet-asphalt" }],
-  rampFractions: [],
+  rampFractions: [0.14, 0.52, 0.83],
   shortcut: {
     id: "istanbul-1-hidden-route",
     title: "Gizli kestirme",

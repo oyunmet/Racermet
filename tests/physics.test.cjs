@@ -385,3 +385,61 @@ test("a hidden shortcut does not activate from the normal racing line", () => {
   assert.deepEqual(motion.shortcutIdsUsed, []);
   assert.equal(motion.shortcutDistanceSavedMeters, 0);
 });
+
+test("a track ramp boosts the car and launches it along the ramp slope", () => {
+  const baseTrack = ISTANBUL_BOGAZ_GECESI;
+  const ramp = {
+    id: "test-jump",
+    distance: 0.5,
+    length: 10,
+    width: 10,
+    height: Math.tan((18 * Math.PI) / 180) * 10,
+    launchAngleRadians: (18 * Math.PI) / 180,
+  };
+  const track = { ...baseTrack, ramps: [ramp] };
+  const motion = createVehicleMotion();
+  const controls = createDriveControls();
+  motion.distanceAlongTrack = 0.3;
+  motion.speedMps = 20;
+  motion.heading = sampleTrackAtDistance(track, motion.distanceAlongTrack).heading;
+  controls.throttle = true;
+
+  stepVehicleMotion(motion, controls, 1 / 60, track);
+
+  assert.ok(motion.speedMps > 20, "the ramp should add forward speed");
+  assert.ok(motion.airborne, "the ramp should lift the car");
+  assert.ok(motion.verticalSpeed > 0);
+  assert.ok(motion.bodyPitch > 0, "the nose should pitch upward at takeoff");
+  assert.ok(motion.rampBoostSeconds > 0);
+});
+
+test("a steep ramp launches higher than a shallow ramp and misses outside its width", () => {
+  const baseTrack = ISTANBUL_BOGAZ_GECESI;
+  const launch = (angleDegrees, lateralOffset = 0) => {
+    const angle = (angleDegrees * Math.PI) / 180;
+    const ramp = {
+      id: `slope-${angleDegrees}`,
+      distance: 0.5,
+      length: 10,
+      width: 8,
+      height: Math.tan(angle) * 10,
+      launchAngleRadians: angle,
+    };
+    const track = { ...baseTrack, ramps: [ramp] };
+    const motion = createVehicleMotion();
+    motion.distanceAlongTrack = 0.3;
+    motion.lateralOffset = lateralOffset;
+    motion.speedMps = 20;
+    motion.heading = sampleTrackAtDistance(track, motion.distanceAlongTrack).heading;
+    stepVehicleMotion(motion, createDriveControls(), 1 / 60, track);
+    return motion;
+  };
+
+  const shallow = launch(10);
+  const steep = launch(24);
+  const missed = launch(18, 3.1);
+
+  assert.ok(steep.verticalSpeed > shallow.verticalSpeed);
+  assert.equal(missed.airborne, false);
+  assert.equal(missed.rampBoostSeconds, 0);
+});

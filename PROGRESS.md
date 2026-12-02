@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-12-02 (Europe/Istanbul)
-Genel durum: Önceki Aşama 14/14 tamamlandı; yeni araç/yön talebinde Aşama 0 tamamlandı, Aşama 1 sırada
+Son güncelleme: 2026-12-03 (Europe/Istanbul)
+Genel durum: Önceki Aşama 14/14 tamamlandı; araç/yön talebinde Aşama 0 ve 1 tamamlandı, Aşama 2 devam ediyor
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -25,17 +25,17 @@ Genel durum: Önceki Aşama 14/14 tamamlandı; yeni araç/yön talebinde Aşama 
 |---|---|---|
 | 0 – İleri yön sözleşmesi ve gaz/fren | Tamamlandı | Model burnu, fizik, pist ve kamera yönleri eşitlendi; 2 saniyelik gaz ve durduktan sonra geri vites testleri geçti |
 | 1 – Dokunmatik/klavye kontrolleri | Tamamlandı | Dönen simit direksiyon, ±450° hareket, yumuşak merkezleme, çoklu dokunma ve beş alanlı input modülü |
-| 2 – Araç/araç galerisi/fizik | Sırada | Mevcut fizik, 14 profil ve özgün GLB yeni istekle karşılaştırılacak |
+| 2 – Araç/araç galerisi/fizik | Devam Ediyor | Pist rampaları eğim/hız etkileriyle çalışıyor; native araç gövdeleri ve tekerlek ayrıntıları geliştirildi; kapsamın kalan maddeleri ayrıca denetlenecek |
 | 3 – Rakipler | Denetim bekliyor | Yedi AI yarışçı ve yarış başlangıç akışı istekle karşılaştırılacak |
 | 4 – Pist/çevre | Denetim bekliyor | Mevcut İstanbul pistleri, hava ve çevre içeriği istekle karşılaştırılacak |
 | 5 – Performans | Kısmen doğrulandı | Kalite sistemi ve sahne optimizasyonları var; yeni yön/araç değişiklikleriyle yeniden denetlenecek |
 | 6 – Hissiyat/cila | Denetim bekliyor | Mevcut ses, kamera, HUD, sonuç ve kayıt akışları istekle karşılaştırılacak |
 
 ## Şu An Yapılan
-Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline ileri yönü `(sin(heading), -cos(heading))`, ancak `-Z` yönüne bakan GLB/prosedürel araç gövdesine `+heading` uygulanıyordu; web takip kamerasının virajdaki X hedefi de aynı sözleşmeyle uyuşmuyordu. Fizik/pist yönü korundu; araç sarmalayıcısı `-heading` ile döndürülüyor, web/native kamera ve AI araç yönleri eşlendi. Fren, araç durmadan geri vitese geçmiyor. `driveDebug=1` ile geçici ileri ve hız okları gösterilebilir. Aşama 0'da 43/43 test; Aşama 1'de giriş kaynakları ayrı izleniyor, direksiyon simidi ±450° dönüp bırakılınca merkeze yaylanıyor. Gaz, fren, el freni ve nitro her dokunma kimliğini ayrı izliyor; klavye eşlemesi ve jiroskop seçeneği güncel. 49/49 regresyon testi, strict TypeScript, web dışa aktarımı ve Replit önizlemesi geçti.
+Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline ileri yönü `(sin(heading), -cos(heading))`, ancak `-Z` yönüne bakan GLB/prosedürel araç gövdesine `+heading` uygulanıyordu; web takip kamerasının virajdaki X hedefi de aynı sözleşmeyle uyuşmuyordu. Fizik/pist yönü korundu; araç sarmalayıcısı `-heading` ile döndürülüyor, web/native kamera ve AI araç yönleri eşlendi. Fren, araç durmadan geri vitese geçmiyor. `driveDebug=1` ile geçici ileri ve hız okları gösterilebilir. Aşama 0'da 43/43 test; Aşama 1'de giriş kaynakları ayrı izleniyor, direksiyon simidi ±450° dönüp bırakılınca merkeze yaylanıyor. Gaz, fren, el freni ve nitro her dokunma kimliğini ayrı izliyor; klavye eşlemesi ve jiroskop seçeneği güncel. Aşama 2'de İstanbul pistine üç eğimli rampa eklendi; her rampanın 3B eğimi ile fırlatma açısı eşleşiyor, rampaya düzgün hizada giren araç hız kazanıp yukarı kalkıyor ve burun açısı eğime göre değişiyor. Native araçların kesitli gövdesi, dört tekeri, jantları ve gövde ayrıntıları iyileştirildi. 61/61 regresyon testi, strict TypeScript ve web sürüş önizlemesi geçti. Gerçek iPhone Safari testi yapılmadı; Aşama 2'nin kalan araç/galeri/fizik gereksinimleri denetim bekliyor.
 
 ## Sıradaki Adım
-1. Aşama 2'de mevcut fizik, araç profilleri ve GLB'yi yeni araç sistemi istekleriyle karşılaştır.
+1. Aşama 2'de mevcut fizik, araç profilleri ve GLB'yi yeni araç sistemi isteklerinin kalan maddeleriyle karşılaştır.
 2. Gerçek iPhone Safari çoklu dokunma/jiroskop testi bu ortamda yapılamıyor; Vercel yayını da bu turda doğrulanmadı.
 3. Aşama 1 commit'i ve GitHub push'u tamamlandı; sonraki aşamalarda da ayrı doğrulama/commit/push yapılmalı.
 
@@ -135,7 +135,7 @@ Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline
 - Replit GitHub bağlantısı kopuk; yerel commit push edilemiyor, bağlantı yenilenince tekrar denenmeli.
 - Native fotoğraf kaydı, GL sahne yakalama izinleri ve ses oynatımı gerçek cihazda doğrulanmadı.
 - WebGL sahnesi tarayıcı önizlemesinde görüntülendi; WebGL desteklemeyen eski tarayıcılarda sahne çalışmaz.
-- Geçerli çalışma ortamı Node.js 20 kullanıyor; Expo 58, Node.js >=22.13.0 istiyor. Web dışa aktarımı Node 20 uyarısına rağmen başarılı oldu; proje daha önce Node.js 24 olarak belgelenmişti.
+- Proje Node.js 24 çalışma zamanına hizalandı; bu, Expo 58 ve React Native 0.88'in Node.js >=22.13.0 gereksinimini karşılar.
 - Expo uyumluluk aracı kurulu `expo@58.1.0` ve `expo-router@58.0.33` için sırasıyla `58.1.1` ve `58.0.34` bekliyor; web dışa aktarımı başarılı, bağımlılık yaması uygulanmadı.
 - Grafik kalite seçimi otomatik/düşük/orta/yüksek olarak mevcut; orta seviye telefonda gerçek FPS davranışı henüz ölçülmedi. Haptik, özel kontrol hassasiyeti/ölü bölge, renk körlüğü paleti, büyük yazı anahtarı ve dil seçimi henüz yok; README'de sınırlar açıkça belgelenmiştir.
 - Diyanet'in tarih tablosu Bayram etkinlikleri için 2026–2030 aralığında tanımlı; 2030 sonrasının tarihleri eklenmedi.
@@ -257,3 +257,4 @@ Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline
 - 2026-12-02 – Aşama 1 tamamlandı: joystick, ±450° dokunmatik direksiyon simidiyle değiştirildi; bütün pedallar ayrı dokunma kimliklerini izliyor. Giriş arayüzü yalnızca direksiyon/gaz/fren/el freni/nitro veriyor; Space el freni, Shift nitro. 49/49 test, strict TypeScript, web dışa aktarımı ve Replit sürüş önizlemesi geçti. Gerçek iPhone Safari ve Vercel yayını doğrulanmadı.
 - 2026-12-02 – Aşama 1 yerel commit ve GitHub push işlemleri başarıyla tamamlandı.
 - 2026-12-02 – Aşama 0 mevcut yön sözleşmesi ve fren/geri vites testleriyle yeniden doğrulandı. Web sürüşündeki GLB boya materyali dönüşüm çökmesi giderildi; regresyon testi eklendi. Replit Node.js çalışma zamanı 24'e hizalandı; 56/56 test, strict TypeScript ve `/drive` önizlemesi geçti. iPhone Safari ve Vercel bu ortamda doğrulanmadı.
+- 2026-12-03 – Araç Aşama 2 iyileştirmesi: İstanbul pistine eğimi farklı üç fiziksel rampa eklendi; rampa hizası ve açısına göre hız artışı, sıçrama ve burun kaldırma test edildi. Native oyuncu/rakip araç gövdeleri ve jantları ayrıntılandırıldı. Replit Node.js 24 çalışma zamanı düzeltildi; 61/61 test, strict TypeScript ve web sürüş ekranı geçti. iPhone Safari ve Vercel doğrulanmadı; Aşama 2'nin diğer istekleri açık.
