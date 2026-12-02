@@ -420,3 +420,31 @@ export function getPlayerRacePosition(
     ).length + 1
   );
 }
+
+export type PlayerRaceGap = {
+  racerName: string;
+  seconds: number;
+  kind: "to-ahead" | "lead-over";
+};
+
+export function getPlayerRaceGap(
+  player: VehicleMotionState,
+  field: RaceFieldState,
+): PlayerRaceGap | null {
+  const activeRacers = field.racers.filter((racer) => !racer.eliminated);
+  const ahead = activeRacers
+    .filter((racer) => racer.distance > player.distanceAlongTrack)
+    .sort((left, right) => left.distance - right.distance);
+  const target = ahead[0] ??
+    activeRacers
+      .filter((racer) => racer.distance < player.distanceAlongTrack)
+      .sort((left, right) => right.distance - left.distance)[0];
+  if (!target) return null;
+
+  const estimatedSpeedMps = Math.max(8, (player.speedMps + target.speedMps) / 2);
+  return {
+    racerName: target.name,
+    seconds: Math.abs(target.distance - player.distanceAlongTrack) / estimatedSpeedMps,
+    kind: ahead.length > 0 ? "to-ahead" : "lead-over",
+  };
+}

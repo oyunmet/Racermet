@@ -23,6 +23,7 @@ import {
   type TrackShortcut,
 } from "../track/splineTrack";
 import { getWeather, type WeatherCondition } from "../track/environment";
+import { calculateTireDynamics } from "./tireDynamics";
 
 export type VehicleImpact = {
   impactSpeedMps: number;
@@ -270,7 +271,10 @@ export function stepVehicleMotion(
   const damageFactor = 1 - (motion.damage / 100) * 0.42;
   const gearRatio =
     VEHICLE_PHYSICS.gearRatios[motion.gear - 1] ?? VEHICLE_PHYSICS.gearRatios[5];
-  const torque = calculateEngineTorque(motion.rpm);
+  const torque =
+    motion.rpm >= VEHICLE_PHYSICS.redlineRpm - 50
+      ? 0
+      : calculateEngineTorque(motion.rpm);
   // Forward acceleration wins if both pedals are touched together. A stale
   // brake press must never make the accelerator keep the car in reverse.
   const brakeHeld = controls.brake && !controls.throttle;
@@ -314,13 +318,18 @@ export function stepVehicleMotion(
     motion.tuning.massKg;
   const slipstreamAcceleration = slipstream * (0.5 + speedRatio * 1.35);
   const rollingResistance = surface.rollingResistance * (motion.speedMps > 0.1 ? 1 : 0);
+  const engineBraking =
+    !controls.throttle && !brakeHeld && !motion.reverse && motion.speedMps > 0.1
+      ? 0.24 + gearRatio * 0.11
+      : 0;
 
   let longitudinalAcceleration =
     engineAcceleration +
     nitroAcceleration +
     slipstreamAcceleration -
     aerodynamicDrag -
-    rollingResistance;
+    rollingResistance -
+    engineBraking;
   if (controls.throttle && motion.reverse) {
     if (motion.speedMps <= 0.65) {
       motion.reverse = false;
@@ -402,28 +411,36 @@ export function stepVehicleMotion(
     controls.nearMissBoost = 0;
   }
 
-  const handbrakeGrip = controls.handbrake ? 0.28 : 1;
   const tireGrip =
     surface.grip *
     weather.gripMultiplier *
     motion.tuning.gripMultiplier *
-    handbrakeGrip *
     downforceGrip;
   const steeringAngle = getSteeringAngle(motion.speedMps, steering);
   const travelDirection = motion.reverse ? -1 : 1;
-  const yawRate =
-    travelDirection *
-    (Math.max(motion.speedMps, 0.6) / VEHICLE_PHYSICS.wheelbaseM) *
-    Math.tan(steeringAngle) *
-    (controls.handbrake ? 1.18 : 1) *
-    (motion.airborne ? 0.38 : clamp(tireGrip, 0.3, 1.2));
-  motion.heading = wrapHeading(motion.heading + yawRate * delta);
+  const tireDynamics = calculateTireDynamics({
+    massKg: motion.tuning.massKg,
+    wheelbaseM: VEHICLE_PHYSICS.wheelbaseM,
+    speedMps: motion.speedMps,
+    lateralSpeedMps: motion.lateralSpeedMps,
+    yawRateRadiansPerSecond: motion.yawRateRadiansPerSecond * travelDirection,
+    steeringAngleRadians: steeringAngle * travelDirection,
+    longitudinalAccelerationMps2: longitudinalAcceleration,
+    tireGrip: motion.airborne ? tireGrip * 0.08 : tireGrip,
+    frontGripMultiplier: motion.tuning.frontTireGripMultiplier ?? 1,
+    rearGripMultiplier: motion.tuning.rearTireGripMultiplier ?? 1,
+    handbrake: controls.handbrake,
+  });
+  const lateralAcceleration = tireDynamics.lateralAccelerationMps2;
+  motion.yawRateRadiansPerSecond = clamp(
+    motion.yawRateRadiansPerSecond +
+      tireDynamics.yawAccelerationRadiansPerSecondSquared * delta * travelDirection,
+    -3.4,
+    3.4,
+  );
+  motion.heading = wrapHeading(motion.heading + motion.yawRateRadiansPerSecond * delta);
+  motion.yawRateRadiansPerSecond *= Math.exp(-delta * (controls.handbrake ? 1.1 : 2.2));
 
-  const lateralAcceleration =
-    steering * motion.speedMps * (controls.handbrake ? 0.52 : 0.025) -
-    motion.lateralSpeedMps *
-      VEHICLE_PHYSICS.lateralGripAcceleration *
-      (motion.airborne ? 0.08 : tireGrip);
   motion.lateralSpeedMps = clamp(
     motion.lateralSpeedMps +
       (lateralAcceleration +

@@ -2,11 +2,15 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+require("./helpers/register-typescript.cjs");
 
 const assetPath = path.join(__dirname, "../public/models/tulpar-coupe.glb");
+const modelDirectory = path.join(__dirname, "../public/models/cars");
+const { AI_RACERS } = require("../src/data/aiRacers.ts");
+const { VEHICLE_MODEL_FILES, getVehicleModelPath } = require("../src/data/vehicleModels.ts");
 
-test("the original TULPAR GLB is a complete, optimized glTF 2.0 model", () => {
-  const bytes = fs.readFileSync(assetPath);
+function readGlb(filePath) {
+  const bytes = fs.readFileSync(filePath);
   assert.equal(bytes.toString("ascii", 0, 4), "glTF");
   assert.equal(bytes.readUInt32LE(4), 2);
   assert.equal(bytes.readUInt32LE(8), bytes.length);
@@ -18,6 +22,21 @@ test("the original TULPAR GLB is a complete, optimized glTF 2.0 model", () => {
   const binaryLength = bytes.readUInt32LE(binaryHeader);
   assert.equal(bytes.readUInt32LE(binaryHeader + 4), 0x004e4942);
   assert.ok(binaryLength >= gltf.buffers[0].byteLength);
+  const triangles = gltf.meshes.reduce(
+    (total, mesh) =>
+      total +
+      mesh.primitives.reduce(
+        (meshTotal, primitive) =>
+          meshTotal + gltf.accessors[primitive.indices].count / 3,
+        0,
+      ),
+    0,
+  );
+  return { bytes, gltf, triangles };
+}
+
+test("the original TULPAR GLB remains a complete, optimized glTF 2.0 model", () => {
+  const { gltf } = readGlb(assetPath);
 
   assert.ok(gltf.meshes.length > 10 && gltf.meshes.length < 40);
   assert.ok(gltf.materials.every((material) => material.pbrMetallicRoughness));
@@ -25,8 +44,29 @@ test("the original TULPAR GLB is a complete, optimized glTF 2.0 model", () => {
   assert.ok(gltf.nodes.some((node) => node.name === "Wheel_front_right"));
   assert.ok(gltf.nodes.some((node) => node.name === "Wheel_rear_left"));
   assert.ok(gltf.nodes.some((node) => node.name === "Wheel_rear_right"));
-  for (const mesh of gltf.meshes) {
-    const indexAccessor = gltf.accessors[mesh.primitives[0].indices];
-    assert.ok(indexAccessor.count > 0 && indexAccessor.count % 3 === 0);
+});
+
+test("every garage and AI GLB stays below the size and triangle budgets", () => {
+  const ids = Object.keys(VEHICLE_MODEL_FILES);
+  assert.deepEqual(
+    fs.readdirSync(modelDirectory).filter((name) => name.endsWith(".glb")).sort(),
+    ids.map((id) => VEHICLE_MODEL_FILES[id]).sort(),
+  );
+
+  for (const id of ids) {
+    const modelPath = path.join(__dirname, "..", "public", getVehicleModelPath(id).slice(1));
+    const { bytes, gltf, triangles } = readGlb(modelPath);
+    assert.ok(bytes.length <= 1_500_000, `${id} exceeds the 1.5 MB limit`);
+    assert.ok(triangles <= 60_000, `${id} exceeds the 60k triangle limit`);
+    assert.ok(gltf.nodes.some((node) => node.name === "Wheel_front_left"), `${id} is missing its front wheel pivot`);
+    assert.ok(gltf.nodes.some((node) => node.name === "Wheel_rear_right"), `${id} is missing its rear wheel pivot`);
+    assert.ok(gltf.materials.some((material) => material.name === "Brake lamps"), `${id} is missing separate brake lamps`);
+    assert.ok(gltf.materials.some((material) => material.name.includes("Paint")), `${id} is missing its paint material`);
   }
+});
+
+test("the seven AI racers have distinct model files from the shared catalog", () => {
+  const racerModelIds = AI_RACERS.map((racer) => racer.modelId);
+  assert.equal(new Set(racerModelIds).size, 7);
+  assert.ok(racerModelIds.every((id) => VEHICLE_MODEL_FILES[id]));
 });

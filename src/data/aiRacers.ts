@@ -1,3 +1,5 @@
+import type { VehicleModelId } from "./vehicleModels";
+
 export type RacerDifficulty = "easy" | "medium" | "hard" | "legendary";
 export type RacerPersonality = "aggressive" | "cautious" | "balanced";
 
@@ -5,6 +7,8 @@ export type AiRacerProfile = {
   id: string;
   name: string;
   vehicleName: string;
+  modelId: VehicleModelId;
+  number: number;
   color: string;
   difficulty: RacerDifficulty;
   personality: RacerPersonality;
@@ -21,6 +25,8 @@ export const AI_RACERS: AiRacerProfile[] = [
     id: "poyraz-kaptan",
     name: "Poyraz Kaptan",
     vehicleName: "Karayel RS",
+    modelId: "racer-poyraz",
+    number: 1,
     color: "#3B9CA3",
     difficulty: "medium",
     personality: "aggressive",
@@ -35,6 +41,8 @@ export const AI_RACERS: AiRacerProfile[] = [
     id: "mercan",
     name: "Mercan",
     vehicleName: "Mercan GT",
+    modelId: "racer-mercan",
+    number: 2,
     color: "#E17A63",
     difficulty: "hard",
     personality: "balanced",
@@ -49,6 +57,8 @@ export const AI_RACERS: AiRacerProfile[] = [
     id: "kervan-ustasi",
     name: "Kervan Ustası",
     vehicleName: "Kervan XR",
+    modelId: "racer-kervan",
+    number: 3,
     color: "#C8A15B",
     difficulty: "easy",
     personality: "cautious",
@@ -63,6 +73,8 @@ export const AI_RACERS: AiRacerProfile[] = [
     id: "dag-kartali",
     name: "Dağ Kartalı",
     vehicleName: "Zirve 4x4",
+    modelId: "racer-zirve",
+    number: 4,
     color: "#8097C3",
     difficulty: "hard",
     personality: "cautious",
@@ -77,6 +89,8 @@ export const AI_RACERS: AiRacerProfile[] = [
     id: "peribacasi",
     name: "Peribacası Cadısı",
     vehicleName: "Peri S",
+    modelId: "racer-peri",
+    number: 5,
     color: "#A483C6",
     difficulty: "medium",
     personality: "aggressive",
@@ -91,6 +105,8 @@ export const AI_RACERS: AiRacerProfile[] = [
     id: "gece-kusu",
     name: "Gece Kuşu",
     vehicleName: "Kuzgun R",
+    modelId: "racer-kuzgun",
+    number: 6,
     color: "#7B8B98",
     difficulty: "legendary",
     personality: "balanced",
@@ -105,6 +121,8 @@ export const AI_RACERS: AiRacerProfile[] = [
     id: "beyaz-simsek",
     name: "Beyaz Şimşek",
     vehicleName: "Şimşek Aero",
+    modelId: "racer-simsek",
+    number: 7,
     color: "#E5E6DD",
     difficulty: "easy",
     personality: "balanced",

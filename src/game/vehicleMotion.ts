@@ -1,13 +1,15 @@
 import { VEHICLE_PHYSICS, type SurfaceType } from "../constants/vehiclePhysics";
 import type { DriveInputFrame } from "./input";
 
-export type DriveCameraMode = "chase" | "wide" | "hood";
+export type DriveCameraMode = "chase" | "close" | "wide" | "hood" | "cockpit";
 
 export type VehicleTuning = {
   maxSpeedMps: number;
   accelerationMultiplier: number;
   brakingMultiplier: number;
   gripMultiplier: number;
+  frontTireGripMultiplier?: number;
+  rearTireGripMultiplier?: number;
   nitroMultiplier: number;
   massKg: number;
 };
@@ -16,6 +18,7 @@ export type VehicleMotionState = {
   x: number;
   z: number;
   heading: number;
+  yawRateRadiansPerSecond: number;
   steeringInput: number;
   speedMps: number;
   reverse: boolean;
@@ -119,6 +122,7 @@ export function createVehicleMotion(
     x: 0,
     z: 0,
     heading: 0,
+    yawRateRadiansPerSecond: 0,
     steeringInput: 0,
     speedMps: 0,
     reverse: false,

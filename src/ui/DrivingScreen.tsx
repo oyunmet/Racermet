@@ -52,7 +52,12 @@ import {
   type GraphicsQualityMode,
   type GraphicsQualityTier,
 } from "../game/performanceQuality";
-import { createRaceField, getPlayerRacePosition, type RaceFieldState } from "../game/ai/raceField";
+import {
+  createRaceField,
+  getPlayerRaceGap,
+  getPlayerRacePosition,
+  type RaceFieldState,
+} from "../game/ai/raceField";
 import { createInitialTrackMotion } from "../game/track/raceStart";
 import {
   createRaceModeRuntime,
@@ -122,6 +127,7 @@ type DrivingTelemetry = {
   heading: number;
   position: number;
   participantCount: number;
+  raceGap: { racerName: string; seconds: number; kind: "to-ahead" | "lead-over" } | null;
   nearMissSeconds: number;
   shortcutPulseSeconds: number;
   shortcutDistanceSavedMeters: number;
@@ -141,8 +147,10 @@ const PHOTO_FILTER_TINT: Record<PhotoFilter, string> = {
 
 const CAMERA_OPTIONS: CameraOption[] = [
   { mode: "chase", label: "TAKİP" },
+  { mode: "close", label: "YAKIN" },
   { mode: "wide", label: "UZAK" },
   { mode: "hood", label: "KAPUT" },
+  { mode: "cockpit", label: "KOKPİT" },
 ];
 
 function readDrivingTelemetry(
@@ -175,6 +183,7 @@ function readDrivingTelemetry(
     heading: motion.heading,
     position: getPlayerRacePosition(motion, raceField),
     participantCount: raceField.racers.filter((racer) => !racer.eliminated).length + 1,
+    raceGap: getPlayerRaceGap(motion, raceField),
     nearMissSeconds: raceField.nearMissPulseSeconds,
     shortcutPulseSeconds: motion.shortcutPulseSeconds,
     shortcutDistanceSavedMeters: motion.shortcutDistanceSavedMeters,
@@ -1248,6 +1257,16 @@ export function DrivingScreen() {
                 {telemetry.position} / {telemetry.participantCount}
               </Text>
             </View>
+            {telemetry.raceGap && (
+              <View style={styles.positionRow}>
+                <Text style={styles.raceMetaLabel}>
+                  {telemetry.raceGap.kind === "to-ahead" ? "ÖNÜNDE" : "AVANTAJ"}
+                </Text>
+                <Text numberOfLines={1} style={styles.raceTime}>
+                  {telemetry.raceGap.racerName} · {telemetry.raceGap.seconds.toFixed(1)} sn
+                </Text>
+              </View>
+            )}
           </View>
           {showKeyboardHelp ? (
             <View style={[styles.helpChip, compactLayout && styles.helpChipCompact]}>

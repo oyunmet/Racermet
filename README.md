@@ -93,8 +93,8 @@ Ana menüden **Kariyere Devam Et** ile hikâyeye, **Serbest Yarış · 12 Mod**
 ile pist/mod seçimine, **Garaj** ile araçlara, **Görevler** ile ilerleme
 merkezine ulaşılır. Serbest sürüş denemesi pist/mod seçiminden başlar.
 Native uygulama ve Replit web önizlemesi sürüşü gerçek zamanlı 3B sahnede gösterir.
-Web sürüşünde oyuncu aracı yüksek ayrıntılı, projeye özel GLB modelidir; pist ve
-bölge çevresi Three.js geometrisiyle çizilir.
+Web sürüşünde oyuncu ve yedi rakip, araç kataloğuna göre seçilen projeye özel GLB
+modellerini kullanır; pist ve bölge çevresi Three.js geometrisiyle çizilir.
 
 - Dokunmatik: soldaki dönen direksiyon simidi, sağdaki gaz/fren ve ayrı el freni/nitro düğmeleri
 - Web klavyesi: `W`/`↑` gaz, `S`/`↓` fren, `A`/`D` veya `←`/`→` direksiyon
@@ -220,7 +220,7 @@ oluşturur. Düello ödülü yerel garaj açılımı olarak saklanır.
 ## Aşama 14 kalite ve performans
 
 - `npm test` fizik, yarış akışı ve GLB varlığı dahil odaklı regresyon senaryoları çalıştırır; `npm run typecheck` strict TypeScript kontrolüdür.
-- Tarayıcı oyuncu aracı `public/models/tulpar-coupe.glb` içindeki 26 birleştirilmiş PBR mesh ve 4 dönen teker pivottan oluşur; kaynak modeli `python tools/create_tulpar_glb.py` yeniden üretir. Harici/telifli araç modeli kullanılmaz.
+- Tarayıcı araçları `public/models/cars/` içindeki model kataloğundan yüklenir. Oyuncu gövdesi boyaya duyarlı clearcoat PBR malzeme, araç tekerleri dönen pivotlar ve fren lambaları ayrı emissive materyal kullanır. Özgün modeller `python3 tools/create_tulpar_glb.py` ile üretilir; her GLB 1.5 MB ve 60.000 üçgen sınırının altındadır. Harici model veya doku kullanılmaz; ayrıntılar `CREDITS.md` içindedir.
 - İstanbul, Kapadokya, Ege, Pamukkale, Karadeniz, Doğu Anadolu, Güneydoğu ve Ankara çevreleri WebGL sahnesinde 3B zemin, su, şehir/doğa siluetleri ve bölge ayrıntılarıyla çizilir.
 - Native ve web 3B sahneleri düşük kare hızında çizim çözünürlüğünü düşürüp toparlanınca geri yükseltir.
 - Ekran okuyucu etiketleri ve seçili/anahtar durumları ana menü, kariyer, garaj, görevler, sürüş, fotoğraf ve ses kontrollerinde kullanılır.

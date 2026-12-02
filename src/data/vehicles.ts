@@ -1,4 +1,5 @@
 import type { VehicleTuning } from "../game/vehicleMotion";
+import type { VehicleModelId } from "./vehicleModels";
 
 export type VehicleClass = "C" | "B" | "A" | "S" | "Offroad" | "Rally" | "Efsane";
 export type VehicleDriveType = "Önden çekiş" | "Arkadan itiş" | "Dört çeker";
@@ -9,6 +10,7 @@ export type VehicleProfile = VehicleTuning & {
   name: string;
   vehicleClass: VehicleClass;
   bodyStyle: VehicleBodyStyle;
+  modelId?: VehicleModelId;
   description: string;
   color: string;
   secondaryColor: string;
@@ -52,6 +54,7 @@ export const VEHICLES = [
     name: "Tulpar Prototip",
     vehicleClass: "C",
     bodyStyle: "coupe",
+    modelId: "tulpar-prototip",
     description: "Ustanın atölyesinden kalan, dengeli ve geliştirilebilir prototip.",
     color: "#C93235",
     secondaryColor: "#8E2028",
@@ -62,6 +65,8 @@ export const VEHICLES = [
     accelerationMultiplier: 1,
     brakingMultiplier: 1,
     gripMultiplier: 1,
+    frontTireGripMultiplier: 1.02,
+    rearTireGripMultiplier: 1.03,
     nitroMultiplier: 1,
     massKg: 1280,
   },
@@ -70,6 +75,7 @@ export const VEHICLES = [
     name: "Kartal GT",
     vehicleClass: "C",
     bodyStyle: "coupe",
+    modelId: "gt",
     description: "Şehir içinde çevik, uzun düzlüklerde güven veren hafif sporcu.",
     color: "#4F8F9A",
     secondaryColor: "#28515A",
@@ -106,6 +112,7 @@ export const VEHICLES = [
     name: "Akrep RS",
     vehicleClass: "A",
     bodyStyle: "muscle",
+    modelId: "classic",
     description: "Sert kalkışı ve güçlü frenleriyle kısa sprintlerde öne çıkar.",
     color: "#D66B3D",
     secondaryColor: "#74351F",
@@ -116,6 +123,8 @@ export const VEHICLES = [
     accelerationMultiplier: 1.18,
     brakingMultiplier: 1.12,
     gripMultiplier: 0.96,
+    frontTireGripMultiplier: 1.04,
+    rearTireGripMultiplier: 0.92,
     nitroMultiplier: 1.05,
     massKg: 1510,
   },
@@ -124,6 +133,7 @@ export const VEHICLES = [
     name: "Yıldız X",
     vehicleClass: "A",
     bodyStyle: "hyper",
+    modelId: "supercar",
     description: "Dengeli aerodinamik gövdesi uzun yolda yüksek hızı korur.",
     color: "#D9C15E",
     secondaryColor: "#756633",
@@ -178,6 +188,7 @@ export const VEHICLES = [
     name: "Şahin Rally",
     vehicleClass: "Rally",
     bodyStyle: "rally",
+    modelId: "rally",
     description: "Çakıl ve kar etaplarında tutuşunu koruyan ralli otomobili.",
     color: "#D9D6CA",
     secondaryColor: "#9F292D",
@@ -188,6 +199,8 @@ export const VEHICLES = [
     accelerationMultiplier: 1.06,
     brakingMultiplier: 1.08,
     gripMultiplier: 1.24,
+    frontTireGripMultiplier: 1.05,
+    rearTireGripMultiplier: 1.2,
     nitroMultiplier: 0.98,
     massKg: 1320,
   },
@@ -224,6 +237,8 @@ export const VEHICLES = [
     accelerationMultiplier: 1.02,
     brakingMultiplier: 1.06,
     gripMultiplier: 1.12,
+    frontTireGripMultiplier: 0.94,
+    rearTireGripMultiplier: 1.08,
     nitroMultiplier: 0.96,
     massKg: 1240,
   },

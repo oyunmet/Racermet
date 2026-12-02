@@ -11,6 +11,7 @@ import { stepRaceMode } from "./modes/raceModeEngine";
 import { getRegionSky, getWeather } from "./track/environment";
 import { sampleTrackAtDistance, type SplineTrack } from "./track/splineTrack";
 import { createPixelTextGeometry } from "./track/textGeometry";
+import { createRaceNumberGeometry } from "./track/numberGeometry";
 import {
   getVehicleForwardVector,
   getVehicleModelYaw,
@@ -263,6 +264,7 @@ function Wheel({
 function TulparPrototype(props: DriveSceneProps) {
   const { motionRef, controlsRef, raceFieldRef, track, vehicle } = props;
   const car = useRef<THREE.Group>(null);
+  const brakeLightMeshes = useRef<Array<THREE.Mesh | null>>([]);
   const simulationAccumulator = useRef(0);
   const bodyGeometry = useMemo(() => makeVehicleBody(vehicle.bodyStyle), [vehicle.bodyStyle]);
   const bodyScale: [number, number, number] =
@@ -306,6 +308,19 @@ function TulparPrototype(props: DriveSceneProps) {
     }
 
     const motion = motionRef.current;
+    const brakeLightsOn = controlsRef.current.brake && !controlsRef.current.throttle;
+    for (const mesh of brakeLightMeshes.current) {
+      if (!mesh) continue;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of materials) {
+        if (
+          material instanceof THREE.MeshStandardMaterial ||
+          material instanceof THREE.MeshPhysicalMaterial
+        ) {
+          material.emissiveIntensity = brakeLightsOn ? 2.4 : 0.28;
+        }
+      }
+    }
     if (car.current) {
       car.current.position.set(
         motion.x,
@@ -406,9 +421,14 @@ function TulparPrototype(props: DriveSceneProps) {
               roughness={0.2}
             />
           </mesh>
-          <mesh position={[side * 0.54, 0.43, 1.72]}>
+          <mesh
+            ref={(mesh) => {
+              brakeLightMeshes.current[side === -1 ? 0 : 1] = mesh;
+            }}
+            position={[side * 0.54, 0.43, 1.72]}
+          >
             <boxGeometry args={[0.4, 0.12, 0.08]} />
-            <meshStandardMaterial color="#E74A42" emissive="#D52329" emissiveIntensity={0.75} />
+            <meshStandardMaterial color="#E74A42" emissive="#D52329" emissiveIntensity={0.28} />
           </mesh>
           <mesh position={[side * 0.99, 0.82, -0.56]} rotation={[0, 0, side * 0.18]}>
             <boxGeometry args={[0.28, 0.09, 0.2]} />
@@ -441,9 +461,18 @@ type EffectParticle = {
 };
 
 const EFFECT_PARTICLE_COUNT = 40;
+const TIRE_MARK_COUNT = 320;
+
+type TireMark = {
+  x: number;
+  z: number;
+  heading: number;
+  visible: boolean;
+};
 
 function VehicleEffects({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
   const particlesRef = useRef<THREE.InstancedMesh>(null);
+  const tireMarksRef = useRef<THREE.InstancedMesh>(null);
   const particles = useMemo<EffectParticle[]>(
     () =>
       Array.from({ length: EFFECT_PARTICLE_COUNT }, () => ({
@@ -461,6 +490,12 @@ function VehicleEffects({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
   const sparkColor = useMemo(() => new THREE.Color("#FFE09A"), []);
   const particleColor = useMemo(() => new THREE.Color(), []);
   const cursor = useRef(0);
+  const tireMarkCursor = useRef(0);
+  const tireMarkTimer = useRef(0);
+  const tireMarks = useMemo<TireMark[]>(
+    () => Array.from({ length: TIRE_MARK_COUNT }, () => ({ x: 0, z: 0, heading: 0, visible: false })),
+    [],
+  );
   const seed = useRef(1);
   const emitTimer = useRef(0);
   const previousDamage = useRef(motionRef.current.damage);
@@ -471,6 +506,7 @@ function VehicleEffects({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
     const motion = motionRef.current;
     const step = Math.min(delta, 0.05);
     emitTimer.current += step;
+    tireMarkTimer.current += step;
     const random = () => {
       seed.current += 1;
       const value = Math.sin(seed.current * 127.1) * 43758.5453;
@@ -509,6 +545,20 @@ function VehicleEffects({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
       }
       if (motion.nitroActive) spawn("nitro");
     }
+    if (motion.drifting && tireMarkTimer.current >= 0.08) {
+      tireMarkTimer.current %= 0.08;
+      const forward = getVehicleForwardVector(motion.heading);
+      const right = getVehicleRightVector(motion.heading);
+      for (const side of [-1, 1] as const) {
+        const mark = tireMarks[tireMarkCursor.current];
+        tireMarkCursor.current = (tireMarkCursor.current + 1) % tireMarks.length;
+        if (!mark) continue;
+        mark.x = motion.x - forward.x * 1.18 + right.x * side * 0.78;
+        mark.z = motion.z - forward.z * 1.18 + right.z * side * 0.78;
+        mark.heading = motion.heading;
+        mark.visible = true;
+      }
+    }
 
     if (motion.damage > previousDamage.current + 0.35) {
       for (let index = 0; index < 12; index += 1) spawn("spark");
@@ -540,19 +590,37 @@ function VehicleEffects({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
     }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+
+    const markMesh = tireMarksRef.current;
+    if (markMesh) {
+      tireMarks.forEach((mark, index) => {
+        object.position.set(mark.x, 0.018, mark.z);
+        object.rotation.set(0, getVehicleModelYaw(mark.heading), 0);
+        object.scale.set(mark.visible ? 1 : 0, 1, 1);
+        object.updateMatrix();
+        markMesh.setMatrixAt(index, object.matrix);
+      });
+      markMesh.instanceMatrix.needsUpdate = true;
+    }
   });
 
   return (
-    <instancedMesh ref={particlesRef} args={[undefined, undefined, EFFECT_PARTICLE_COUNT]}>
-      <sphereGeometry args={[0.16, 7, 5]} />
-      <meshBasicMaterial transparent opacity={0.78} />
-    </instancedMesh>
+    <>
+      <instancedMesh ref={particlesRef} args={[undefined, undefined, EFFECT_PARTICLE_COUNT]}>
+        <sphereGeometry args={[0.16, 7, 5]} />
+        <meshBasicMaterial transparent opacity={0.78} />
+      </instancedMesh>
+      <instancedMesh ref={tireMarksRef} args={[undefined, undefined, TIRE_MARK_COUNT]} frustumCulled={false}>
+        <boxGeometry args={[0.13, 0.018, 0.7]} />
+        <meshStandardMaterial color="#25282A" transparent opacity={0.4} roughness={1} depthWrite={false} />
+      </instancedMesh>
+    </>
   );
 }
 
 type MovingTrackVehicleProps = {
   vehicle:
-    | Pick<AiRacerState, "distance" | "lateralOffset" | "color">
+    | Pick<AiRacerState, "distance" | "lateralOffset" | "color" | "modelId" | "number">
     | Pick<TrafficVehicleState, "distance" | "lateralOffset" | "color" | "kind">;
   track: DriveSceneProps["track"];
   scale?: number;
@@ -561,6 +629,21 @@ type MovingTrackVehicleProps = {
 function MovingTrackVehicle({ vehicle, track, scale = 1 }: MovingTrackVehicleProps) {
   const group = useRef<THREE.Group>(null);
   const isTruck = "kind" in vehicle && vehicle.kind === "truck";
+  const racerNumber = "number" in vehicle ? vehicle.number : null;
+  const modelId = "modelId" in vehicle ? vehicle.modelId : "";
+  const isRally = modelId.includes("zirve") || modelId.includes("kervan");
+  const isSupercar = modelId.includes("poyraz") || modelId.includes("kuzgun");
+  const bodyWidth = isTruck ? 1.95 : racerNumber ? 1.48 + racerNumber * 0.025 : 1.65;
+  const bodyLength = isTruck ? 4.7 : racerNumber ? 2.98 + racerNumber * 0.045 : 3.25;
+  const bodyHeight = isTruck ? 1.05 : racerNumber ? 0.47 + racerNumber * 0.018 : 0.55;
+  const cabinWidth = isTruck ? 1.55 : bodyWidth * (isRally ? 0.72 : isSupercar ? 0.62 : 0.68);
+  const cabinHeight = isTruck ? 1.05 : isRally ? 0.52 : isSupercar ? 0.34 : 0.4;
+  const cabinY = isTruck ? 1.35 : 0.58 + bodyHeight / 2 + cabinHeight / 2;
+  const numberGeometry = useMemo(
+    () => racerNumber === null ? null : createRaceNumberGeometry(racerNumber),
+    [racerNumber],
+  );
+  useEffect(() => () => numberGeometry?.dispose(), [numberGeometry]);
 
   useFrame(() => {
     if (!group.current) return;
@@ -576,13 +659,22 @@ function MovingTrackVehicle({ vehicle, track, scale = 1 }: MovingTrackVehiclePro
   return (
     <group ref={group} scale={scale * (isTruck ? 1.18 : 1)}>
       <mesh position={[0, 0.48, 0]} castShadow receiveShadow>
-        <boxGeometry args={isTruck ? [1.95, 1.05, 4.7] : [1.65, 0.55, 3.25]} />
+        <boxGeometry args={[bodyWidth, bodyHeight, bodyLength]} />
         <meshPhysicalMaterial color={vehicle.color} metalness={0.38} roughness={0.34} clearcoat={0.56} />
       </mesh>
-      <mesh position={isTruck ? [0, 1.35, -1.35] : [0, 0.83, -0.18]}>
-        <boxGeometry args={isTruck ? [1.55, 1.05, 1.85] : [1.16, 0.42, 1.22]} />
+      <mesh position={isTruck ? [0, cabinY, -1.35] : [0, cabinY, -0.18]}>
+        <boxGeometry args={isTruck ? [cabinWidth, cabinHeight, 1.85] : [cabinWidth, cabinHeight, 1.22]} />
         <meshPhysicalMaterial color="#83AAB4" roughness={0.18} metalness={0.12} transparent opacity={0.84} />
       </mesh>
+      {numberGeometry && (
+        <mesh
+          geometry={numberGeometry}
+          position={[0, cabinY + cabinHeight / 2 + 0.025, -0.18]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
+          <meshBasicMaterial color="#FFF4D8" side={THREE.DoubleSide} />
+        </mesh>
+      )}
       {[-1, 1].map((side) => (
         <group key={side}>
           <mesh position={[side * (isTruck ? 1 : 0.85), 0.36, isTruck ? -1.65 : -1.25]}>
@@ -1160,6 +1252,7 @@ function TrackCourse({
           </mesh>
         </>
       )}
+      {region.theme === "istanbul" && <NativeBosphorusFerries />}
       <RegionalScenery
         track={track}
         region={region}
@@ -1355,6 +1448,44 @@ function TrackCourse({
   );
 }
 
+function NativeBosphorusFerries() {
+  const boats = useRef<Array<THREE.Group | null>>([]);
+  useFrame((_, delta) => {
+    boats.current.forEach((boat, index) => {
+      if (!boat) return;
+      boat.position.z += (index % 2 === 0 ? 1 : -1) * delta * 2.2;
+      if (boat.position.z > 310) boat.position.z = -310;
+      if (boat.position.z < -310) boat.position.z = 310;
+      boat.position.y = Math.sin(boat.position.z * 0.03 + index) * 0.12;
+    });
+  });
+  return (
+    <group>
+      {[0, 1, 2].map((index) => (
+        <group
+          key={index}
+          ref={(boat) => { boats.current[index] = boat; }}
+          position={[index === 2 ? 350 : -185, 0, -220 + index * 210]}
+          rotation={[0, index % 2 === 0 ? 0 : Math.PI, 0]}
+        >
+          <mesh position={[0, 0.42, 0]}>
+            <boxGeometry args={[5.2, 0.82, 14.5]} />
+            <meshStandardMaterial color="#E6E1D6" roughness={0.68} />
+          </mesh>
+          <mesh position={[0, 1.34, -1]}>
+            <boxGeometry args={[3.4, 1.25, 5]} />
+            <meshPhysicalMaterial color="#F1EEE5" roughness={0.42} />
+          </mesh>
+          <mesh position={[0, 1.98, -1.05]}>
+            <boxGeometry args={[3.45, 0.12, 5.1]} />
+            <meshStandardMaterial color="#B8493E" />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 function FollowCamera({
   motionRef,
   cameraMode,
@@ -1377,19 +1508,24 @@ function FollowCamera({
       1,
     );
     const isHood = cameraMode === "hood";
-    const distance = (cameraMode === "wide" ? 14 : 9.6) / photoCamera.zoom;
-    const height = (cameraMode === "wide" ? 7.2 : 4) + photoCamera.height;
-    const localZ = isHood ? -0.2 : distance;
-    const localY = (isHood ? 1.55 : height) + photoCamera.height;
+    const isCockpit = cameraMode === "cockpit";
+    const distance =
+      (cameraMode === "wide" ? 14 : cameraMode === "close" ? 6.4 : 9.6) /
+      photoCamera.zoom;
+    const height =
+      (cameraMode === "wide" ? 7.2 : cameraMode === "close" ? 2.75 : 4) +
+      photoCamera.height;
+    const localZ = isHood ? -0.2 : isCockpit ? -0.46 : distance;
+    const localY = (isHood ? 1.55 : isCockpit ? 1.12 : height) + photoCamera.height;
     const offsetX = -forward.x * localZ;
     const offsetZ = -forward.z * localZ;
     const sideX = right.x * photoCamera.side;
     const sideZ = right.z * photoCamera.side;
     desiredPosition.set(x + offsetX + sideX, localY, z + offsetZ + sideZ);
     desiredTarget.set(
-      x + forward.x * ((isHood ? 11 : 4.8) + photoCamera.lookAhead) + sideX,
-      (isHood ? 1.38 : 0.72) + photoCamera.height,
-      z + forward.z * ((isHood ? 11 : 4.8) + photoCamera.lookAhead) + sideZ,
+      x + forward.x * ((isHood ? 11 : isCockpit ? 22 : 4.8) + photoCamera.lookAhead) + sideX,
+      (isHood ? 1.38 : isCockpit ? 1.15 : 0.72) + photoCamera.height,
+      z + forward.z * ((isHood ? 11 : isCockpit ? 22 : 4.8) + photoCamera.lookAhead) + sideZ,
     );
     if (!initialized.current) {
       target.copy(desiredTarget);
@@ -1457,6 +1593,55 @@ function AdaptiveQuality({
   return null;
 }
 
+function NativeSkyObjects({
+  timeOfDay,
+}: {
+  timeOfDay: DriveSceneProps["conditions"]["timeOfDay"];
+}) {
+  const layer = useRef<THREE.Group>(null);
+  const clouds = useRef<THREE.Group>(null);
+  const camera = useThree((state) => state.camera);
+  const night = timeOfDay === "night";
+  useFrame((_, delta) => {
+    if (!layer.current || !clouds.current) return;
+    layer.current.position.set(camera.position.x, 0, camera.position.z);
+    clouds.current.position.x =
+      ((clouds.current.position.x + delta * 0.42 + 135) % 270) - 135;
+  });
+  return (
+    <group ref={layer} frustumCulled={false}>
+      {!night && (
+        <mesh position={[72, 104, -320]}>
+          <sphereGeometry args={[8, 14, 10]} />
+          <meshBasicMaterial color={timeOfDay === "sunset" ? "#FFD69B" : "#FFF0C6"} />
+        </mesh>
+      )}
+      <group ref={clouds}>
+        {[
+          [-82, 72, -260],
+          [-22, 84, -340],
+          [63, 69, -290],
+          [118, 91, -390],
+        ].map(([x, y, z], index) => (
+          <group key={index} position={[x!, y!, z!]} scale={index % 2 === 0 ? 1 : 0.72}>
+            {[-1, 0, 1].map((offset) => (
+              <mesh key={offset} position={[offset * 4.2, Math.abs(offset) === 1 ? 0.2 : 0, 0]}>
+                <sphereGeometry args={[4.1, 10, 7]} />
+                <meshBasicMaterial
+                  color={night ? "#74808E" : "#F7F5ED"}
+                  transparent
+                  opacity={night ? 0.34 : 0.78}
+                  depthWrite={false}
+                />
+              </mesh>
+            ))}
+          </group>
+        ))}
+      </group>
+    </group>
+  );
+}
+
 function SceneContents(props: DriveSceneProps) {
   const skyColor = getRegionSky(
     props.region,
@@ -1502,6 +1687,7 @@ function SceneContents(props: DriveSceneProps) {
         shadow-camera-top={70}
         shadow-camera-bottom={-70}
       />
+      <NativeSkyObjects timeOfDay={props.conditions.timeOfDay} />
       <TrackCourse
         motionRef={props.motionRef}
         track={props.track}

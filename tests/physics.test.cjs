@@ -18,11 +18,45 @@ const {
 } = require("../src/game/vehicleMotion.ts");
 const { createInitialTrackMotion } = require("../src/game/track/raceStart.ts");
 const { sampleTrackAtDistance } = require("../src/game/track/splineTrack.ts");
+const { calculateTireDynamics } = require("../src/game/physics/tireDynamics.ts");
 
 test("engine torque remains positive and peaks near the tuned RPM", () => {
   const peak = calculateEngineTorque(4_250);
   assert.ok(peak > 0);
   assert.ok(peak > calculateEngineTorque(9_000));
+});
+
+test("front and rear tire limits produce distinct understeer and oversteer behavior", () => {
+  const input = {
+    massKg: 1280,
+    wheelbaseM: 2.75,
+    speedMps: 20,
+    lateralSpeedMps: 8,
+    yawRateRadiansPerSecond: 0.2,
+    steeringAngleRadians: 0.18,
+    longitudinalAccelerationMps2: 0,
+    tireGrip: 1,
+    frontGripMultiplier: 1,
+    rearGripMultiplier: 1,
+    handbrake: false,
+  };
+  const balanced = calculateTireDynamics(input);
+  const understeer = calculateTireDynamics({
+    ...input,
+    frontGripMultiplier: 0.1,
+    rearGripMultiplier: 1.1,
+  });
+  const oversteer = calculateTireDynamics({
+    ...input,
+    frontGripMultiplier: 1.1,
+    rearGripMultiplier: 0.1,
+  });
+  const handbrakeDrift = calculateTireDynamics({ ...input, handbrake: true });
+
+  assert.ok(Math.abs(understeer.frontLateralForceN) < Math.abs(balanced.frontLateralForceN));
+  assert.ok(Math.abs(oversteer.rearLateralForceN) < Math.abs(balanced.rearLateralForceN));
+  assert.ok(Math.abs(handbrakeDrift.rearLateralForceN) < Math.abs(balanced.rearLateralForceN));
+  assert.ok(Number.isFinite(balanced.yawAccelerationRadiansPerSecondSquared));
 });
 
 test("throttle accelerates and braking reduces speed", () => {
@@ -42,6 +76,21 @@ test("throttle accelerates and braking reduces speed", () => {
   }
   assert.ok(motion.speedMps < acceleratedSpeed);
   assert.ok(motion.speedMps >= 0);
+});
+
+test("engine braking is stronger in a lower gear when the throttle is released", () => {
+  const lowGear = createVehicleMotion();
+  const highGear = createVehicleMotion();
+  lowGear.speedMps = 18;
+  highGear.speedMps = 18;
+  lowGear.gear = 1;
+  highGear.gear = 6;
+  const controls = createDriveControls();
+
+  stepVehicleMotion(lowGear, controls, 1 / 60);
+  stepVehicleMotion(highGear, controls, 1 / 60);
+
+  assert.ok(lowGear.speedMps < highGear.speedMps);
 });
 
 test("two seconds of throttle move forward along the heading and match the model nose", () => {
