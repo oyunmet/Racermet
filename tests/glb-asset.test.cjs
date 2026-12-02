@@ -4,10 +4,12 @@ const path = require("node:path");
 const test = require("node:test");
 require("./helpers/register-typescript.cjs");
 
+const THREE = require("three");
 const assetPath = path.join(__dirname, "../public/models/tulpar-coupe.glb");
 const modelDirectory = path.join(__dirname, "../public/models/cars");
 const { AI_RACERS } = require("../src/data/aiRacers.ts");
 const { VEHICLE_MODEL_FILES, getVehicleModelPath } = require("../src/data/vehicleModels.ts");
+const { createPhysicalPaintMaterial } = require("../src/game/vehicleMaterials.ts");
 
 function readGlb(filePath) {
   const bytes = fs.readFileSync(filePath);
@@ -34,6 +36,27 @@ function readGlb(filePath) {
   );
   return { bytes, gltf, triangles };
 }
+
+test("standard vehicle paint converts to a physical material without losing base properties", () => {
+  const source = new THREE.MeshStandardMaterial({
+    color: "#B63A48",
+    roughness: 0.27,
+    metalness: 0.76,
+    opacity: 0.82,
+    transparent: true,
+  });
+  source.name = "Body Paint";
+
+  const material = createPhysicalPaintMaterial(source);
+
+  assert.ok(material instanceof THREE.MeshPhysicalMaterial);
+  assert.equal(material.name, source.name);
+  assert.equal(material.color.getHex(), source.color.getHex());
+  assert.equal(material.roughness, source.roughness);
+  assert.equal(material.metalness, source.metalness);
+  assert.equal(material.opacity, source.opacity);
+  assert.equal(material.transparent, source.transparent);
+});
 
 test("the original TULPAR GLB remains a complete, optimized glTF 2.0 model", () => {
   const { gltf } = readGlb(assetPath);

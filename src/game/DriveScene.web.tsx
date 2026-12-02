@@ -12,6 +12,7 @@ import { getRegionSky, getWeather } from "./track/environment";
 import { sampleTrackAtDistance } from "./track/splineTrack";
 import { createPixelTextGeometry } from "./track/textGeometry";
 import { createRaceNumberGeometry } from "./track/numberGeometry";
+import { createPhysicalPaintMaterial } from "./vehicleMaterials";
 import { getVehicleModelId, getVehicleModelPath } from "../data/vehicleModels";
 import {
   getVehicleForwardVector,
@@ -1425,8 +1426,12 @@ function cloneCarScene(scene: THREE.Group, color: string, ghost = false) {
     const update = (material: THREE.Material) => {
       let copy = material.clone();
       const isPaint = material.name.toLowerCase().includes("paint");
-      if (isPaint && copy instanceof THREE.MeshStandardMaterial) {
-        const physical = new THREE.MeshPhysicalMaterial().copy(copy);
+      if (
+        isPaint &&
+        copy instanceof THREE.MeshStandardMaterial &&
+        !(copy instanceof THREE.MeshPhysicalMaterial)
+      ) {
+        const physical = createPhysicalPaintMaterial(copy);
         physical.name = copy.name;
         copy.dispose();
         copy = physical;
