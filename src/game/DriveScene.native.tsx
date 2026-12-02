@@ -1,5 +1,6 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber/native";
 import { Suspense, useEffect, useMemo, useRef } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import * as THREE from "three";
 import type { VehicleBodyStyle } from "../data/vehicles";
@@ -14,6 +15,12 @@ import {
   getSteeringAngle,
   VEHICLE_FIXED_STEP_SECONDS,
 } from "./vehicleMotion";
+import {
+  advanceAdaptiveQuality,
+  createAdaptiveQualityState,
+  GRAPHICS_QUALITY_PRESETS,
+  type GraphicsQualityTier,
+} from "./performanceQuality";
 
 function createRoadRibbonGeometry(
   track: SplineTrack,
@@ -253,6 +260,7 @@ function Wheel({
 function TulparPrototype(props: DriveSceneProps) {
   const { motionRef, controlsRef, raceFieldRef, track, vehicle } = props;
   const car = useRef<THREE.Group>(null);
+  const simulationAccumulator = useRef(0);
   const bodyGeometry = useMemo(() => makeVehicleBody(vehicle.bodyStyle), [vehicle.bodyStyle]);
   const bodyScale: [number, number, number] =
     vehicle.bodyStyle === "rally"
@@ -264,14 +272,15 @@ function TulparPrototype(props: DriveSceneProps) {
           : [1, 1, 1];
 
   useFrame((_, delta) => {
-    if (props.raceActive) {
-      let remaining = Math.min(delta, 0.12);
-      while (remaining > 0) {
-        const step = Math.min(remaining, VEHICLE_FIXED_STEP_SECONDS);
+    if (!props.raceActive) {
+      simulationAccumulator.current = 0;
+    } else {
+      simulationAccumulator.current += Math.min(delta, 0.12);
+      while (simulationAccumulator.current >= VEHICLE_FIXED_STEP_SECONDS) {
         stepVehicleMotion(
           motionRef.current,
           controlsRef.current,
-          step,
+          VEHICLE_FIXED_STEP_SECONDS,
           track,
           props.conditions.weather,
         );
@@ -279,7 +288,7 @@ function TulparPrototype(props: DriveSceneProps) {
           raceFieldRef.current,
           track,
           motionRef.current,
-          step,
+          VEHICLE_FIXED_STEP_SECONDS,
           controlsRef.current,
         );
         stepRaceMode(
@@ -287,9 +296,9 @@ function TulparPrototype(props: DriveSceneProps) {
           track,
           motionRef.current,
           raceFieldRef.current,
-          step,
+          VEHICLE_FIXED_STEP_SECONDS,
         );
-        remaining -= step;
+        simulationAccumulator.current -= VEHICLE_FIXED_STEP_SECONDS;
       }
     }
 
@@ -616,14 +625,122 @@ function RaceFieldScene({
   );
 }
 
+type NativeLandmark = {
+  id: string;
+  x: number;
+  z: number;
+  scale: number;
+  variant: number;
+  kind: string;
+};
+
+function DistanceCulledLandmark({
+  landmark,
+  maxDistance,
+  children,
+}: {
+  landmark: NativeLandmark;
+  maxDistance: number;
+  children: ReactNode;
+}) {
+  const group = useRef<THREE.Group>(null);
+  const camera = useThree((state) => state.camera);
+  const elapsed = useRef(0);
+  const maxDistanceSquared = maxDistance * maxDistance;
+
+  useFrame((_, delta) => {
+    elapsed.current += delta;
+    if (elapsed.current < 0.4 || !group.current) return;
+    elapsed.current = 0;
+    const dx = camera.position.x - landmark.x;
+    const dz = camera.position.z - landmark.z;
+    group.current.visible = dx * dx + dz * dz <= maxDistanceSquared;
+  });
+
+  return (
+    <group
+      ref={group}
+      position={[landmark.x, 0, landmark.z]}
+      scale={landmark.scale}
+    >
+      {children}
+    </group>
+  );
+}
+
+function InstancedSceneryTrees({ landmarks }: { landmarks: NativeLandmark[] }) {
+  const trunks = useRef<THREE.InstancedMesh>(null);
+  const crowns = useRef<THREE.InstancedMesh>(null);
+  const object = useMemo(() => new THREE.Object3D(), []);
+  const crownColors = useMemo(
+    () => [new THREE.Color("#47774D"), new THREE.Color("#638B58"), new THREE.Color("#4D8054")],
+    [],
+  );
+
+  useEffect(() => {
+    if (!trunks.current || !crowns.current) return;
+    landmarks.forEach((landmark, index) => {
+      object.position.set(landmark.x, 2.2 * landmark.scale, landmark.z);
+      object.rotation.set(0, landmark.variant * 0.7, 0);
+      object.scale.set(landmark.scale, 4.4 * landmark.scale, landmark.scale);
+      object.updateMatrix();
+      trunks.current?.setMatrixAt(index, object.matrix);
+
+      for (let lobe = 0; lobe < 3; lobe += 1) {
+        const crownIndex = index * 3 + lobe;
+        object.position.set(
+          landmark.x + (lobe - 1) * 1.35 * landmark.scale,
+          (5.2 + (lobe === 1 ? 0.35 : 0)) * landmark.scale,
+          landmark.z,
+        );
+        object.rotation.set(0, 0, 0);
+        object.scale.set(1.8 * landmark.scale, 1.8 * landmark.scale, 1.8 * landmark.scale);
+        object.updateMatrix();
+        crowns.current?.setMatrixAt(crownIndex, object.matrix);
+        crowns.current?.setColorAt(crownIndex, crownColors[lobe] ?? crownColors[0]!);
+      }
+    });
+    trunks.current.instanceMatrix.needsUpdate = true;
+    crowns.current.instanceMatrix.needsUpdate = true;
+    if (crowns.current.instanceColor) crowns.current.instanceColor.needsUpdate = true;
+  }, [crownColors, landmarks, object]);
+
+  if (landmarks.length === 0) return null;
+  return (
+    <>
+      <instancedMesh
+        ref={trunks}
+        args={[undefined, undefined, landmarks.length]}
+        castShadow={false}
+        receiveShadow={false}
+      >
+        <cylinderGeometry args={[0.24, 0.34, 1, 7]} />
+        <meshStandardMaterial color="#604B37" roughness={1} />
+      </instancedMesh>
+      <instancedMesh
+        ref={crowns}
+        args={[undefined, undefined, landmarks.length * 3]}
+        castShadow={false}
+        receiveShadow={false}
+      >
+        <sphereGeometry args={[1, 8, 6]} />
+        <meshStandardMaterial roughness={0.94} />
+      </instancedMesh>
+    </>
+  );
+}
+
 function RegionalScenery({
   track,
   region,
-}: Pick<DriveSceneProps, "track" | "region">) {
+  quality,
+}: Pick<DriveSceneProps, "track" | "region"> & { quality: GraphicsQualityTier }) {
   const city = region.theme === "istanbul" || region.theme === "ankara";
   const landmarks = useMemo(
     () => {
-      const count = city ? 96 : 16;
+      const count = city
+        ? quality === "low" ? 48 : quality === "medium" ? 72 : 96
+        : quality === "low" ? 10 : quality === "medium" ? 16 : 24;
       return Array.from({ length: count }, (_, index) => {
         const point = sampleTrackAtDistance(
           track,
@@ -655,16 +772,23 @@ function RegionalScenery({
         };
       });
     },
-    [city, track],
+    [city, quality, track],
   );
+  const treeLandmarks = useMemo(
+    () => landmarks.filter((landmark) => landmark.kind === "tree"),
+    [landmarks],
+  );
+  const sceneryDistance = GRAPHICS_QUALITY_PRESETS[quality].sceneryDistance;
 
   return (
     <group>
+      <InstancedSceneryTrees landmarks={treeLandmarks} />
       {landmarks.map((landmark) => (
-        <group
+        landmark.kind === "tree" ? null : (
+        <DistanceCulledLandmark
           key={landmark.id}
-          position={[landmark.x, 0, landmark.z]}
-          scale={landmark.scale}
+          landmark={landmark}
+          maxDistance={sceneryDistance}
         >
           {landmark.kind === "park" ? (
             <group>
@@ -890,7 +1014,8 @@ function RegionalScenery({
               )}
             </group>
           )}
-        </group>
+        </DistanceCulledLandmark>
+        )
       ))}
     </group>
   );
@@ -983,7 +1108,11 @@ function TrackCourse({
   region,
   conditions,
   eventDecoration,
-}: Pick<DriveSceneProps, "motionRef" | "track" | "region" | "conditions" | "eventDecoration">) {
+  graphicsQualityTier,
+}: Pick<
+  DriveSceneProps,
+  "motionRef" | "track" | "region" | "conditions" | "eventDecoration" | "graphicsQualityTier"
+>) {
   const roadGeometry = useMemo(
     () => createRoadRibbonGeometry(track, -track.roadWidth / 2, track.roadWidth / 2, 0.025),
     [track],
@@ -1031,7 +1160,11 @@ function TrackCourse({
           </mesh>
         </>
       )}
-      <RegionalScenery track={track} region={region} />
+      <RegionalScenery
+        track={track}
+        region={region}
+        quality={graphicsQualityTier}
+      />
       <mesh geometry={roadGeometry} receiveShadow>
         <meshStandardMaterial
           color={
@@ -1277,30 +1410,46 @@ function FollowCamera({
   return null;
 }
 
-function AdaptiveRenderScale() {
+function AdaptiveQuality({
+  mode,
+  tier,
+  onTierChange,
+}: {
+  mode: DriveSceneProps["graphicsQualityMode"];
+  tier: GraphicsQualityTier;
+  onTierChange: DriveSceneProps["onGraphicsQualityChange"];
+}) {
   const setDpr = useThree((state) => state.setDpr);
   const averageFrameSeconds = useRef(1 / 60);
   const sampleSeconds = useRef(0);
-  const currentScale = useRef(1);
+  const state = useRef(createAdaptiveQualityState(tier));
 
   useEffect(() => {
-    setDpr(1);
-  }, [setDpr]);
+    if (mode === "auto") {
+      state.current = createAdaptiveQualityState(tier);
+    } else {
+      state.current = createAdaptiveQualityState(mode);
+      onTierChange(mode);
+    }
+  }, [mode, onTierChange, tier]);
+
+  useEffect(() => {
+    setDpr(GRAPHICS_QUALITY_PRESETS[tier].dpr);
+  }, [setDpr, tier]);
 
   useFrame((_, delta) => {
-    if (delta <= 0 || delta > 0.25) return;
+    if (mode !== "auto" || delta <= 0 || delta > 0.25) return;
     averageFrameSeconds.current += (delta - averageFrameSeconds.current) * 0.08;
     sampleSeconds.current += delta;
-    if (sampleSeconds.current < 2) return;
+    if (sampleSeconds.current < 1) return;
+    const elapsed = sampleSeconds.current;
     sampleSeconds.current = 0;
-
-    if (averageFrameSeconds.current > 1 / 42 && currentScale.current > 0.75) {
-      currentScale.current = 0.75;
-      setDpr(0.75);
-    } else if (averageFrameSeconds.current < 1 / 58 && currentScale.current < 1) {
-      currentScale.current = 1;
-      setDpr(1);
-    }
+    state.current = advanceAdaptiveQuality(
+      state.current,
+      1 / averageFrameSeconds.current,
+      elapsed,
+    );
+    if (state.current.tier !== tier) onTierChange(state.current.tier);
   });
 
   return null;
@@ -1313,30 +1462,43 @@ function SceneContents(props: DriveSceneProps) {
     props.conditions.weather,
   );
   const weather = getWeather(props.conditions.weather);
+  const quality = GRAPHICS_QUALITY_PRESETS[props.graphicsQualityTier];
   return (
     <>
-      <AdaptiveRenderScale />
+      <AdaptiveQuality
+        mode={props.graphicsQualityMode}
+        tier={props.graphicsQualityTier}
+        onTierChange={props.onGraphicsQualityChange}
+      />
       <color attach="background" args={[skyColor]} />
       <fog
         attach="fog"
         args={[
           weather.fogDensity > 0.1 ? weather.skyTint : skyColor,
-          weather.fogDensity > 0.5 ? 22 : 70,
-          weather.fogDensity > 0.5 ? 115 : 260,
+          weather.fogDensity > 0.5 ? 22 : quality.fogNear,
+          weather.fogDensity > 0.5 ? 115 : quality.fogFar,
         ]}
       />
-      <ambientLight intensity={1.32} />
       <hemisphereLight
         args={[
           "#DDECF6",
           props.region.groundColor,
-          1.3,
+          1.65,
         ]}
       />
       <directionalLight
         color="#FFF0C9"
         intensity={2.65}
         position={[-8, 14, 7]}
+        castShadow={props.graphicsQualityTier === "high"}
+        shadow-mapSize-width={quality.shadowMapSize}
+        shadow-mapSize-height={quality.shadowMapSize}
+        shadow-camera-near={1}
+        shadow-camera-far={180}
+        shadow-camera-left={-70}
+        shadow-camera-right={70}
+        shadow-camera-top={70}
+        shadow-camera-bottom={-70}
       />
       <TrackCourse
         motionRef={props.motionRef}
@@ -1344,6 +1506,7 @@ function SceneContents(props: DriveSceneProps) {
         region={props.region}
         conditions={props.conditions}
         eventDecoration={props.eventDecoration}
+        graphicsQualityTier={props.graphicsQualityTier}
       />
       <RaceFieldScene raceFieldRef={props.raceFieldRef} track={props.track} />
       <TimeTrialGhost modeRuntimeRef={props.modeRuntimeRef} track={props.track} />
@@ -1361,7 +1524,10 @@ function SceneContents(props: DriveSceneProps) {
 export function DriveScene(props: DriveSceneProps) {
   return (
     <View style={StyleSheet.absoluteFill}>
-      <Canvas camera={{ position: [0, 4, 9], fov: 54, near: 0.3, far: 1500 }}>
+      <Canvas
+        camera={{ position: [0, 4, 9], fov: 54, near: 0.3, far: 1500 }}
+        shadows={props.graphicsQualityTier === "high"}
+      >
         <Suspense fallback={null}>
           <SceneContents {...props} />
         </Suspense>

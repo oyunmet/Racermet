@@ -5,6 +5,7 @@ import type { DriveControls, DriveCameraMode, VehicleMotionState } from "./vehic
 import type { VehicleProfile } from "../data/vehicles";
 import type { RegionEnvironmentProfile, TrackConditions } from "./track/environment";
 import type { RaceModeRuntime } from "./modes/raceModeEngine";
+import type { GraphicsQualityMode, GraphicsQualityTier } from "./performanceQuality";
 
 export type PhotoCameraPose = {
   zoom: number;
@@ -29,4 +30,7 @@ export type DriveSceneProps = {
   region: RegionEnvironmentProfile;
   conditions: TrackConditions;
   eventDecoration: TrackEventDecoration;
+  graphicsQualityMode: GraphicsQualityMode;
+  graphicsQualityTier: GraphicsQualityTier;
+  onGraphicsQualityChange: (quality: GraphicsQualityTier) => void;
 };

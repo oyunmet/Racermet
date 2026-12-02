@@ -35,6 +35,12 @@ import { getUpgradedVehicleTuning } from "../data/vehicleUpgrades";
 import { getRegionTrack } from "../data/regions";
 import { getRaceMode } from "../data/raceModes";
 import { DriveScene } from "../game/DriveScene";
+import {
+  getNextGraphicsQualityMode,
+  getQualityLabel,
+  type GraphicsQualityMode,
+  type GraphicsQualityTier,
+} from "../game/performanceQuality";
 import { createRaceField, getPlayerRacePosition, type RaceFieldState } from "../game/ai/raceField";
 import { createInitialTrackMotion } from "../game/track/raceStart";
 import {
@@ -285,6 +291,10 @@ export function DrivingScreen() {
   const [economyRewardError, setEconomyRewardError] = useState<string | null>(null);
   const [ghostRecordLoaded, setGhostRecordLoaded] = useState(raceMode.id !== "time-trial");
   const [tiltEnabled, setTiltEnabled] = useState(false);
+  const [graphicsQualityMode, setGraphicsQualityMode] =
+    useState<GraphicsQualityMode>("auto");
+  const [graphicsQuality, setGraphicsQuality] =
+    useState<GraphicsQualityTier>("medium");
   const [cameraIndex, setCameraIndex] = useState(0);
   const [audioMix, setAudioMix] = useState<AudioMixSettings>(DEFAULT_AUDIO_MIX);
   const [audioSettingsLoaded, setAudioSettingsLoaded] = useState(false);
@@ -826,6 +836,9 @@ export function DrivingScreen() {
     if (!controlsActiveRef.current) return;
     controlsRef.current.steering = value;
   };
+  const cycleGraphicsQuality = () => {
+    setGraphicsQualityMode((mode) => getNextGraphicsQualityMode(mode));
+  };
 
   const startCountdown = () => {
     if (!garageTuningReady || garageTuningError) return;
@@ -959,6 +972,9 @@ export function DrivingScreen() {
         region={region}
         conditions={conditions}
         eventDecoration={raceEvent?.decoration ?? null}
+        graphicsQualityMode={graphicsQualityMode}
+        graphicsQualityTier={graphicsQuality}
+        onGraphicsQualityChange={setGraphicsQuality}
       />
       <View
         pointerEvents="none"
@@ -1203,7 +1219,24 @@ export function DrivingScreen() {
               <Text style={styles.tiltValue}>{tiltEnabled ? "EĞİM AÇIK" : "TUŞLAR"}</Text>
             </Pressable>
           ) : null}
-          <FpsCounter />
+          <View style={styles.performanceRow}>
+            <FpsCounter />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Grafik kalitesi ${graphicsQualityMode === "auto" ? "otomatik" : "elle seçilmiş"}: ${getQualityLabel(graphicsQuality)}. Değiştirmek için dokun.`}
+              onPress={cycleGraphicsQuality}
+              style={({ pressed }) => [
+                styles.qualityButton,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.qualityLabel}>GRAFİK</Text>
+              <Text style={styles.qualityValue}>
+                {graphicsQualityMode === "auto" ? "OTO · " : ""}
+                {getQualityLabel(graphicsQuality)}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {telemetry.shortcutPulseSeconds > 0 && (
@@ -1860,6 +1893,33 @@ const styles = StyleSheet.create({
     right: 0,
     top: 100,
     width: "48%",
+  },
+  performanceRow: {
+    alignItems: "flex-end",
+    gap: 4,
+  },
+  qualityButton: {
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.94)",
+    borderColor: "#E4D6B6",
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 6,
+    minHeight: 34,
+    paddingHorizontal: 8,
+  },
+  qualityLabel: {
+    color: palette.muted,
+    fontSize: 8,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+  },
+  qualityValue: {
+    color: palette.cream,
+    fontSize: 9,
+    fontVariant: ["tabular-nums"],
+    fontWeight: "900",
   },
   headerAction: {
     backgroundColor: "rgba(13, 25, 34, 0.86)",
