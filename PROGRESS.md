@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
 Son güncelleme: 2026-12-03 (Europe/Istanbul)
-Genel durum: Önceki Aşama 14/14 tamamlandı; araç/yön talebinde Aşama 0 ve 1 tamamlandı, Aşama 2 devam ediyor
+Genel durum: Önceki Aşama 14/14 tamamlandı; araç/yön talebinde Aşama 0, 1 ve 2 tamamlandı
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -25,19 +25,19 @@ Genel durum: Önceki Aşama 14/14 tamamlandı; araç/yön talebinde Aşama 0 ve 
 |---|---|---|
 | 0 – İleri yön sözleşmesi ve gaz/fren | Tamamlandı | Model burnu, fizik, pist ve kamera yönleri eşitlendi; 2 saniyelik gaz ve durduktan sonra geri vites testleri geçti |
 | 1 – Dokunmatik/klavye kontrolleri | Tamamlandı | Dönen simit direksiyon, ±450° hareket, yumuşak merkezleme, çoklu dokunma ve beş alanlı input modülü |
-| 2 – Araç/araç galerisi/fizik | Devam Ediyor | Pist rampaları eğim/hız etkileriyle çalışıyor; native araç gövdeleri ve tekerlek ayrıntıları geliştirildi; kapsamın kalan maddeleri ayrıca denetlenecek |
+| 2 – Araç/araç galerisi/fizik | Tamamlandı | Mevcut fizik, 14 ayrı tuning profili, 12 özgün Meshopt GLB, boya/yansıma ve efektler denetlendi; eğimli rampalar ve native araç gövdeleri doğrulandı |
 | 3 – Rakipler | Denetim bekliyor | Yedi AI yarışçı ve yarış başlangıç akışı istekle karşılaştırılacak |
 | 4 – Pist/çevre | Denetim bekliyor | Mevcut İstanbul pistleri, hava ve çevre içeriği istekle karşılaştırılacak |
 | 5 – Performans | Kısmen doğrulandı | Kalite sistemi ve sahne optimizasyonları var; yeni yön/araç değişiklikleriyle yeniden denetlenecek |
 | 6 – Hissiyat/cila | Denetim bekliyor | Mevcut ses, kamera, HUD, sonuç ve kayıt akışları istekle karşılaştırılacak |
 
 ## Şu An Yapılan
-Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline ileri yönü `(sin(heading), -cos(heading))`, ancak `-Z` yönüne bakan GLB/prosedürel araç gövdesine `+heading` uygulanıyordu; web takip kamerasının virajdaki X hedefi de aynı sözleşmeyle uyuşmuyordu. Fizik/pist yönü korundu; araç sarmalayıcısı `-heading` ile döndürülüyor, web/native kamera ve AI araç yönleri eşlendi. Fren, araç durmadan geri vitese geçmiyor. `driveDebug=1` ile geçici ileri ve hız okları gösterilebilir. Aşama 0'da 43/43 test; Aşama 1'de giriş kaynakları ayrı izleniyor, direksiyon simidi ±450° dönüp bırakılınca merkeze yaylanıyor. Gaz, fren, el freni ve nitro her dokunma kimliğini ayrı izliyor; klavye eşlemesi ve jiroskop seçeneği güncel. Aşama 2'de İstanbul pistine üç eğimli rampa eklendi; her rampanın 3B eğimi ile fırlatma açısı eşleşiyor, rampaya düzgün hizada giren araç hız kazanıp yukarı kalkıyor ve burun açısı eğime göre değişiyor. Native araçların kesitli gövdesi, dört tekeri, jantları ve gövde ayrıntıları iyileştirildi. 61/61 regresyon testi, strict TypeScript ve web sürüş önizlemesi geçti. Gerçek iPhone Safari testi yapılmadı; Aşama 2'nin kalan araç/galeri/fizik gereksinimleri denetim bekliyor.
+Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline ileri yönü `(sin(heading), -cos(heading))`, ancak `-Z` yönüne bakan GLB/prosedürel araç gövdesine `+heading` uygulanıyordu; web takip kamerasının virajdaki X hedefi de aynı sözleşmeyle uyuşmuyordu. Fizik/pist yönü korundu; araç sarmalayıcısı `-heading` ile döndürülüyor, web/native kamera ve AI araç yönleri eşlendi. Fren, araç durmadan geri vitese geçmiyor. `driveDebug=1` ile geçici ileri ve hız okları gösterilebilir. Aşama 0'da 43/43 test; Aşama 1'de giriş kaynakları ayrı izleniyor, direksiyon simidi ±450° dönüp bırakılınca merkeze yaylanıyor. Gaz, fren, el freni ve nitro her dokunma kimliğini ayrı izliyor; klavye eşlemesi ve jiroskop seçeneği güncel. Aşama 2 denetimi, altı vitesli motor/tork/devir sınırlayıcıyı, yüzey ve iki aks lastik fiziğini, çarpışma/hasarı, 14 farklı araç ayarını ve 12 özgün Meshopt GLB modelini doğruladı. Her GLB 1.5 MB ve 60 bin üçgen sınırının altında; modellerin kaynağı ve lisansı CREDITS.md'de açıklanıyor. İstanbul pistinde eğimi farklı üç rampa var; rampaya düzgün hizada giren araç hız kazanıp açıya göre havalanıyor. Native araç gövdeleri, dört teker, jant ve ayrıntıları geliştirildi. 63/63 regresyon testi, strict TypeScript ve web sürüş önizlemesi geçti. Kod doğrulaması tamamlandı; gerçek iPhone Safari/Android cihaz testi yapılmadı.
 
 ## Sıradaki Adım
-1. Aşama 2'de mevcut fizik, araç profilleri ve GLB'yi yeni araç sistemi isteklerinin kalan maddeleriyle karşılaştır.
+1. Aşama 3'te mevcut yedi AI yarışçı ve başlangıç dizilimini isteklerle karşılaştır.
 2. Gerçek iPhone Safari çoklu dokunma/jiroskop testi bu ortamda yapılamıyor; Vercel yayını da bu turda doğrulanmadı.
-3. Aşama 1 commit'i ve GitHub push'u tamamlandı; sonraki aşamalarda da ayrı doğrulama/commit/push yapılmalı.
+3. Aşama 2 yerel commit ile kaydedildi; push yapılmadı.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -258,3 +258,4 @@ Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline
 - 2026-12-02 – Aşama 1 yerel commit ve GitHub push işlemleri başarıyla tamamlandı.
 - 2026-12-02 – Aşama 0 mevcut yön sözleşmesi ve fren/geri vites testleriyle yeniden doğrulandı. Web sürüşündeki GLB boya materyali dönüşüm çökmesi giderildi; regresyon testi eklendi. Replit Node.js çalışma zamanı 24'e hizalandı; 56/56 test, strict TypeScript ve `/drive` önizlemesi geçti. iPhone Safari ve Vercel bu ortamda doğrulanmadı.
 - 2026-12-03 – Araç Aşama 2 iyileştirmesi: İstanbul pistine eğimi farklı üç fiziksel rampa eklendi; rampa hizası ve açısına göre hız artışı, sıçrama ve burun kaldırma test edildi. Native oyuncu/rakip araç gövdeleri ve jantları ayrıntılandırıldı. Replit Node.js 24 çalışma zamanı düzeltildi; 61/61 test, strict TypeScript ve web sürüş ekranı geçti. iPhone Safari ve Vercel doğrulanmadı; Aşama 2'nin diğer istekleri açık.
+- 2026-12-03 – Aşama 2 kapsam denetimi tamamlandı: mevcut motor/lastik/çarpışma sistemleri, 14 benzersiz araç tuning profili, 12 lisansı net özgün Meshopt GLB modeli, boya/yansıma ve efekt akışları doğrulandı. Ağırlık aktarımı ve araç tuning/GLB eşleşmesi için regresyon testleri eklendi; 63/63 test, strict TypeScript ve `/drive` HTTP 200 geçti. Aşama 2 kod doğrulaması tamamlandı; gerçek cihaz testi bekliyor.

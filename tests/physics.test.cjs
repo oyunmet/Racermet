@@ -78,6 +78,24 @@ test("throttle accelerates and braking reduces speed", () => {
   assert.ok(motion.speedMps >= 0);
 });
 
+test("weight transfer pitches the nose up under acceleration and down under braking", () => {
+  const motion = createVehicleMotion();
+  const controls = createDriveControls();
+  controls.throttle = true;
+
+  for (let index = 0; index < 30; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+  }
+  assert.ok(motion.bodyPitch > 0, "acceleration should lift the nose");
+
+  controls.throttle = false;
+  controls.brake = true;
+  for (let index = 0; index < 12; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+  }
+  assert.ok(motion.bodyPitch < 0, "braking should dip the nose");
+});
+
 test("engine braking is stronger in a lower gear when the throttle is released", () => {
   const lowGear = createVehicleMotion();
   const highGear = createVehicleMotion();
