@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { palette } from "../constants/palette";
 
-export function FpsCounter() {
+export function FpsCounter({ compact = false }: { compact?: boolean }) {
   const frames = useRef(0);
   const lastSample = useRef(Date.now());
   const [fps, setFps] = useState<number | null>(null);
@@ -29,10 +29,13 @@ export function FpsCounter() {
   }, []);
 
   return (
-    <View style={styles.badge} accessibilityLabel={`Kare hızı: ${fps ?? "ölçülüyor"} FPS`}>
+    <View
+      style={[styles.badge, compact && styles.badgeCompact]}
+      accessibilityLabel={`Kare hızı: ${fps ?? "ölçülüyor"} FPS`}
+    >
       <View style={styles.dot} />
-      <Text style={styles.label}>FPS</Text>
-      <Text style={styles.value}>{fps ?? "…"}</Text>
+      <Text style={[styles.label, compact && styles.labelCompact]}>FPS</Text>
+      <Text style={[styles.value, compact && styles.valueCompact]}>{fps ?? "…"}</Text>
     </View>
   );
 }
@@ -49,6 +52,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
+  badgeCompact: {
+    borderRadius: 9,
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 5,
+  },
   dot: {
     backgroundColor: palette.green,
     borderRadius: 4,
@@ -61,11 +70,19 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 1.5,
   },
+  labelCompact: {
+    fontSize: 7,
+    letterSpacing: 0.8,
+  },
   value: {
     color: palette.cream,
     fontSize: 13,
     fontVariant: ["tabular-nums"],
     fontWeight: "700",
     minWidth: 22,
+  },
+  valueCompact: {
+    fontSize: 10,
+    minWidth: 17,
   },
 });

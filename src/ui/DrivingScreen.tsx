@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentRef } from "react";
 import {
+  Animated,
   Platform,
   Pressable,
   StyleSheet,
@@ -35,6 +36,16 @@ import { getUpgradedVehicleTuning } from "../data/vehicleUpgrades";
 import { getRegionTrack } from "../data/regions";
 import { getRaceMode } from "../data/raceModes";
 import { DriveScene } from "../game/DriveScene";
+import {
+  accumulateSteeringWheelRotation,
+  createDriveInputState,
+  resetDriveInput,
+  setDriveInputSource,
+  STEERING_WHEEL_ROTATION_LIMIT,
+  type DriveInputFrame,
+  type DriveInputButton,
+  type DriveInputPatch,
+} from "../game/input";
 import {
   getNextGraphicsQualityMode,
   getQualityLabel,
@@ -84,7 +95,7 @@ import { capturePhoto } from "../utils/capturePhoto";
 import { PhotoModePanel } from "./PhotoModePanel";
 import { RaceAudioSettingsPanel } from "./RaceAudioSettingsPanel";
 
-type DriveButton = "left" | "right" | "throttle" | "brake" | "handbrake" | "nitro";
+type DriveButton = DriveInputButton;
 type CameraOption = { mode: DriveCameraMode; label: string };
 type DrivingTelemetry = {
   speedKmh: number;
@@ -261,6 +272,7 @@ export function DrivingScreen() {
   const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion(vehicle, raceTrack));
   const tuningRef = useRef<VehicleTuning>(vehicle);
   const controlsRef = useRef<DriveControls>(createDriveControls());
+  const driveInputRef = useRef(createDriveInputState());
   const raceFieldRef = useRef<RaceFieldState>(
     createModeRaceField(
       raceMode.id,
@@ -273,6 +285,21 @@ export function DrivingScreen() {
   const modeRuntimeRef = useRef<RaceModeRuntime>(createRaceModeRuntime(raceMode.id));
   const neutralTilt = useRef<number | null>(null);
   const controlsActiveRef = useRef(false);
+  const syncDriveInput = (input: DriveInputFrame) => {
+    const controls = controlsRef.current;
+    controls.steer = input.steer;
+    controls.throttle = input.throttle;
+    controls.brake = input.brake;
+    controls.handbrake = input.handbrake;
+    controls.nitro = input.nitro;
+  };
+  const updateDriveInput = (source: string, input: DriveInputPatch | null) => {
+    if (input !== null && !controlsActiveRef.current) return;
+    syncDriveInput(setDriveInputSource(driveInputRef.current, source, input));
+  };
+  const clearDriveInput = () => {
+    syncDriveInput(resetDriveInput(driveInputRef.current));
+  };
   const resultHandledRef = useRef(false);
   const audioEngineRef = useRef<RaceAudioEngine | null>(null);
   const photoReturnToRaceRef = useRef(false);
@@ -291,6 +318,7 @@ export function DrivingScreen() {
   const [economyRewardError, setEconomyRewardError] = useState<string | null>(null);
   const [ghostRecordLoaded, setGhostRecordLoaded] = useState(raceMode.id !== "time-trial");
   const [tiltEnabled, setTiltEnabled] = useState(false);
+  const [gyroUnavailable, setGyroUnavailable] = useState(false);
   const [graphicsQualityMode, setGraphicsQualityMode] =
     useState<GraphicsQualityMode>("auto");
   const [graphicsQuality, setGraphicsQuality] =
@@ -579,14 +607,7 @@ export function DrivingScreen() {
   useEffect(() => {
     controlsActiveRef.current = racePhase === "racing";
     if (controlsActiveRef.current) return;
-    controlsRef.current.left = false;
-    controlsRef.current.right = false;
-    controlsRef.current.steering = 0;
-    controlsRef.current.throttle = false;
-    controlsRef.current.brake = false;
-    controlsRef.current.handbrake = false;
-    controlsRef.current.nitro = false;
-    controlsRef.current.tilt = 0;
+    clearDriveInput();
     controlsRef.current.slipstream = 0;
     controlsRef.current.nearMissBoost = 0;
   }, [racePhase]);
@@ -749,8 +770,8 @@ export function DrivingScreen() {
   ]);
 
   useEffect(() => {
-    if (Platform.OS === "web" || !tiltEnabled) {
-      controlsRef.current.tilt = 0;
+    if (!tiltEnabled) {
+      updateDriveInput("gyro", null);
       neutralTilt.current = null;
       return;
     }
@@ -760,19 +781,29 @@ export function DrivingScreen() {
     Accelerometer.setUpdateInterval(50);
     Accelerometer.isAvailableAsync()
       .then((available) => {
-        if (!active || !available) return;
+        if (!active) return;
+        if (!available) {
+          setGyroUnavailable(true);
+          setTiltEnabled(false);
+          return;
+        }
+        setGyroUnavailable(false);
         subscription = Accelerometer.addListener(({ x }) => {
           if (neutralTilt.current === null) neutralTilt.current = x;
-          controlsRef.current.tilt = clamp((x - neutralTilt.current) / 0.34, -1, 1);
+          updateDriveInput("gyro", {
+            steer: clamp((x - neutralTilt.current) / 0.34, -1, 1),
+          });
         });
       })
       .catch(() => {
-        controlsRef.current.tilt = 0;
+        setGyroUnavailable(true);
+        setTiltEnabled(false);
+        updateDriveInput("gyro", null);
       });
 
     return () => {
       active = false;
-      controlsRef.current.tilt = 0;
+      updateDriveInput("gyro", null);
       subscription?.remove();
     };
   }, [tiltEnabled]);
@@ -782,38 +813,27 @@ export function DrivingScreen() {
 
     const setKey = (event: KeyboardEvent, pressed: boolean) => {
       const key = event.key.toLowerCase();
-      const keyMap: Record<string, DriveButton> = {
-        arrowleft: "left",
-        a: "left",
-        arrowright: "right",
-        d: "right",
-        arrowup: "throttle",
-        w: "throttle",
-        arrowdown: "brake",
-        s: "brake",
-        " ": "brake",
-        shift: "handbrake",
-        n: "nitro",
+      const keyMap: Record<string, DriveInputPatch> = {
+        arrowleft: { steer: -1 },
+        a: { steer: -1 },
+        arrowright: { steer: 1 },
+        d: { steer: 1 },
+        arrowup: { throttle: true },
+        w: { throttle: true },
+        arrowdown: { brake: true },
+        s: { brake: true },
+        " ": { handbrake: true },
+        shift: { nitro: true },
       };
-      const control = keyMap[key];
-      if (!control) return;
+      const input = keyMap[key];
+      if (!input) return;
       event.preventDefault();
-      if (!controlsActiveRef.current) return;
-      if (pressed && control === "throttle") controlsRef.current.brake = false;
-      if (pressed && control === "brake") controlsRef.current.throttle = false;
-      controlsRef.current[control] = pressed;
+      const source = `keyboard:${event.code || key}`;
+      updateDriveInput(source, pressed ? input : null);
     };
     const down = (event: KeyboardEvent) => setKey(event, true);
     const up = (event: KeyboardEvent) => setKey(event, false);
-    const releaseAll = () => {
-      controlsRef.current.left = false;
-      controlsRef.current.right = false;
-      controlsRef.current.steering = 0;
-      controlsRef.current.throttle = false;
-      controlsRef.current.brake = false;
-      controlsRef.current.handbrake = false;
-      controlsRef.current.nitro = false;
-    };
+    const releaseAll = () => clearDriveInput();
 
     document.addEventListener("keydown", down);
     document.addEventListener("keyup", up);
@@ -826,15 +846,40 @@ export function DrivingScreen() {
     };
   }, []);
 
-  const setButton = (button: DriveButton, pressed: boolean) => {
-    if (!controlsActiveRef.current) return;
-    if (pressed && button === "throttle") controlsRef.current.brake = false;
-    if (pressed && button === "brake") controlsRef.current.throttle = false;
-    controlsRef.current[button] = pressed;
+  const setButton = (button: DriveButton, pressed: boolean, source: string) => {
+    const input: DriveInputPatch = { [button]: true };
+    updateDriveInput(
+      `${button}:${source}`,
+      pressed ? input : null,
+    );
   };
   const setSteering = (value: number) => {
-    if (!controlsActiveRef.current) return;
-    controlsRef.current.steering = value;
+    updateDriveInput("steering-wheel", value === 0 ? null : { steer: value });
+  };
+  const toggleGyroSteering = async () => {
+    if (tiltEnabled) {
+      setTiltEnabled(false);
+      return;
+    }
+
+    if (Platform.OS === "web" && typeof DeviceMotionEvent !== "undefined") {
+      const motionEvent = DeviceMotionEvent as typeof DeviceMotionEvent & {
+        requestPermission?: () => Promise<"granted" | "denied">;
+      };
+      if (motionEvent.requestPermission) {
+        try {
+          if ((await motionEvent.requestPermission()) !== "granted") {
+            setGyroUnavailable(true);
+            return;
+          }
+        } catch {
+          setGyroUnavailable(true);
+          return;
+        }
+      }
+    }
+    setGyroUnavailable(false);
+    setTiltEnabled(true);
   };
   const cycleGraphicsQuality = () => {
     setGraphicsQualityMode((mode) => getNextGraphicsQualityMode(mode));
@@ -849,6 +894,7 @@ export function DrivingScreen() {
     photoReturnToRaceRef.current = false;
     motionRef.current = createInitialTrackMotion(tuningRef.current, raceTrack);
     controlsRef.current = createDriveControls();
+    resetDriveInput(driveInputRef.current);
     raceFieldRef.current = createModeRaceField(
       raceMode.id,
       raceMode.racerCount,
@@ -955,6 +1001,7 @@ export function DrivingScreen() {
     <View
       ref={photoTargetRef}
       collapsable={false}
+      nativeID="tulpar-drive-screen"
       onLayout={() => setCaptureReady(true)}
       style={styles.screen}
     >
@@ -989,6 +1036,7 @@ export function DrivingScreen() {
         ]}
       />
       {!debugMode && <View
+        nativeID="tulpar-drive-overlay"
         pointerEvents={photoCapturing ? "none" : "box-none"}
         style={[
           styles.overlay,
@@ -1204,31 +1252,40 @@ export function DrivingScreen() {
           {showKeyboardHelp ? (
             <View style={[styles.helpChip, compactLayout && styles.helpChipCompact]}>
               <Text style={[styles.helpText, compactLayout && styles.helpTextCompact]}>W / ↑ GAZ · A / D DÖN · S / ↓ FREN</Text>
-              <Text style={[styles.helpText, compactLayout && styles.helpTextCompact]}>SHIFT EL FRENİ · N NİTRO</Text>
+              <Text style={[styles.helpText, compactLayout && styles.helpTextCompact]}>SPACE EL FRENİ · SHIFT NİTRO</Text>
             </View>
-          ) : Platform.OS !== "web" ? (
+          ) : touchControls ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={tiltEnabled ? "Eğimle direksiyonu kapat" : "Eğimle direksiyonu aç"}
-              onPress={() => setTiltEnabled((enabled) => !enabled)}
+              accessibilityLabel={tiltEnabled ? "Jiroskop direksiyonunu kapat" : "Jiroskop direksiyonunu aç"}
+              accessibilityHint="Telefonu eğerek direksiyon kontrolünü kullan"
+              onPress={() => void toggleGyroSteering()}
               style={({ pressed }) => [
                 styles.tiltButton,
                 tiltEnabled && styles.tiltButtonActive,
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.tiltCaption}>DİREKSİYON</Text>
-              <Text style={styles.tiltValue}>{tiltEnabled ? "EĞİM AÇIK" : "TUŞLAR"}</Text>
+              <Text style={styles.tiltCaption}>AYAR · JİROSKOP</Text>
+              <Text style={styles.tiltValue}>
+                {gyroUnavailable ? "İZİN / SENSÖR YOK" : tiltEnabled ? "AÇIK" : "KAPALI"}
+              </Text>
             </Pressable>
           ) : null}
-          <View style={styles.performanceRow}>
-            <FpsCounter />
+          <View
+            style={[
+              styles.performanceRow,
+              compactLayout && styles.performanceRowCompact,
+            ]}
+          >
+            <FpsCounter compact={compactLayout} />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Grafik kalitesi ${graphicsQualityMode === "auto" ? "otomatik" : "elle seçilmiş"}: ${getQualityLabel(graphicsQuality)}. Değiştirmek için dokun.`}
               onPress={cycleGraphicsQuality}
               style={({ pressed }) => [
                 styles.qualityButton,
+                compactLayout && styles.qualityButtonCompact,
                 pressed && styles.pressed,
               ]}
             >
@@ -1290,7 +1347,7 @@ export function DrivingScreen() {
           <ControlButton
             label="EL FRENİ"
             accessibilityLabel="El frenini tut"
-            onChange={(pressed) => setButton("handbrake", pressed)}
+            onChange={(pressed, source) => setButton("handbrake", pressed, source)}
             compact
             dense={compactLayout}
             secondary
@@ -1298,7 +1355,7 @@ export function DrivingScreen() {
           <ControlButton
             label="NİTRO"
             accessibilityLabel="Nitroyu kullan"
-            onChange={(pressed) => setButton("nitro", pressed)}
+            onChange={(pressed, source) => setButton("nitro", pressed, source)}
             compact
             dense={compactLayout}
             primary
@@ -1315,25 +1372,45 @@ export function DrivingScreen() {
           ]}
         >
           {touchControls ? (
-            <SteeringJoystick compact={compactLayout} onChange={setSteering} />
+            <SteeringWheel compact={compactLayout} onChange={setSteering} />
           ) : (
             <View style={styles.steeringGroup}>
-              <ControlButton label="‹" accessibilityLabel="Sola dön" onChange={(pressed) => setButton("left", pressed)} dense={compactLayout} />
-              <ControlButton label="›" accessibilityLabel="Sağa dön" onChange={(pressed) => setButton("right", pressed)} dense={compactLayout} />
+              <ControlButton
+                label="‹"
+                accessibilityLabel="Sola dön"
+                onChange={(pressed, source) =>
+                  updateDriveInput(
+                    `steering-left:${source}`,
+                    pressed ? { steer: -1 } : null,
+                  )
+                }
+                dense={compactLayout}
+              />
+              <ControlButton
+                label="›"
+                accessibilityLabel="Sağa dön"
+                onChange={(pressed, source) =>
+                  updateDriveInput(
+                    `steering-right:${source}`,
+                    pressed ? { steer: 1 } : null,
+                  )
+                }
+                dense={compactLayout}
+              />
             </View>
           )}
           <View style={[styles.pedalGroup, touchControls && styles.pedalGroupTouch]}>
             <ControlButton
               label="FREN"
               accessibilityLabel="Fren"
-              onChange={(pressed) => setButton("brake", pressed)}
+              onChange={(pressed, source) => setButton("brake", pressed, source)}
               dense={compactLayout}
               secondary
             />
             <ControlButton
               label="GAZ"
               accessibilityLabel="Gaz"
-              onChange={(pressed) => setButton("throttle", pressed)}
+              onChange={(pressed, source) => setButton("throttle", pressed, source)}
               dense={compactLayout}
               primary
             />
@@ -1415,21 +1492,90 @@ function ControlButton({
 }: {
   label: string;
   accessibilityLabel: string;
-  onChange: (pressed: boolean) => void;
+  onChange: (pressed: boolean, source: string) => void;
   primary?: boolean;
   secondary?: boolean;
   compact?: boolean;
   dense?: boolean;
 }) {
   const pedal = label === "GAZ" || label === "FREN";
+  const onChangeRef = useRef(onChange);
+  const touchIds = useRef(new Set<number>());
+  const pointerIds = useRef(new Set<number>());
+  const suppressAccessibilityPress = useRef(false);
+  onChangeRef.current = onChange;
+
+  const updateSource = (kind: "touch" | "pointer", id: number, pressed: boolean) => {
+    onChangeRef.current(pressed, `${kind}:${id}`);
+  };
+
+  const releaseTouches = (ids: readonly number[]) => {
+    for (const id of ids) {
+      if (!touchIds.current.delete(id)) continue;
+      updateSource("touch", id, false);
+    }
+  };
+
+  const releasePointers = () => {
+    for (const id of pointerIds.current) updateSource("pointer", id, false);
+    pointerIds.current.clear();
+  };
+
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint="Basılı tutarak sürüş kontrolünü kullan"
-      onPress={() => {}}
-      onPressIn={() => onChange(true)}
-      onPressOut={() => onChange(false)}
+      onPress={() => {
+        if (suppressAccessibilityPress.current) {
+          suppressAccessibilityPress.current = false;
+          return;
+        }
+        const source = `accessibility:${Date.now()}`;
+        onChangeRef.current(true, source);
+        requestAnimationFrame(() => onChangeRef.current(false, source));
+      }}
+      onTouchStart={Platform.OS === "web" ? undefined : (event) => {
+        suppressAccessibilityPress.current = true;
+        const changedTouches = event.nativeEvent.changedTouches as unknown as
+          | Array<{ identifier: number }>
+          | undefined;
+        for (const touch of changedTouches ?? []) {
+          if (touchIds.current.has(touch.identifier)) continue;
+          touchIds.current.add(touch.identifier);
+          updateSource("touch", touch.identifier, true);
+        }
+      }}
+      onTouchEnd={Platform.OS === "web" ? undefined : (event) => {
+        const changedTouches = event.nativeEvent.changedTouches as unknown as
+          | Array<{ identifier: number }>
+          | undefined;
+        releaseTouches((changedTouches ?? []).map((touch) => touch.identifier));
+      }}
+      onTouchCancel={Platform.OS === "web" ? undefined : () => {
+        releaseTouches([...touchIds.current]);
+      }}
+      onPointerDown={Platform.OS === "web" ? (event) => {
+        suppressAccessibilityPress.current = true;
+        const pointerId = (
+          event.nativeEvent as typeof event.nativeEvent & { pointerId: number }
+        ).pointerId;
+        if (pointerIds.current.has(pointerId)) return;
+        pointerIds.current.add(pointerId);
+        const target = event.currentTarget as unknown as {
+          setPointerCapture?: (id: number) => void;
+        };
+        target.setPointerCapture?.(pointerId);
+        updateSource("pointer", pointerId, true);
+      } : undefined}
+      onPointerUp={Platform.OS === "web" ? (event) => {
+        const pointerId = (
+          event.nativeEvent as typeof event.nativeEvent & { pointerId: number }
+        ).pointerId;
+        if (!pointerIds.current.delete(pointerId)) return;
+        updateSource("pointer", pointerId, false);
+      } : undefined}
+      onPointerCancel={Platform.OS === "web" ? releasePointers : undefined}
       style={({ pressed }) => [
         styles.controlButton,
         dense && styles.controlButtonDense,
@@ -1463,57 +1609,115 @@ function ControlButton({
   );
 }
 
-function SteeringJoystick({
+function SteeringWheel({
   compact,
   onChange,
 }: {
   compact: boolean;
   onChange: (value: number) => void;
 }) {
-  const [steering, setSteering] = useState(0);
-  const onChangeRef = useRef(onChange);
+  const maximumRotation = STEERING_WHEEL_ROTATION_LIMIT;
+  const wheelAngle = useRef(new Animated.Value(0)).current;
+  const wheelAngleRef = useRef(0);
+  const previousTouchAngle = useRef<number | null>(null);
   const activeTouchIdRef = useRef<number | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
+  const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
-  const updateSteering = (value: number) => {
-    const next = clamp(value, -1, 1);
-    setSteering(next);
-    onChangeRef.current(next);
+
+  const wheelSize = compact ? 116 : 138;
+
+  const releaseWheel = () => {
+    activeTouchIdRef.current = null;
+    activePointerIdRef.current = null;
+    previousTouchAngle.current = null;
+    onChangeRef.current(0);
+    Animated.spring(wheelAngle, {
+      toValue: 0,
+      useNativeDriver: true,
+      stiffness: 125,
+      damping: 17,
+      mass: 0.8,
+    }).start();
   };
-  const steeringFromX = (locationX: number) => {
-    const width = compact ? 116 : 126;
-    updateSteering((locationX - width / 2) / 42);
+
+  const inputAngle = (x: number, y: number) => {
+    const angle = Math.atan2(y - wheelSize / 2, x - wheelSize / 2);
+    const previous = previousTouchAngle.current;
+    previousTouchAngle.current = angle;
+    if (previous === null) return;
+
+    wheelAngleRef.current = accumulateSteeringWheelRotation(
+      wheelAngleRef.current,
+      previous,
+      angle,
+    );
+    wheelAngle.stopAnimation();
+    wheelAngle.setValue(wheelAngleRef.current);
+    onChangeRef.current(wheelAngleRef.current / maximumRotation);
   };
-  const localXForInput = (
+
+  const coordinates = (
     localX: number | undefined,
+    localY: number | undefined,
     clientX: number | undefined,
+    clientY: number | undefined,
     target: unknown,
   ) => {
-    // React Native Web touch objects may omit locationX; resolve browser coordinates from the element bounds.
-    let resolvedX = localX;
-    if ((!Number.isFinite(resolvedX) || resolvedX === undefined) && clientX !== undefined) {
-      const element = target as { getBoundingClientRect?: () => { left: number } } | null;
+    let x = localX;
+    let y = localY;
+    if (
+      clientX !== undefined &&
+      clientY !== undefined &&
+      Number.isFinite(clientX) &&
+      Number.isFinite(clientY)
+    ) {
+      const element = target as {
+        getBoundingClientRect?: () => { left: number; top: number };
+      } | null;
       const bounds = element?.getBoundingClientRect?.();
-      if (bounds) resolvedX = clientX - bounds.left;
+      if (bounds) {
+        x = clientX - bounds.left;
+        y = clientY - bounds.top;
+      }
     }
-    const width = compact ? 116 : 126;
-    steeringFromX(Number.isFinite(resolvedX) ? resolvedX! : width / 2);
+    return {
+      x: Number.isFinite(x) ? x! : wheelSize / 2,
+      y: Number.isFinite(y) ? y! : wheelSize / 2,
+    };
   };
 
   return (
     <View
       accessible
       accessibilityRole="adjustable"
-      accessibilityLabel="Direksiyon joystick'i"
-      style={[styles.joystick, compact && styles.joystickCompact]}
+      accessibilityLabel="Direksiyon simidi, 450 derece sağa ve sola"
+      accessibilityHint="Simidi parmağınızla çevirin; bıraktığınızda merkeze döner"
+      style={[styles.steeringWheel, compact && styles.steeringWheelCompact]}
       onTouchStart={Platform.OS === "web" ? undefined : (event) => {
         if (activeTouchIdRef.current !== null) return;
         const touch = event.nativeEvent.changedTouches[0] as unknown as
-          | { identifier: number; locationX?: number; clientX?: number }
+          | {
+              identifier: number;
+              locationX?: number;
+              locationY?: number;
+              clientX?: number;
+              clientY?: number;
+            }
           | undefined;
         if (!touch) return;
         activeTouchIdRef.current = touch.identifier;
-        localXForInput(touch.locationX, touch.clientX, event.currentTarget);
+        wheelAngle.stopAnimation();
+        wheelAngleRef.current = 0;
+        wheelAngle.setValue(0);
+        const point = coordinates(
+          touch.locationX,
+          touch.locationY,
+          touch.clientX,
+          touch.clientY,
+          event.currentTarget,
+        );
+        inputAngle(point.x, point.y);
       }}
       onTouchMove={Platform.OS === "web" ? undefined : (event) => {
         const activeTouchId = activeTouchIdRef.current;
@@ -1521,10 +1725,21 @@ function SteeringJoystick({
         const touches = event.nativeEvent.touches as unknown as Array<{
           identifier: number;
           locationX?: number;
+          locationY?: number;
           clientX?: number;
+          clientY?: number;
         }>;
         const touch = touches.find((entry) => entry.identifier === activeTouchId);
-        if (touch) localXForInput(touch.locationX, touch.clientX, event.currentTarget);
+        if (touch) {
+          const point = coordinates(
+            touch.locationX,
+            touch.locationY,
+            touch.clientX,
+            touch.clientY,
+            event.currentTarget,
+          );
+          inputAngle(point.x, point.y);
+        }
       }}
       onTouchEnd={Platform.OS === "web" ? undefined : (event) => {
         const activeTouchId = activeTouchIdRef.current;
@@ -1535,60 +1750,90 @@ function SteeringJoystick({
           activeTouchId !== null &&
           changedTouches.some((entry) => entry.identifier === activeTouchId)
         ) {
-          activeTouchIdRef.current = null;
-          updateSteering(0);
+          releaseWheel();
         }
       }}
       onTouchCancel={Platform.OS === "web" ? undefined : () => {
-        activeTouchIdRef.current = null;
-        updateSteering(0);
+        if (activeTouchIdRef.current !== null) releaseWheel();
       }}
       onPointerDown={Platform.OS === "web" ? (event) => {
         if (activePointerIdRef.current !== null) return;
         const pointer = event.nativeEvent as typeof event.nativeEvent & {
-          offsetX?: number;
-          locationX?: number;
+          pointerId: number;
           clientX?: number;
+          clientY?: number;
         };
         activePointerIdRef.current = pointer.pointerId;
+        wheelAngle.stopAnimation();
+        wheelAngleRef.current = 0;
+        wheelAngle.setValue(0);
         const target = event.currentTarget as unknown as {
           setPointerCapture?: (pointerId: number) => void;
         };
         target.setPointerCapture?.(pointer.pointerId);
-        localXForInput(pointer.offsetX ?? pointer.locationX, pointer.clientX, event.currentTarget);
+        const point = coordinates(
+          undefined,
+          undefined,
+          pointer.clientX,
+          pointer.clientY,
+          event.currentTarget,
+        );
+        inputAngle(point.x, point.y);
       } : undefined}
       onPointerMove={Platform.OS === "web" ? (event) => {
-        if (activePointerIdRef.current !== event.nativeEvent.pointerId) return;
         const pointer = event.nativeEvent as typeof event.nativeEvent & {
-          offsetX?: number;
-          locationX?: number;
+          pointerId: number;
           clientX?: number;
+          clientY?: number;
         };
-        localXForInput(pointer.offsetX ?? pointer.locationX, pointer.clientX, event.currentTarget);
+        if (activePointerIdRef.current !== pointer.pointerId) return;
+        const point = coordinates(
+          undefined,
+          undefined,
+          pointer.clientX,
+          pointer.clientY,
+          event.currentTarget,
+        );
+        inputAngle(point.x, point.y);
       } : undefined}
       onPointerUp={Platform.OS === "web" ? (event) => {
-        if (activePointerIdRef.current !== event.nativeEvent.pointerId) return;
-        activePointerIdRef.current = null;
-        updateSteering(0);
+        const pointerId = (
+          event.nativeEvent as typeof event.nativeEvent & { pointerId: number }
+        ).pointerId;
+        if (activePointerIdRef.current !== pointerId) return;
+        releaseWheel();
       } : undefined}
       onPointerCancel={Platform.OS === "web" ? () => {
-        activePointerIdRef.current = null;
-        updateSteering(0);
+        if (activePointerIdRef.current !== null) releaseWheel();
       } : undefined}
     >
-      <View pointerEvents="none" style={styles.joystickRing}>
-        <View style={styles.joystickCenterLine} />
-        <View
-          style={[
-            styles.joystickKnob,
-            { transform: [{ translateX: steering * 31 }] },
-          ]}
-        />
-      </View>
-      <View pointerEvents="none" style={styles.joystickLabels}>
-        <Text style={styles.joystickLabel}>SOL</Text>
-        <Text style={styles.joystickLabel}>SAĞ</Text>
-      </View>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.steeringWheelRim,
+          compact && styles.steeringWheelRimCompact,
+          {
+            transform: [
+              {
+                rotate: wheelAngle.interpolate({
+                  inputRange: [-maximumRotation, maximumRotation],
+                  outputRange: [`-${maximumRotation}rad`, `${maximumRotation}rad`],
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        <View style={[styles.steeringSpoke, styles.steeringSpokeTop]} />
+        <View style={[styles.steeringSpoke, styles.steeringSpokeLeft]} />
+        <View style={[styles.steeringSpoke, styles.steeringSpokeRight]} />
+        <View style={styles.steeringWheelHub}>
+          <Text style={styles.steeringWheelMark}>T</Text>
+        </View>
+      </Animated.View>
+      <Text pointerEvents="none" style={[styles.steeringWheelLabel, compact && styles.steeringWheelLabelCompact]}>
+        DIREKSİYON
+      </Text>
     </View>
   );
 }
@@ -1897,8 +2142,16 @@ const styles = StyleSheet.create({
     width: "48%",
   },
   performanceRow: {
-    alignItems: "flex-end",
-    gap: 4,
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 5,
+    position: "absolute",
+    right: 0,
+    top: -22,
+    zIndex: 12,
+  },
+  performanceRowCompact: {
+    top: -42,
   },
   qualityButton: {
     alignItems: "center",
@@ -1910,6 +2163,11 @@ const styles = StyleSheet.create({
     gap: 6,
     minHeight: 34,
     paddingHorizontal: 8,
+  },
+  qualityButtonCompact: {
+    borderRadius: 9,
+    minHeight: 30,
+    paddingHorizontal: 6,
   },
   qualityLabel: {
     color: palette.muted,
@@ -2239,65 +2497,88 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 11,
   },
-  joystick: {
+  steeringWheel: {
     alignItems: "center",
-    backgroundColor: "rgba(25, 37, 46, 0.48)",
-    borderColor: "rgba(255, 255, 255, 0.5)",
-    borderRadius: 64,
+    backgroundColor: "rgba(17, 29, 38, 0.55)",
+    borderColor: "rgba(255, 255, 255, 0.43)",
+    borderRadius: 76,
     borderWidth: 1,
-    height: 126,
+    height: 148,
     justifyContent: "center",
-    width: 126,
+    width: 148,
   },
-  joystickCompact: {
-    height: 116,
-    width: 116,
+  steeringWheelCompact: {
+    height: 124,
+    width: 124,
   },
-  joystickRing: {
+  steeringWheelRim: {
     alignItems: "center",
-    backgroundColor: "rgba(20, 31, 40, 0.35)",
-    borderColor: "rgba(255, 255, 255, 0.28)",
-    borderRadius: 48,
-    borderWidth: 1,
-    height: 90,
+    backgroundColor: "rgba(30, 42, 48, 0.72)",
+    borderColor: "#E4D6B6",
+    borderRadius: 58,
+    borderWidth: 8,
+    height: 108,
     justifyContent: "center",
-    overflow: "hidden",
-    width: 90,
-  },
-  joystickCenterLine: {
-    backgroundColor: "rgba(255, 255, 255, 0.24)",
-    height: 2,
     position: "absolute",
-    width: 66,
+    width: 108,
   },
-  joystickKnob: {
-    backgroundColor: palette.gold,
-    borderColor: "#FFF0C8",
-    borderRadius: 17,
+  steeringWheelRimCompact: {
+    borderRadius: 49,
+    height: 92,
+    width: 92,
+  },
+  steeringSpoke: {
+    backgroundColor: "#D6D8D3",
+    borderRadius: 4,
+    position: "absolute",
+  },
+  steeringSpokeTop: {
+    height: 32,
+    top: 10,
+    width: 7,
+  },
+  steeringSpokeLeft: {
+    height: 32,
+    left: 19,
+    top: 47,
+    transform: [{ rotate: "48deg" }],
+    width: 7,
+  },
+  steeringSpokeRight: {
+    height: 32,
+    right: 19,
+    top: 47,
+    transform: [{ rotate: "-48deg" }],
+    width: 7,
+  },
+  steeringWheelHub: {
+    alignItems: "center",
+    backgroundColor: "#B69552",
+    borderColor: "#F5E1AE",
+    borderRadius: 18,
     borderWidth: 2,
-    elevation: 4,
     height: 34,
+    justifyContent: "center",
     position: "absolute",
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.35,
-    shadowRadius: 4,
     width: 34,
   },
-  joystickLabels: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 3,
-    paddingHorizontal: 21,
-    width: "100%",
+  steeringWheelMark: {
+    color: "#24333A",
+    fontSize: 18,
+    fontWeight: "900",
+    lineHeight: 21,
   },
-  joystickLabel: {
-    color: "#FFFFFF",
+  steeringWheelLabel: {
+    bottom: 7,
+    color: "#F3E4BE",
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1.3,
+    position: "absolute",
+  },
+  steeringWheelLabelCompact: {
+    bottom: 5,
     fontSize: 7,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-    textShadowColor: "rgba(0, 0, 0, 0.75)",
-    textShadowRadius: 3,
   },
   pedalGroup: {
     alignItems: "flex-end",

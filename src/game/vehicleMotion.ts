@@ -1,4 +1,5 @@
 import { VEHICLE_PHYSICS, type SurfaceType } from "../constants/vehiclePhysics";
+import type { DriveInputFrame } from "./input";
 
 export type DriveCameraMode = "chase" | "wide" | "hood";
 
@@ -57,15 +58,7 @@ export type VehicleMotionState = {
   tuning: VehicleTuning;
 };
 
-export type DriveControls = {
-  left: boolean;
-  right: boolean;
-  steering: number;
-  throttle: boolean;
-  brake: boolean;
-  handbrake: boolean;
-  nitro: boolean;
-  tilt: number;
+export type DriveControls = DriveInputFrame & {
   slipstream: number;
   nearMissBoost: number;
 };
@@ -171,22 +164,18 @@ export function createVehicleMotion(
 
 export function createDriveControls(): DriveControls {
   return {
-    left: false,
-    right: false,
-    steering: 0,
+    steer: 0,
     throttle: false,
     brake: false,
     handbrake: false,
     nitro: false,
-    tilt: 0,
     slipstream: 0,
     nearMissBoost: 0,
   };
 }
 
 export function getSteeringInput(controls: DriveControls): number {
-  const buttonSteering = Number(controls.right) - Number(controls.left);
-  return clamp(buttonSteering + controls.steering + controls.tilt, -1, 1);
+  return clamp(controls.steer, -1, 1);
 }
 
 export function getSteeringAngle(speedMps: number, steeringInput: number): number {

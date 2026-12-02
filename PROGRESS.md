@@ -24,20 +24,20 @@ Genel durum: Önceki Aşama 14/14 tamamlandı; yeni araç/yön talebinde Aşama 
 | Aşama | Durum | Not |
 |---|---|---|
 | 0 – İleri yön sözleşmesi ve gaz/fren | Tamamlandı | Model burnu, fizik, pist ve kamera yönleri eşitlendi; 2 saniyelik gaz ve durduktan sonra geri vites testleri geçti |
-| 1 – Dokunmatik/klavye kontrolleri | Sırada | Joystick yerine dönen direksiyon simidi ve çoklu dokunma davranışı |
-| 2 – Araç/araç galerisi/fizik | Denetim bekliyor | Mevcut fizik, 14 profil ve özgün GLB korunarak istekle karşılaştırılacak |
+| 1 – Dokunmatik/klavye kontrolleri | Tamamlandı | Dönen simit direksiyon, ±450° hareket, yumuşak merkezleme, çoklu dokunma ve beş alanlı input modülü |
+| 2 – Araç/araç galerisi/fizik | Sırada | Mevcut fizik, 14 profil ve özgün GLB yeni istekle karşılaştırılacak |
 | 3 – Rakipler | Denetim bekliyor | Yedi AI yarışçı ve yarış başlangıç akışı istekle karşılaştırılacak |
 | 4 – Pist/çevre | Denetim bekliyor | Mevcut İstanbul pistleri, hava ve çevre içeriği istekle karşılaştırılacak |
 | 5 – Performans | Kısmen doğrulandı | Kalite sistemi ve sahne optimizasyonları var; yeni yön/araç değişiklikleriyle yeniden denetlenecek |
 | 6 – Hissiyat/cila | Denetim bekliyor | Mevcut ses, kamera, HUD, sonuç ve kayıt akışları istekle karşılaştırılacak |
 
 ## Şu An Yapılan
-Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline ileri yönü `(sin(heading), -cos(heading))`, ancak `-Z` yönüne bakan GLB/prosedürel araç gövdesine `+heading` uygulanıyordu; web takip kamerasının virajdaki X hedefi de aynı sözleşmeyle uyuşmuyordu. Gaz/fren eşlemesi zaten doğruydu. Fizik/track yönü tek sözleşme olarak korundu; araç sarmalayıcısı `-heading` ile döndürülüyor, web/native kamera ve AI araç yönleri eşlendi. Fren artık araç tamamen durmadan geri vitese geçmiyor. `driveDebug=1` ile geçici camgöbeği ileri oku ve sarı hız oku gösterilebilir. 43/43 test ve strict TypeScript geçti.
+Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline ileri yönü `(sin(heading), -cos(heading))`, ancak `-Z` yönüne bakan GLB/prosedürel araç gövdesine `+heading` uygulanıyordu; web takip kamerasının virajdaki X hedefi de aynı sözleşmeyle uyuşmuyordu. Fizik/pist yönü korundu; araç sarmalayıcısı `-heading` ile döndürülüyor, web/native kamera ve AI araç yönleri eşlendi. Fren, araç durmadan geri vitese geçmiyor. `driveDebug=1` ile geçici ileri ve hız okları gösterilebilir. Aşama 0'da 43/43 test; Aşama 1'de giriş kaynakları ayrı izleniyor, direksiyon simidi ±450° dönüp bırakılınca merkeze yaylanıyor. Gaz, fren, el freni ve nitro her dokunma kimliğini ayrı izliyor; klavye eşlemesi ve jiroskop seçeneği güncel. 49/49 regresyon testi, strict TypeScript, web dışa aktarımı ve Replit önizlemesi geçti.
 
 ## Sıradaki Adım
-1. Aşama 1'de joystick'i dokunmatik direksiyon simidiyle değiştir ve gaz/fren/el freni/nitro çoklu dokunuşunu doğrula.
-2. Her aşama sonunda web/Android paketlerini ve regresyonları çalıştır; gerçek iPhone Safari testi bu ortamda yapılamıyor.
-3. Her aşamanın yerel commit'ini uzak depoya gönder; son push denemesi Replit GitHub bağlantısı kopuk olduğu için başarısız olmuştu.
+1. Aşama 2'de mevcut fizik, araç profilleri ve GLB'yi yeni araç sistemi istekleriyle karşılaştır.
+2. Gerçek iPhone Safari çoklu dokunma/jiroskop testi bu ortamda yapılamıyor; Vercel yayını da bu turda doğrulanmadı.
+3. Aşama 1 değişikliklerini yerel commit'e alıp uzak depoya gönder; önceki push bağlantı hatası yeniden denenmeli.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -59,7 +59,7 @@ Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline
 - Sürüş HUD'unda vites, RPM, nitro, hasar ve aktif yüzey; mobil/web el freni ve nitro kontrolleri.
 - Fizik senaryoları, TypeScript, web paketi ve Android JavaScript paketi doğrulandı.
 - Sürüş düzeltmesi 2. adım: direksiyon yumuşatması ve hız duyarlı açı; 0–100 km/sa 4,4 sn, 200+ km/sa, %35 nitro hız rezervi, fren ve geri vites test edildi.
-- Mobil dokunmatik sürüşte analog joystick direksiyonu, ayrı gaz/fren basılı-tutma düğmeleri ve çakışmayan HUD yerleşimi; İstanbul yol kenarında daha yakın şehir, ev ve ağaç grupları.
+- Mobil sürüşte ±450° dönen ve bırakılınca merkeze dönen simit direksiyon; gaz/fren/el freni/nitro çoklu dokunuşu, beş alanlı giriş modülü ve sağ üstte kompakt FPS/grafik kontrolleri.
 - Kapalı centripetal Catmull–Rom spline üzerinde 3.159 km İstanbul Boğaz Gecesi pisti; 24 kontrol noktası, 1.536 örnek, 3 kontrol kapısı ve 14 m yol genişliği.
 - Otomatik pist denetimi kendi üstünden geçen çizgileri, dar paralel bölümleri ve 35 m'den sıkı virajları reddeder; 16 bölgesel rota aynı 3 km hedefi kullanır.
 - Web/native yol mesh'lerinde asfalt UV'leri, ayrık yol/kerb/çizgi yükseklikleri, dışarı taşınmış korkuluklar, tam genişlik damalı çizgi ve TULPAR başlangıç kapısı bulunur.
@@ -131,11 +131,12 @@ Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
 - Native 3B görünüm Expo Go ile gerçek cihazda henüz doğrulanmadı.
-- Mobil web joystick ve pedalların gerçek iPhone Safari dokunma davranışı fiziksel cihazda henüz doğrulanmadı.
+- Dönen direksiyonun ve çoklu dokunmanın gerçek iPhone Safari davranışı, ayrıca jiroskop izni gerçek cihazda doğrulanmadı.
 - Replit GitHub bağlantısı kopuk; yerel commit push edilemiyor, bağlantı yenilenince tekrar denenmeli.
 - Native fotoğraf kaydı, GL sahne yakalama izinleri ve ses oynatımı gerçek cihazda doğrulanmadı.
 - WebGL sahnesi tarayıcı önizlemesinde görüntülendi; WebGL desteklemeyen eski tarayıcılarda sahne çalışmaz.
-- Expo uyumluluk aracı kurulu `expo@58.1.0` ve `expo-router@58.0.33` için sırasıyla `58.1.1` ve `58.0.34` bekliyor; bu aşamada web ve Android dışa aktarımları başarılı, bağımlılık yaması henüz uygulanmadı.
+- Geçerli çalışma ortamı Node.js 20 kullanıyor; Expo 58, Node.js >=22.13.0 istiyor. Web dışa aktarımı Node 20 uyarısına rağmen başarılı oldu; proje daha önce Node.js 24 olarak belgelenmişti.
+- Expo uyumluluk aracı kurulu `expo@58.1.0` ve `expo-router@58.0.33` için sırasıyla `58.1.1` ve `58.0.34` bekliyor; web dışa aktarımı başarılı, bağımlılık yaması uygulanmadı.
 - Grafik kalite seçimi otomatik/düşük/orta/yüksek olarak mevcut; orta seviye telefonda gerçek FPS davranışı henüz ölçülmedi. Haptik, özel kontrol hassasiyeti/ölü bölge, renk körlüğü paleti, büyük yazı anahtarı ve dil seçimi henüz yok; README'de sınırlar açıkça belgelenmiştir.
 - Diyanet'in tarih tablosu Bayram etkinlikleri için 2026–2030 aralığında tanımlı; 2030 sonrasının tarihleri eklenmedi.
 
@@ -253,3 +254,4 @@ Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline
 - 2026-12-02 – İstek notundaki performans temeli doğrulandı; otomatik kalite kademeleri ve 40 FPS eşiği, sabit adım fiziği ve sahne optimizasyonlarıyla birlikte 41/41 test, strict TypeScript, Expo uyumluluğu, web/Android dışa aktarımları ve çalışan Replit önizlemesi kontrol edildi. Gerçek telefon FPS testi bekliyor.
 - 2026-12-02 – GitHub push ön kontrolü, Replit GitHub bağlantısı kopuk olduğu için reddedildi; yerel ilerleme kaydı hazır, uzak depoya gönderim bağlantı yenilendikten sonra tamamlanmalı.
 - 2026-12-02 – Yeni araç talebinin Aşama 0'ı tamamlandı: `-Z` model burnu, fizik/pist yönü ve takip kamerası eşitlendi; fren durmadan geri vitese geçmiyor. İleri vektör ve fren/geri vites regresyonlarıyla 43/43 test ve TypeScript geçti; Aşama 1 sırada.
+- 2026-12-02 – Aşama 1 tamamlandı: joystick, ±450° dokunmatik direksiyon simidiyle değiştirildi; bütün pedallar ayrı dokunma kimliklerini izliyor. Giriş arayüzü yalnızca direksiyon/gaz/fren/el freni/nitro veriyor; Space el freni, Shift nitro. 49/49 test, strict TypeScript, web dışa aktarımı ve Replit sürüş önizlemesi geçti. Gerçek iPhone Safari ve Vercel yayını doğrulanmadı.

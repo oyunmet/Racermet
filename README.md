@@ -96,10 +96,10 @@ Native uygulama ve Replit web önizlemesi sürüşü gerçek zamanlı 3B sahnede
 Web sürüşünde oyuncu aracı yüksek ayrıntılı, projeye özel GLB modelidir; pist ve
 bölge çevresi Three.js geometrisiyle çizilir.
 
-- Native: ekrandaki yön, gaz ve fren düğmeleri; isteğe bağlı eğim direksiyonu
-- Web: ekrandaki düğmeler veya `W`/`↑` gaz, `A`/`D` yön, `S`/`↓`/boşluk fren
-- El freni: ekrandaki düğme veya web'de `Shift`
-- Nitro: ekrandaki düğme veya web'de `N`
+- Dokunmatik: soldaki dönen direksiyon simidi, sağdaki gaz/fren ve ayrı el freni/nitro düğmeleri
+- Web klavyesi: `W`/`↑` gaz, `S`/`↓` fren, `A`/`D` veya `←`/`→` direksiyon
+- El freni: ekrandaki düğme veya `Space`; nitro: ekrandaki düğme veya `Shift`
+- Mobil ayarlardan jiroskop direksiyonu açılabilir
 - Kamera: takip, uzak takip ve kaput açıları arasında geçiş
 - Hız, vites, RPM, nitro, drift, hasar, zemin ve FPS sürüş ekranında görünür
 

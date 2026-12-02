@@ -187,7 +187,7 @@ test("steering smooths in and recenters, with less wheel angle at speed", () => 
   const motion = createVehicleMotion();
   const controls = createDriveControls();
   motion.speedMps = 18;
-  controls.left = true;
+  controls.steer = -1;
 
   for (let index = 0; index < 6; index += 1) {
     stepVehicleMotion(motion, controls, 1 / 60);
@@ -196,18 +196,18 @@ test("steering smooths in and recenters, with less wheel angle at speed", () => 
   assert.ok(motion.heading < 0);
   assert.ok(getSteeringAngle(45, 1) < getSteeringAngle(15, 1));
 
-  controls.left = false;
+  controls.steer = 0;
   for (let index = 0; index < 45; index += 1) {
     stepVehicleMotion(motion, controls, 1 / 60);
   }
   assert.ok(Math.abs(motion.steeringInput) < 0.01);
 });
 
-test("analog joystick steering turns and recenters after release", () => {
+test("analog steering turns and recenters after release", () => {
   const motion = createVehicleMotion();
   const controls = createDriveControls();
   motion.speedMps = 18;
-  controls.steering = -0.8;
+  controls.steer = -0.8;
 
   for (let index = 0; index < 8; index += 1) {
     stepVehicleMotion(motion, controls, 1 / 60);
@@ -215,7 +215,7 @@ test("analog joystick steering turns and recenters after release", () => {
   assert.ok(motion.steeringInput < 0);
   assert.ok(motion.heading < 0);
 
-  controls.steering = 0;
+  controls.steer = 0;
   for (let index = 0; index < 60; index += 1) {
     stepVehicleMotion(motion, controls, 1 / 60);
   }
