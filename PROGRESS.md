@@ -37,7 +37,7 @@ Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline
 ## Sıradaki Adım
 1. Aşama 2'de mevcut fizik, araç profilleri ve GLB'yi yeni araç sistemi istekleriyle karşılaştır.
 2. Gerçek iPhone Safari çoklu dokunma/jiroskop testi bu ortamda yapılamıyor; Vercel yayını da bu turda doğrulanmadı.
-3. Aşama 1 değişikliklerini yerel commit'e alıp uzak depoya gönder; önceki push bağlantı hatası yeniden denenmeli.
+3. Aşama 1 commit'i ve GitHub push'u tamamlandı; sonraki aşamalarda da ayrı doğrulama/commit/push yapılmalı.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -255,3 +255,4 @@ Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline
 - 2026-12-02 – GitHub push ön kontrolü, Replit GitHub bağlantısı kopuk olduğu için reddedildi; yerel ilerleme kaydı hazır, uzak depoya gönderim bağlantı yenilendikten sonra tamamlanmalı.
 - 2026-12-02 – Yeni araç talebinin Aşama 0'ı tamamlandı: `-Z` model burnu, fizik/pist yönü ve takip kamerası eşitlendi; fren durmadan geri vitese geçmiyor. İleri vektör ve fren/geri vites regresyonlarıyla 43/43 test ve TypeScript geçti; Aşama 1 sırada.
 - 2026-12-02 – Aşama 1 tamamlandı: joystick, ±450° dokunmatik direksiyon simidiyle değiştirildi; bütün pedallar ayrı dokunma kimliklerini izliyor. Giriş arayüzü yalnızca direksiyon/gaz/fren/el freni/nitro veriyor; Space el freni, Shift nitro. 49/49 test, strict TypeScript, web dışa aktarımı ve Replit sürüş önizlemesi geçti. Gerçek iPhone Safari ve Vercel yayını doğrulanmadı.
+- 2026-12-02 – Aşama 1 yerel commit ve GitHub push işlemleri başarıyla tamamlandı.
