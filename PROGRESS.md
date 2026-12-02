@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
 Son güncelleme: 2026-12-02 (Europe/Istanbul)
-Genel durum: Aşama 14/14 tamamlandı – performans kalite altyapısı eklendi ve doğrulandı
+Genel durum: Önceki Aşama 14/14 tamamlandı; yeni araç/yön talebinde Aşama 0 tamamlandı, Aşama 1 sırada
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -20,12 +20,24 @@ Genel durum: Aşama 14/14 tamamlandı – performans kalite altyapısı eklendi 
 | 13 | Görevler, başarımlar, liderlik ve özel etkinlikler | Tamamlandı | Gece yarısı, Bayram ve ulusal gün etkinlikleri; 16 gizli kestirme |
 | 14 | Optimizasyon, test, erişilebilirlik, README ve son düzenleme | Tamamlandı | 23 regresyon testi; özel GLB araç, 3B web sahnesi ve Expo/Android/web paketleri doğrulandı |
 
+## Yeni Talep: Kritik Yön Hatası ve Araç Sistemi
+| Aşama | Durum | Not |
+|---|---|---|
+| 0 – İleri yön sözleşmesi ve gaz/fren | Tamamlandı | Model burnu, fizik, pist ve kamera yönleri eşitlendi; 2 saniyelik gaz ve durduktan sonra geri vites testleri geçti |
+| 1 – Dokunmatik/klavye kontrolleri | Sırada | Joystick yerine dönen direksiyon simidi ve çoklu dokunma davranışı |
+| 2 – Araç/araç galerisi/fizik | Denetim bekliyor | Mevcut fizik, 14 profil ve özgün GLB korunarak istekle karşılaştırılacak |
+| 3 – Rakipler | Denetim bekliyor | Yedi AI yarışçı ve yarış başlangıç akışı istekle karşılaştırılacak |
+| 4 – Pist/çevre | Denetim bekliyor | Mevcut İstanbul pistleri, hava ve çevre içeriği istekle karşılaştırılacak |
+| 5 – Performans | Kısmen doğrulandı | Kalite sistemi ve sahne optimizasyonları var; yeni yön/araç değişiklikleriyle yeniden denetlenecek |
+| 6 – Hissiyat/cila | Denetim bekliyor | Mevcut ses, kamera, HUD, sonuç ve kayıt akışları istekle karşılaştırılacak |
+
 ## Şu An Yapılan
-İstek notundaki performans temeli web ve native sürüş sahnelerinde tamamlandı: otomatik/düşük/orta/yüksek kalite, 40 FPS altında otomatik kalite düşürme, sınırlı piksel oranı ve gölgeler, instanced çevre çizimi, mesafe kısma/sis ve 60 Hz sabit fizik adımı. 41/41 regresyon testi, TypeScript, Expo sürüm kontrolü, web/Android paketleri ve Replit önizlemesi doğrulandı. Orta seviye gerçek telefonda FPS ve dokunmatik davranış testi henüz yapılamadı.
+Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline ileri yönü `(sin(heading), -cos(heading))`, ancak `-Z` yönüne bakan GLB/prosedürel araç gövdesine `+heading` uygulanıyordu; web takip kamerasının virajdaki X hedefi de aynı sözleşmeyle uyuşmuyordu. Gaz/fren eşlemesi zaten doğruydu. Fizik/track yönü tek sözleşme olarak korundu; araç sarmalayıcısı `-heading` ile döndürülüyor, web/native kamera ve AI araç yönleri eşlendi. Fren artık araç tamamen durmadan geri vitese geçmiyor. `driveDebug=1` ile geçici camgöbeği ileri oku ve sarı hız oku gösterilebilir. 43/43 test ve strict TypeScript geçti.
 
 ## Sıradaki Adım
-1. Replit GitHub bağlantısını yeniden kurup yerel ilerleme kaydını uzak depoya gönder; push denemesi bağlantı kopukluğu nedeniyle reddedildi.
-2. Otomatik kalite ayarının 40 FPS düşürme davranışını, 3B sahneyi ve mobil dokunmatik/eğim kontrollerini gerçek telefonda doğrula; bu ortamda fiziksel cihaz testi yapılamadı.
+1. Aşama 1'de joystick'i dokunmatik direksiyon simidiyle değiştir ve gaz/fren/el freni/nitro çoklu dokunuşunu doğrula.
+2. Her aşama sonunda web/Android paketlerini ve regresyonları çalıştır; gerçek iPhone Safari testi bu ortamda yapılamıyor.
+3. Her aşamanın yerel commit'ini uzak depoya gönder; son push denemesi Replit GitHub bağlantısı kopuk olduğu için başarısız olmuştu.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -120,8 +132,10 @@ Genel durum: Aşama 14/14 tamamlandı – performans kalite altyapısı eklendi 
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
 - Native 3B görünüm Expo Go ile gerçek cihazda henüz doğrulanmadı.
 - Mobil web joystick ve pedalların gerçek iPhone Safari dokunma davranışı fiziksel cihazda henüz doğrulanmadı.
+- Replit GitHub bağlantısı kopuk; yerel commit push edilemiyor, bağlantı yenilenince tekrar denenmeli.
 - Native fotoğraf kaydı, GL sahne yakalama izinleri ve ses oynatımı gerçek cihazda doğrulanmadı.
 - WebGL sahnesi tarayıcı önizlemesinde görüntülendi; WebGL desteklemeyen eski tarayıcılarda sahne çalışmaz.
+- Expo uyumluluk aracı kurulu `expo@58.1.0` ve `expo-router@58.0.33` için sırasıyla `58.1.1` ve `58.0.34` bekliyor; bu aşamada web ve Android dışa aktarımları başarılı, bağımlılık yaması henüz uygulanmadı.
 - Grafik kalite seçimi otomatik/düşük/orta/yüksek olarak mevcut; orta seviye telefonda gerçek FPS davranışı henüz ölçülmedi. Haptik, özel kontrol hassasiyeti/ölü bölge, renk körlüğü paleti, büyük yazı anahtarı ve dil seçimi henüz yok; README'de sınırlar açıkça belgelenmiştir.
 - Diyanet'in tarih tablosu Bayram etkinlikleri için 2026–2030 aralığında tanımlı; 2030 sonrasının tarihleri eklenmedi.
 
@@ -144,6 +158,7 @@ Genel durum: Aşama 14/14 tamamlandı – performans kalite altyapısı eklendi 
 - Garaj ilerlemesi sürümlü AsyncStorage kaydıdır; araç geliştirmeleri araca göre saklanır ve sürüş başında fizik ayarlarına uygulanır.
 - Yarış sesi miksajı master/müzik/efekt kanallarına ayrılır; seviye ve sessiz tercihi AsyncStorage'da saklanır.
 - Fotoğraf kaydı platforma göre ayrıdır: native galeride MediaLibrary, web'de PNG indirmesi; ekran yakalanırken HUD gizlenir.
+- Araç yön sözleşmesi: heading, dünya `-Z` ekseninden `+X` yönüne ölçülür; fizik/pist ileri vektörü `(sin(heading), -cos(heading))`, sağ vektör `(cos(heading), sin(heading))`. Araç modellerinin burnu yerel `-Z` olduğundan model sarmalayıcısının Y dönüşü `-heading` olmalıdır; pozitif throttle ileri ivmedir, fren durdurur, araç durduktan sonra basılı kalan fren geri vitesi seçer.
 
 ## Önemli Dosyalar
 | Yol | Görevi |
@@ -237,3 +252,4 @@ Genel durum: Aşama 14/14 tamamlandı – performans kalite altyapısı eklendi 
 - 2026-12-01 – Şehir rotalarına pencereli cepheler, evler, küçük parklar ve daha doğal ağaçlar eklendi; web/native kamera takibi yumuşatıldı. TypeScript, 34/34 test, Android dışa aktarımı ve web önizlemesi geçti.
 - 2026-12-02 – İstek notundaki performans temeli doğrulandı; otomatik kalite kademeleri ve 40 FPS eşiği, sabit adım fiziği ve sahne optimizasyonlarıyla birlikte 41/41 test, strict TypeScript, Expo uyumluluğu, web/Android dışa aktarımları ve çalışan Replit önizlemesi kontrol edildi. Gerçek telefon FPS testi bekliyor.
 - 2026-12-02 – GitHub push ön kontrolü, Replit GitHub bağlantısı kopuk olduğu için reddedildi; yerel ilerleme kaydı hazır, uzak depoya gönderim bağlantı yenilendikten sonra tamamlanmalı.
+- 2026-12-02 – Yeni araç talebinin Aşama 0'ı tamamlandı: `-Z` model burnu, fizik/pist yönü ve takip kamerası eşitlendi; fren durmadan geri vitese geçmiyor. İleri vektör ve fren/geri vites regresyonlarıyla 43/43 test ve TypeScript geçti; Aşama 1 sırada.

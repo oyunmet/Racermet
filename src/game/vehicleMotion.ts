@@ -70,10 +70,41 @@ export type DriveControls = {
   nearMissBoost: number;
 };
 
+export type VehiclePlanarVector = {
+  x: number;
+  z: number;
+};
+
 export const VEHICLE_MAX_SPEED_MPS = VEHICLE_PHYSICS.maxSpeedMps;
 export const VEHICLE_FIXED_STEP_SECONDS = VEHICLE_PHYSICS.fixedStepSeconds;
 export const ROAD_HALF_WIDTH = VEHICLE_PHYSICS.roadHalfWidthM;
 export const RAMP_Z_POSITIONS = VEHICLE_PHYSICS.rampZPositions;
+
+/**
+ * Heading is measured from world -Z toward world +X, matching track tangents.
+ * Vehicle meshes point along local -Z, so their wrapper yaw uses the opposite sign.
+ */
+export function getVehicleForwardVector(heading: number): VehiclePlanarVector {
+  return { x: Math.sin(heading), z: -Math.cos(heading) };
+}
+
+export function getVehicleRightVector(heading: number): VehiclePlanarVector {
+  return { x: Math.cos(heading), z: Math.sin(heading) };
+}
+
+export function getVehicleModelYaw(heading: number): number {
+  return -heading;
+}
+
+export function getVehicleVelocityVector(motion: VehicleMotionState): VehiclePlanarVector {
+  const forward = getVehicleForwardVector(motion.heading);
+  const right = getVehicleRightVector(motion.heading);
+  const direction = motion.reverse ? -1 : 1;
+  return {
+    x: forward.x * motion.speedMps * direction + right.x * motion.lateralSpeedMps,
+    z: forward.z * motion.speedMps * direction + right.z * motion.lateralSpeedMps,
+  };
+}
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));

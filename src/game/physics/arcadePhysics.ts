@@ -10,6 +10,8 @@ import {
   ROAD_HALF_WIDTH,
   type DriveControls,
   type VehicleMotionState,
+  getVehicleForwardVector,
+  getVehicleRightVector,
   getSteeringAngle,
   getSteeringInput,
 } from "../vehicleMotion";
@@ -328,7 +330,7 @@ export function stepVehicleMotion(
     }
   }
   if (brakeHeld) {
-    if (!motion.reverse && motion.speedMps > 0.5) {
+    if (!motion.reverse && motion.speedMps > 0.01) {
       longitudinalAcceleration -=
         VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier;
     } else {
@@ -448,10 +450,12 @@ export function stepVehicleMotion(
   }
 
   const signedSpeed = motion.speedMps * travelDirection;
-  const forwardX = Math.sin(motion.heading) * signedSpeed;
-  const forwardZ = -Math.cos(motion.heading) * signedSpeed;
-  const sidewaysX = Math.cos(motion.heading) * motion.lateralSpeedMps;
-  const sidewaysZ = Math.sin(motion.heading) * motion.lateralSpeedMps;
+  const forward = getVehicleForwardVector(motion.heading);
+  const right = getVehicleRightVector(motion.heading);
+  const forwardX = forward.x * signedSpeed;
+  const forwardZ = forward.z * signedSpeed;
+  const sidewaysX = right.x * motion.lateralSpeedMps;
+  const sidewaysZ = right.z * motion.lateralSpeedMps;
   if (track) {
     const currentPoint = sampleTrackAtDistance(track, previousTrackDistance);
     const headingError = wrapHeading(motion.heading - currentPoint.heading);

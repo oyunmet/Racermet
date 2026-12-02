@@ -12,6 +12,10 @@ import { getRegionSky, getWeather } from "./track/environment";
 import { sampleTrackAtDistance } from "./track/splineTrack";
 import { createPixelTextGeometry } from "./track/textGeometry";
 import {
+  getVehicleForwardVector,
+  getVehicleModelYaw,
+  getVehicleRightVector,
+  getVehicleVelocityVector,
   getSteeringAngle,
   VEHICLE_FIXED_STEP_SECONDS,
 } from "./vehicleMotion";
@@ -1452,7 +1456,7 @@ function SimpleRaceCar({
     car.current.visible = pose.visible;
     if (!pose.visible) return;
     car.current.position.set(pose.x, 0.02, pose.z);
-    car.current.rotation.y = pose.heading;
+      car.current.rotation.y = getVehicleModelYaw(pose.heading);
     car.current.scale.setScalar(scale);
     for (const wheel of wheels.current) wheel.rotation.x -= (pose.speed * delta) / 0.34;
   });
@@ -1655,7 +1659,7 @@ function InstancedRaceField(props: DriveSceneProps) {
       const pose = readTrackedCarPose(props, entry.source, entry.id);
       const scale = pose.visible ? entry.scale : 0;
       origin.set(pose.x, 0.02, pose.z);
-      rootRotation.setFromAxisAngle(up, pose.heading);
+      rootRotation.setFromAxisAngle(up, getVehicleModelYaw(pose.heading));
       localOffset.set(0, 0.58, 0);
       apply(body.current!, index, origin, rootRotation, localOffset, scale);
       localOffset.set(0, 1.02, 0.12);
@@ -1803,7 +1807,7 @@ function DetailedRacerField(props: DriveSceneProps) {
     entries.forEach((entry, index) => {
       const pose = readTrackedCarPose(props, "racer", entry.id);
       dummy.position.set(pose.x, 0.02, pose.z);
-      dummy.rotation.set(0, pose.heading, 0);
+      dummy.rotation.set(0, getVehicleModelYaw(pose.heading), 0);
       dummy.scale.setScalar(pose.visible ? entry.scale : 0);
       dummy.updateMatrix();
       meshes.current.forEach((mesh) => mesh?.setMatrixAt(index, dummy.matrix));
@@ -1923,7 +1927,7 @@ function RaceCar({
     car.current.visible = visible;
     if (!visible) return;
     car.current.position.set(x, y, z);
-    car.current.rotation.y = heading;
+    car.current.rotation.y = getVehicleModelYaw(heading);
     if (source !== "player") car.current.rotation.z = 0;
     car.current.scale.set(scale, scale, scale);
     const wheelDirection =
@@ -2036,21 +2040,21 @@ function NitroTrail({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
         cursor.current = (cursor.current + 1) % particleCount;
         if (!particle) continue;
         const side = (random() - 0.5) * 0.9;
-        const rearX = Math.sin(motion.heading);
-        const rearZ = Math.cos(motion.heading);
-        const rightX = Math.cos(motion.heading);
-        const rightZ = -Math.sin(motion.heading);
+        const forward = getVehicleForwardVector(motion.heading);
+        const right = getVehicleRightVector(motion.heading);
+        const rearX = -forward.x;
+        const rearZ = -forward.z;
         particle.position.set(
-          motion.x + rearX * 1.72 + rightX * side,
+          motion.x + rearX * 1.72 + right.x * side,
           motion.height + 0.32 + random() * 0.28,
-          motion.z + rearZ * 1.72 + rightZ * side,
+          motion.z + rearZ * 1.72 + right.z * side,
         );
         const drift = (random() - 0.5) * 2.4;
         const tailSpeed = 9 + motion.speedMps * 0.12;
         particle.velocity.set(
-          rearX * tailSpeed + rightX * drift,
+          rearX * tailSpeed + right.x * drift,
           0.2 + random() * 0.8,
-          rearZ * tailSpeed + rightZ * drift,
+          rearZ * tailSpeed + right.z * drift,
         );
         particle.lifetime = 0.3 + random() * 0.18;
         particle.life = particle.lifetime;
@@ -2104,6 +2108,8 @@ function FollowCamera(props: DriveSceneProps) {
   useFrame((_, delta) => {
     const motion = props.motionRef.current;
     const { x, z, heading } = motion;
+    const forward = getVehicleForwardVector(heading);
+    const right = getVehicleRightVector(heading);
     const speedRatio = THREE.MathUtils.clamp(
       motion.speedMps / Math.max(props.vehicle.maxSpeedMps, 1),
       0,
@@ -2113,14 +2119,14 @@ function FollowCamera(props: DriveSceneProps) {
     const distance = (props.cameraMode === "wide" ? 15.5 : 10.4) / props.photoCamera.zoom;
     const height = (props.cameraMode === "wide" ? 7.8 : 4.2) + props.photoCamera.height;
     const localZ = isHood ? -0.28 : distance;
-    const offsetX = Math.sin(heading) * localZ + Math.cos(heading) * props.photoCamera.side;
-    const offsetZ = Math.cos(heading) * localZ - Math.sin(heading) * props.photoCamera.side;
+    const offsetX = -forward.x * localZ + right.x * props.photoCamera.side;
+    const offsetZ = -forward.z * localZ + right.z * props.photoCamera.side;
     desired.set(x + offsetX, (isHood ? 1.65 : height) + props.photoCamera.height, z + offsetZ);
     const lookDistance = isHood ? 13 : 4.8 + speedRatio * 1.6;
     desiredTarget.set(
-      x - Math.sin(heading) * lookDistance + Math.cos(heading) * props.photoCamera.side,
+      x + forward.x * lookDistance + right.x * props.photoCamera.side,
       0.72 + props.photoCamera.height,
-      z - Math.cos(heading) * lookDistance - Math.sin(heading) * props.photoCamera.side,
+      z + forward.z * lookDistance + right.z * props.photoCamera.side,
     );
     if (!initialized.current) {
       target.copy(desiredTarget);
@@ -2145,6 +2151,55 @@ function FollowCamera(props: DriveSceneProps) {
     camera.rotation.z = THREE.MathUtils.damp(camera.rotation.z, lean, 4.2, delta);
   });
   return null;
+}
+
+function VehicleDirectionDebug({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
+  const forwardDirection = useMemo(() => new THREE.Vector3(), []);
+  const velocityDirection = useMemo(() => new THREE.Vector3(), []);
+  const forwardArrow = useMemo(
+    () => new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(), 3, 0x45e7ff, 0.72, 0.42),
+    [],
+  );
+  const velocityArrow = useMemo(
+    () => new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(), 2, 0xffd15c, 0.58, 0.34),
+    [],
+  );
+
+  useFrame(() => {
+    const motion = motionRef.current;
+    const forward = getVehicleForwardVector(motion.heading);
+    const right = getVehicleRightVector(motion.heading);
+    const velocity = getVehicleVelocityVector(motion);
+    const velocityLength = Math.hypot(velocity.x, velocity.z);
+
+    forwardArrow.position.set(motion.x, motion.height + 2.15, motion.z);
+    forwardDirection.set(forward.x, 0, forward.z).normalize();
+    forwardArrow.setDirection(forwardDirection);
+    forwardArrow.setLength(3, 0.72, 0.42);
+
+    velocityArrow.position.set(
+      motion.x + right.x * 0.48,
+      motion.height + 2.15,
+      motion.z + right.z * 0.48,
+    );
+    velocityArrow.visible = velocityLength > 0.05;
+    if (velocityLength > 0.05) {
+      velocityDirection.set(velocity.x, 0, velocity.z).normalize();
+      velocityArrow.setDirection(velocityDirection);
+      velocityArrow.setLength(
+        THREE.MathUtils.clamp(velocityLength * 0.22, 0.7, 4.5),
+        0.58,
+        0.34,
+      );
+    }
+  });
+
+  return (
+    <>
+      <primitive object={forwardArrow} />
+      <primitive object={velocityArrow} />
+    </>
+  );
 }
 
 function TrackDebugCamera({ track }: Pick<DriveSceneProps, "track">) {
@@ -2346,7 +2401,7 @@ function AdaptiveQuality({
   return null;
 }
 
-function SceneContents(props: DriveSceneProps & { debugMode?: boolean }) {
+function SceneContents(props: DriveSceneProps & { debugMode?: boolean; driveDebug?: boolean }) {
   const sky = getRegionSky(props.region, props.conditions.timeOfDay, props.conditions.weather);
   const weather = getWeather(props.conditions.weather);
   const night = props.conditions.timeOfDay === "night";
@@ -2410,6 +2465,7 @@ function SceneContents(props: DriveSceneProps & { debugMode?: boolean }) {
         <>
           <RaceFieldCars {...props} />
           <RaceCar props={props} source="player" color={props.vehicle.color} scale={1} />
+          {props.driveDebug && <VehicleDirectionDebug motionRef={props.motionRef} />}
           <NitroTrail motionRef={props.motionRef} />
           <WeatherParticles
             condition={props.conditions.weather}
@@ -2426,6 +2482,8 @@ function SceneContents(props: DriveSceneProps & { debugMode?: boolean }) {
 export function DriveScene(props: DriveSceneProps) {
   const debugMode =
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("debug") === "1";
+  const driveDebug =
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("driveDebug") === "1";
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scene]}>
       <Canvas
@@ -2441,7 +2499,7 @@ export function DriveScene(props: DriveSceneProps) {
         }
       >
         <Suspense fallback={null}>
-          <SceneContents {...props} debugMode={debugMode} />
+          <SceneContents {...props} debugMode={debugMode} driveDebug={driveDebug} />
         </Suspense>
       </Canvas>
     </View>

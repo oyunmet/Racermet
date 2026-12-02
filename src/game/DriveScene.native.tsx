@@ -12,6 +12,9 @@ import { getRegionSky, getWeather } from "./track/environment";
 import { sampleTrackAtDistance, type SplineTrack } from "./track/splineTrack";
 import { createPixelTextGeometry } from "./track/textGeometry";
 import {
+  getVehicleForwardVector,
+  getVehicleModelYaw,
+  getVehicleRightVector,
   getSteeringAngle,
   VEHICLE_FIXED_STEP_SECONDS,
 } from "./vehicleMotion";
@@ -309,7 +312,7 @@ function TulparPrototype(props: DriveSceneProps) {
         motion.height + motion.suspensionOffset,
         motion.z,
       );
-      car.current.rotation.y = motion.heading;
+      car.current.rotation.y = getVehicleModelYaw(motion.heading);
       car.current.rotation.z =
         -motion.steeringInput * 0.055 -
         motion.lateralSpeedMps * 0.006 +
@@ -478,24 +481,21 @@ function VehicleEffects({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
       const particle = particles[cursor.current];
       cursor.current = (cursor.current + 1) % particles.length;
       if (!particle) return;
-      const heading = motion.heading;
-      const forwardX = -Math.sin(heading);
-      const forwardZ = -Math.cos(heading);
-      const rightX = Math.cos(heading);
-      const rightZ = -Math.sin(heading);
+      const forward = getVehicleForwardVector(motion.heading);
+      const right = getVehicleRightVector(motion.heading);
       const rearDistance = kind === "nitro" ? 1.85 : 1.35;
       particle.kind = kind;
       particle.position.set(
-        motion.x - forwardX * rearDistance + rightX * side,
+        motion.x - forward.x * rearDistance + right.x * side,
         motion.height + 0.32 + (kind === "spark" ? 0.25 : 0),
-        motion.z - forwardZ * rearDistance + rightZ * side,
+        motion.z - forward.z * rearDistance + right.z * side,
       );
       particle.lifetime = kind === "smoke" ? 0.8 : kind === "nitro" ? 0.34 : 0.5;
       particle.life = particle.lifetime;
       if (kind === "smoke") {
         particle.velocity.set((random() - 0.5) * 0.42, 0.36 + random() * 0.32, (random() - 0.5) * 0.42);
       } else if (kind === "nitro") {
-        particle.velocity.set(-forwardX * (1.2 + random() * 0.7), 0.12 + random() * 0.2, -forwardZ * (1.2 + random() * 0.7));
+        particle.velocity.set(-forward.x * (1.2 + random() * 0.7), 0.12 + random() * 0.2, -forward.z * (1.2 + random() * 0.7));
       } else {
         particle.velocity.set((random() - 0.5) * 4.2, 1 + random() * 3.2, (random() - 0.5) * 4.2);
       }
@@ -570,7 +570,7 @@ function MovingTrackVehicle({ vehicle, track, scale = 1 }: MovingTrackVehiclePro
       0,
       point.z + point.normalZ * vehicle.lateralOffset,
     );
-    group.current.rotation.y = point.heading;
+    group.current.rotation.y = getVehicleModelYaw(point.heading);
   });
 
   return (
@@ -1041,7 +1041,7 @@ function TimeTrialGhost({
       0.04,
       point.z + point.normalZ * ghostLateralOffset,
     );
-    group.current.rotation.y = point.heading;
+    group.current.rotation.y = getVehicleModelYaw(point.heading);
   });
 
   return (
@@ -1369,6 +1369,8 @@ function FollowCamera({
   useFrame((_, delta) => {
     const motion = motionRef.current;
     const { x, z, heading } = motion;
+    const forward = getVehicleForwardVector(heading);
+    const right = getVehicleRightVector(heading);
     const speedRatio = THREE.MathUtils.clamp(
       motion.speedMps / Math.max(motion.tuning.maxSpeedMps, 1),
       0,
@@ -1379,15 +1381,15 @@ function FollowCamera({
     const height = (cameraMode === "wide" ? 7.2 : 4) + photoCamera.height;
     const localZ = isHood ? -0.2 : distance;
     const localY = (isHood ? 1.55 : height) + photoCamera.height;
-    const offsetX = -Math.sin(heading) * localZ;
-    const offsetZ = Math.cos(heading) * localZ;
-    const sideX = Math.cos(heading) * photoCamera.side;
-    const sideZ = -Math.sin(heading) * photoCamera.side;
+    const offsetX = -forward.x * localZ;
+    const offsetZ = -forward.z * localZ;
+    const sideX = right.x * photoCamera.side;
+    const sideZ = right.z * photoCamera.side;
     desiredPosition.set(x + offsetX + sideX, localY, z + offsetZ + sideZ);
     desiredTarget.set(
-      x - Math.sin(heading) * (isHood ? 11 : 4.8) + sideX - Math.sin(heading) * photoCamera.lookAhead,
+      x + forward.x * ((isHood ? 11 : 4.8) + photoCamera.lookAhead) + sideX,
       (isHood ? 1.38 : 0.72) + photoCamera.height,
-      z - Math.cos(heading) * (isHood ? 11 : 4.8) + sideZ - Math.cos(heading) * photoCamera.lookAhead,
+      z + forward.z * ((isHood ? 11 : 4.8) + photoCamera.lookAhead) + sideZ,
     );
     if (!initialized.current) {
       target.copy(desiredTarget);

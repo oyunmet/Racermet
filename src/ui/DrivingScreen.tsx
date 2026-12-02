@@ -140,7 +140,7 @@ function readDrivingTelemetry(
   modeRuntime: RaceModeRuntime,
 ): DrivingTelemetry {
   return {
-    speedKmh: Math.round(motion.speedMps * 3.6),
+    speedKmh: Math.abs(Math.round(motion.speedMps * 3.6)),
     rpm: Math.round(motion.rpm),
     gear: motion.gear,
     reverse: motion.reverse,
@@ -1132,7 +1132,9 @@ export function DrivingScreen() {
             />
           </View>
           <View style={styles.engineRow}>
-            <Text style={styles.engineText}>VİTES {telemetry.gear}</Text>
+            <Text style={styles.engineText}>
+              VİTES {telemetry.reverse ? "R" : telemetry.speedKmh === 0 ? "N" : `D${telemetry.gear}`}
+            </Text>
             <Text style={styles.engineText}>{telemetry.rpm.toLocaleString("tr-TR")} RPM</Text>
           </View>
           <View style={styles.nitroHeader}>

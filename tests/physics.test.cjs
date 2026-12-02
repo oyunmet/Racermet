@@ -11,6 +11,9 @@ const {
 const {
   createDriveControls,
   createVehicleMotion,
+  getVehicleForwardVector,
+  getVehicleModelYaw,
+  getVehicleVelocityVector,
   getSteeringAngle,
 } = require("../src/game/vehicleMotion.ts");
 const { createInitialTrackMotion } = require("../src/game/track/raceStart.ts");
@@ -39,6 +42,67 @@ test("throttle accelerates and braking reduces speed", () => {
   }
   assert.ok(motion.speedMps < acceleratedSpeed);
   assert.ok(motion.speedMps >= 0);
+});
+
+test("two seconds of throttle move forward along the heading and match the model nose", () => {
+  for (const heading of [0, Math.PI / 3, -Math.PI / 2]) {
+    const motion = createVehicleMotion();
+    const controls = createDriveControls();
+    const start = { x: motion.x, z: motion.z };
+    const forward = getVehicleForwardVector(heading);
+    motion.heading = heading;
+    controls.throttle = true;
+
+    for (let index = 0; index < 120; index += 1) {
+      stepVehicleMotion(motion, controls, 1 / 60);
+    }
+
+    const displacementX = motion.x - start.x;
+    const displacementZ = motion.z - start.z;
+    assert.ok(
+      displacementX * forward.x + displacementZ * forward.z > 0,
+      `heading ${heading} should move in the forward direction`,
+    );
+    assert.ok(motion.speedMps > 0);
+
+    const modelYaw = getVehicleModelYaw(heading);
+    const modelNoseX = -Math.sin(modelYaw);
+    const modelNoseZ = -Math.cos(modelYaw);
+    assert.ok(Math.abs(modelNoseX - forward.x) < 1e-10);
+    assert.ok(Math.abs(modelNoseZ - forward.z) < 1e-10);
+    const velocity = getVehicleVelocityVector(motion);
+    assert.ok(velocity.x * forward.x + velocity.z * forward.z > 0);
+  }
+});
+
+test("braking stops before a held brake engages reverse", () => {
+  const motion = createVehicleMotion();
+  const controls = createDriveControls();
+  controls.throttle = true;
+  for (let index = 0; index < 120; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+  }
+  const acceleratedSpeed = motion.speedMps;
+  assert.ok(acceleratedSpeed > 0);
+
+  controls.throttle = false;
+  controls.brake = true;
+  let steps = 0;
+  while (motion.speedMps > 0 && steps < 240) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+    steps += 1;
+    if (motion.speedMps === 0) {
+      assert.equal(motion.reverse, false);
+      break;
+    }
+  }
+  assert.equal(motion.speedMps, 0);
+  assert.equal(motion.reverse, false);
+  stepVehicleMotion(motion, controls, 1 / 60);
+  assert.equal(motion.reverse, true);
+  assert.ok(motion.speedMps > 0);
+  const velocity = getVehicleVelocityVector(motion);
+  assert.ok(velocity.z > 0, "reverse from heading zero must travel toward +Z");
 });
 
 test("forward throttle takes priority over a lingering brake input", () => {
