@@ -121,7 +121,7 @@ export const AI_RACERS: AiRacerProfile[] = [
     id: "beyaz-simsek",
     name: "Beyaz Şimşek",
     vehicleName: "Şimşek Aero",
-    modelId: "racer-simsek",
+    modelId: "open-wheel-formula",
     number: 7,
     color: "#E5E6DD",
     difficulty: "easy",

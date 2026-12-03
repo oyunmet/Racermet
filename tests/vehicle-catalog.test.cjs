@@ -8,8 +8,8 @@ const {
   getVehicleModelId,
 } = require("../src/data/vehicleModels.ts");
 
-test("all fourteen garage vehicles have distinct tuning and a valid GLB model", () => {
-  assert.equal(VEHICLES.length, 14);
+test("all fifteen garage vehicles have distinct tuning and a valid GLB model", () => {
+  assert.equal(VEHICLES.length, 15);
   const tuningProfiles = new Set();
 
   for (const vehicle of VEHICLES) {

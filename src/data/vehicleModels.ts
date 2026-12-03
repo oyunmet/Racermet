@@ -11,6 +11,7 @@ export const VEHICLE_MODEL_FILES = {
   "racer-peri": "racer-peri.glb",
   "racer-kuzgun": "racer-kuzgun.glb",
   "racer-simsek": "racer-simsek.glb",
+  "open-wheel-formula": "open-wheel-formula.glb",
 } as const;
 
 export type VehicleModelId = keyof typeof VEHICLE_MODEL_FILES;

@@ -314,6 +314,27 @@ export const VEHICLES = [
     nitroMultiplier: 1.25,
     massKg: 1380,
   },
+  {
+    id: "simsek-formula",
+    name: "Şimşek Formula",
+    vehicleClass: "S",
+    bodyStyle: "hyper",
+    modelId: "open-wheel-formula",
+    description: "Açık tekerli, hafif ve yüksek tutuşlu pist otomobili.",
+    color: "#C93235",
+    secondaryColor: "#F0E8D8",
+    drivetrain: "Arkadan itiş",
+    unlockStars: 0,
+    priceGold: 0,
+    maxSpeedMps: 52,
+    accelerationMultiplier: 1.16,
+    brakingMultiplier: 1.24,
+    gripMultiplier: 1.28,
+    frontTireGripMultiplier: 1.18,
+    rearTireGripMultiplier: 1.2,
+    nitroMultiplier: 1.05,
+    massKg: 780,
+  },
 ] satisfies readonly VehicleProfile[];
 
 export const STARTER_VEHICLE = VEHICLES[0]!;

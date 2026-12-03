@@ -81,6 +81,17 @@ test("every garage and AI GLB stays below the size and triangle budgets", () => 
     const { bytes, gltf, triangles } = readGlb(modelPath);
     assert.ok(bytes.length <= 1_500_000, `${id} exceeds the 1.5 MB limit`);
     assert.ok(triangles <= 60_000, `${id} exceeds the 60k triangle limit`);
+    if (id === "open-wheel-formula") {
+      const formulaRoot = gltf.nodes.find((node) => node.name === "Open-wheel single-seat race car with halo (generic formula style)");
+      assert.ok(gltf.asset.copyright.includes("CC0"), "the external model must carry its CC0 license");
+      assert.ok(formulaRoot, "the external model root must be present");
+      assert.equal(formulaRoot.extras?.license, "CC0-1.0");
+      assert.ok(Array.isArray(formulaRoot.rotation));
+      assert.ok(Math.abs(formulaRoot.rotation[1] - Math.SQRT1_2) < 1e-6);
+      assert.ok(gltf.images.every((image) => image.bufferView !== undefined), "all model textures must be embedded");
+      assert.ok(gltf.materials.some((material) => material.name === "Body paint, red"));
+      continue;
+    }
     assert.ok(
       gltf.extensionsRequired?.includes("EXT_meshopt_compression"),
       `${id} must use Meshopt geometry compression`,

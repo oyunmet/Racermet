@@ -46,6 +46,32 @@ import {
   type GraphicsQualityTier,
 } from "./performanceQuality";
 
+function createGableRoofGeometry() {
+  const leftFront: [number, number, number] = [-0.5, -0.5, -0.5];
+  const leftRear: [number, number, number] = [-0.5, -0.5, 0.5];
+  const ridgeFront: [number, number, number] = [0, 0.5, -0.5];
+  const ridgeRear: [number, number, number] = [0, 0.5, 0.5];
+  const rightFront: [number, number, number] = [0.5, -0.5, -0.5];
+  const rightRear: [number, number, number] = [0.5, -0.5, 0.5];
+  const faces = [
+    [leftFront, leftRear, ridgeRear],
+    [leftFront, ridgeRear, ridgeFront],
+    [rightFront, ridgeFront, ridgeRear],
+    [rightFront, ridgeRear, rightRear],
+    [leftFront, ridgeFront, rightFront],
+    [leftRear, rightRear, ridgeRear],
+  ];
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(faces.flatMap((face) => face.flat()), 3),
+  );
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+const houseRoofGeometry = createGableRoofGeometry();
+
 function createRoadRibbonGeometry(
   track: SplineTrack,
   innerOffset: number,
@@ -778,6 +804,7 @@ type MovingTrackVehicleProps = {
         | "speedMps"
         | "collisionPulseSeconds"
         | "skidStrength"
+        | "eliminated"
       >
     | Pick<TrafficVehicleState, "distance" | "lateralOffset" | "color" | "kind">;
   track: DriveSceneProps["track"];
@@ -794,11 +821,13 @@ function MovingTrackVehicle({
   const group = useRef<THREE.Group>(null);
   const detailedGroup = useRef<THREE.Group>(null);
   const lowDetailGroup = useRef<THREE.Group>(null);
+  const eliminationElapsed = useRef(0);
   const isTruck = "kind" in vehicle && vehicle.kind === "truck";
   const racerNumber = "number" in vehicle ? vehicle.number : null;
   const modelId = "modelId" in vehicle ? vehicle.modelId : "";
   const isRally = modelId.includes("zirve") || modelId.includes("kervan");
-  const isSupercar = modelId.includes("poyraz") || modelId.includes("kuzgun");
+  const isSupercar =
+    modelId.includes("poyraz") || modelId.includes("kuzgun") || modelId.includes("formula");
   const bodyStyle: VehicleBodyStyle = isRally ? "rally" : isSupercar ? "hyper" : "coupe";
   const bodyWidth = isTruck ? 1.95 : racerNumber ? 1.48 + racerNumber * 0.025 : 1.65;
   const bodyLength = isTruck ? 4.7 : racerNumber ? 2.98 + racerNumber * 0.045 : 3.25;
@@ -819,8 +848,14 @@ function MovingTrackVehicle({
     numberGeometry?.dispose();
   }, [bodyGeometry, numberGeometry]);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     if (!group.current) return;
+    const eliminated = "eliminated" in vehicle && vehicle.eliminated;
+    if (eliminated) eliminationElapsed.current += Math.max(0, delta);
+    else eliminationElapsed.current = 0;
+    const fade = eliminated
+      ? Math.max(0, 1 - eliminationElapsed.current / 1.35)
+      : 1;
     const point = sampleTrackAtDistance(track, vehicle.distance);
     group.current.position.set(
       point.x + point.normalX * vehicle.lateralOffset,
@@ -833,8 +868,10 @@ function MovingTrackVehicle({
     const dx = group.current.position.x - player.x;
     const dz = group.current.position.z - player.z;
     const farRacer = racerNumber !== null && dx * dx + dz * dz > 100 ** 2;
-    if (detailedGroup.current) detailedGroup.current.visible = !farRacer;
-    if (lowDetailGroup.current) lowDetailGroup.current.visible = farRacer;
+    group.current.visible = fade > 0;
+    group.current.scale.setScalar(scale * (isTruck ? 1.18 : 1) * fade);
+    if (detailedGroup.current) detailedGroup.current.visible = !farRacer && fade > 0;
+    if (lowDetailGroup.current) lowDetailGroup.current.visible = farRacer && fade > 0;
   });
 
   return (
@@ -1067,7 +1104,7 @@ function RaceFieldScene({
 }: Pick<DriveSceneProps, "raceFieldRef" | "track" | "motionRef" | "raceActive">) {
   return (
     <group>
-      {raceFieldRef.current.racers.filter((racer) => !racer.eliminated).map((racer) => (
+      {raceFieldRef.current.racers.map((racer) => (
         <MovingTrackVehicle
           key={racer.id}
           vehicle={racer}
@@ -1381,8 +1418,7 @@ function RegionalScenery({
                 <boxGeometry args={[7.4, 5.3, 6.5]} />
                 <meshStandardMaterial color="#D5C09D" roughness={0.92} />
               </mesh>
-              <mesh position={[0, 5.55, 0]}>
-                <coneGeometry args={[5.1, 2.1, 4]} />
+              <mesh position={[0, 6.35, 0]} scale={[7.9, 2.1, 7.0]} geometry={houseRoofGeometry}>
                 <meshStandardMaterial color="#A35E48" roughness={0.9} />
               </mesh>
               {[-1, 1].map((side) => (
@@ -1960,10 +1996,8 @@ function FollowCamera({
   const target = useMemo(() => new THREE.Vector3(), []);
   const desiredTarget = useMemo(() => new THREE.Vector3(), []);
   const initialized = useRef(false);
-  const elapsed = useRef(0);
 
   useFrame((_, delta) => {
-    elapsed.current += delta;
     const motion = motionRef.current;
     const { x, z, heading } = motion;
     const forward = getVehicleForwardVector(heading);
@@ -1987,14 +2021,10 @@ function FollowCamera({
     const offsetZ = -forward.z * localZ;
     const sideX = right.x * photoCamera.side;
     const sideZ = right.z * photoCamera.side;
-    const shake = 0.003 + speedRatio * 0.018 +
-      (motion.nitroActive ? 0.012 : 0) + (motion.drifting ? 0.008 : 0);
-    const shakeSide = Math.sin(elapsed.current * 17) * shake * 0.42;
-    const shakeHeight = Math.cos(elapsed.current * 27) * shake * 0.32;
     desiredPosition.set(
-      x + offsetX + sideX + right.x * shakeSide,
-      motion.trackElevation + localY + shakeHeight,
-      z + offsetZ + sideZ + right.z * shakeSide,
+      x + offsetX + sideX,
+      motion.trackElevation + localY,
+      z + offsetZ + sideZ,
     );
     desiredTarget.set(
       x + forward.x * ((isHood ? 11 : isCockpit ? 22 : 4.8) + photoCamera.lookAhead) + sideX,

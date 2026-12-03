@@ -2,7 +2,7 @@
 
 Türkiye'nin bölgelerinden ve yol kültüründen ilham alan, çevrimdışı oynanması hedeflenen mobil yarış oyunu. Uygulama Expo, React Native ve TypeScript ile geliştiriliyor.
 
-> **Geliştirme durumu:** Oyun 56 kariyer etkinliği, 12 yarış modu, 14 araç, yerel ilerleme, görevler, başarımlar, yarış sesleri ve fotoğraf modu içerir. Native sürüş sahnesi Expo GL, Replit tarayıcı sürüş sahnesi Three.js WebGL kullanır; oyuncu aracı projede oluşturulan GLB modelidir.
+> **Geliştirme durumu:** Oyun 56 kariyer etkinliği, 12 yarış modu, 15 araç, yerel ilerleme, görevler, başarımlar, yarış sesleri ve fotoğraf modu içerir. Native sürüş sahnesi Expo GL, Replit tarayıcı sürüş sahnesi Three.js WebGL kullanır; web garajında özgün GLB'lerin yanında lisansı CC0 olan bir Formula modeli de bulunur.
 
 ## Geliştirme ortamı
 
