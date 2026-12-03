@@ -7,6 +7,7 @@ require("./helpers/register-typescript.cjs");
 const THREE = require("three");
 const assetPath = path.join(__dirname, "../public/models/tulpar-coupe.glb");
 const modelDirectory = path.join(__dirname, "../public/models/cars");
+const cc0ModelDirectory = path.join(__dirname, "../public/models/cc0");
 const { AI_RACERS } = require("../src/data/aiRacers.ts");
 const { VEHICLE_MODEL_FILES, getVehicleModelPath } = require("../src/data/vehicleModels.ts");
 const { createPhysicalPaintMaterial } = require("../src/game/vehicleMaterials.ts");
@@ -100,6 +101,16 @@ test("every garage and AI GLB stays below the size and triangle budgets", () => 
     assert.ok(gltf.nodes.some((node) => node.name === "Wheel_rear_right"), `${id} is missing its rear wheel pivot`);
     assert.ok(gltf.materials.some((material) => material.name === "Brake lamps"), `${id} is missing separate brake lamps`);
     assert.ok(gltf.materials.some((material) => material.name.includes("Paint")), `${id} is missing its paint material`);
+  }
+});
+
+test("downloaded CC0 roadside GLBs stay valid and lightweight", () => {
+  for (const filename of ["taxi.glb", "poste-luz.glb", "banco-praca.glb"]) {
+    const { bytes, gltf, triangles } = readGlb(path.join(cc0ModelDirectory, filename));
+    assert.ok(bytes.length <= 100_000, `${filename} exceeds the 100 KB budget`);
+    assert.ok(triangles <= 1_500, `${filename} exceeds the source pack's triangle budget`);
+    assert.equal(gltf.asset.version, "2.0");
+    assert.ok(gltf.nodes.length > 0);
   }
 });
 

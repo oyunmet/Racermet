@@ -13,12 +13,14 @@ import {
   getTracksideAnchor,
 } from "./tracksideLayout";
 import { IstanbulSkyline } from "./IstanbulSkyline";
+import { FreeRoadsideAssets } from "./FreeRoadsideAssets";
 
 type TracksideDetailsProps = {
   track: SplineTrack;
   quality: GraphicsQualityTier;
   coastal: boolean;
   istanbul: boolean;
+  showFreeAssets?: boolean;
   night: boolean;
   accentColor: string;
 };
@@ -34,6 +36,7 @@ export function TracksideDetails({
   quality,
   coastal,
   istanbul,
+  showFreeAssets = false,
   night,
   accentColor,
 }: TracksideDetailsProps) {
@@ -168,6 +171,14 @@ export function TracksideDetails({
     <group>
       {istanbul && (
         <IstanbulSkyline track={track} accentColor={accentColor} night={night} />
+      )}
+      {showFreeAssets && (istanbul || coastal) && (
+        <FreeRoadsideAssets
+          track={track}
+          quality={quality}
+          coastal={coastal}
+          istanbul={istanbul}
+        />
       )}
       <instancedMesh
         ref={bodies}

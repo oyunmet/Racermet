@@ -333,6 +333,7 @@ export function DrivingScreen() {
   const [graphicsQuality, setGraphicsQuality] =
     useState<GraphicsQualityTier>("medium");
   const [cameraIndex, setCameraIndex] = useState(0);
+  const [mobileHudDetailsVisible, setMobileHudDetailsVisible] = useState(false);
   const [audioMix, setAudioMix] = useState<AudioMixSettings>(DEFAULT_AUDIO_MIX);
   const [audioSettingsLoaded, setAudioSettingsLoaded] = useState(false);
   const [audioMuted, setAudioMuted] = useState(false);
@@ -340,6 +341,8 @@ export function DrivingScreen() {
   const [hasFinePointer, setHasFinePointer] = useState(false);
   const touchControls =
     Platform.OS !== "web" || !hasFinePointer || compactLayout;
+  const compactPortraitLayout = compactLayout && portraitLayout;
+  const showHudDetails = !compactPortraitLayout || mobileHudDetailsVisible;
   const [audioStatus, setAudioStatus] = useState<string | null>(null);
   const [photoCamera, setPhotoCamera] = useState<PhotoCameraPose>({
     zoom: 1,
@@ -1070,24 +1073,31 @@ export function DrivingScreen() {
 
           <View style={[styles.trackChip, compactLayout && styles.trackChipCompact]}>
             <View style={styles.liveDot} />
-            <View>
+            <View style={compactLayout && styles.trackChipCopyCompact}>
               <Text
                 numberOfLines={compactLayout ? 1 : undefined}
                 style={[styles.trackTitle, compactLayout && styles.trackTitleCompact]}
               >
                 {track.name}
               </Text>
-              <Text style={[styles.trackSubtitle, compactLayout && styles.trackSubtitleCompact]}>
-                {`${vehicle.name} · ${
-                  telemetry.airborne ? "HAVADA" : SURFACE_PROFILES[telemetry.surface].label
-                }`}
-              </Text>
-              <Text style={[styles.trackConditions, compactLayout && styles.trackConditionsCompact]}>
-                {`${region.name} · ${getWeather(conditions.weather).label.toLocaleUpperCase("tr-TR")} · ${
-                  TIME_OPTIONS.find((option) => option.id === conditions.timeOfDay)?.label.toLocaleUpperCase("tr-TR") ??
-                  "GÜNDÜZ"
-                }${dynamicWeatherEnabled ? " · DEĞİŞKEN" : ""}`}
-              </Text>
+              {showHudDetails && (
+                <Text
+                  numberOfLines={compactLayout ? 1 : undefined}
+                  style={[styles.trackSubtitle, compactLayout && styles.trackSubtitleCompact]}
+                >
+                  {`${vehicle.name} · ${
+                    telemetry.airborne ? "HAVADA" : SURFACE_PROFILES[telemetry.surface].label
+                  }`}
+                </Text>
+              )}
+              {!compactLayout && (
+                <Text style={styles.trackConditions}>
+                  {`${region.name} · ${getWeather(conditions.weather).label.toLocaleUpperCase("tr-TR")} · ${
+                    TIME_OPTIONS.find((option) => option.id === conditions.timeOfDay)?.label.toLocaleUpperCase("tr-TR") ??
+                    "GÜNDÜZ"
+                  }${dynamicWeatherEnabled ? " · DEĞİŞKEN" : ""}`}
+                </Text>
+              )}
             </View>
           </View>
 
@@ -1107,43 +1117,50 @@ export function DrivingScreen() {
             </Pressable>
           )}
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Fotoğraf modunu aç"
-            onPress={openPhotoMode}
-            style={({ pressed }) => [
-              styles.headerAction,
-              compactLayout && styles.headerActionCompact,
-              pressed && styles.pressed,
+          <View
+            style={[
+              styles.topBarSecondary,
+              compactLayout && styles.topBarSecondaryCompact,
             ]}
           >
-            <Text style={styles.headerActionText}>FOTO</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Ses ayarlarını aç"
-            onPress={() => setAudioPanelVisible(true)}
-            style={({ pressed }) => [
-              styles.headerAction,
-              compactLayout && styles.headerActionCompact,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.headerActionText}>{audioMuted ? "SES ×" : "SES"}</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kamera açısını değiştir"
-            onPress={nextCamera}
-            style={({ pressed }) => [
-              styles.cameraButton,
-              compactLayout && styles.cameraButtonCompact,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.cameraCaption}>KAMERA</Text>
-            <Text style={styles.cameraName}>{currentCamera.label}</Text>
-          </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Fotoğraf modunu aç"
+              onPress={openPhotoMode}
+              style={({ pressed }) => [
+                styles.headerAction,
+                compactLayout && styles.headerActionCompact,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.headerActionText}>FOTO</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ses ayarlarını aç"
+              onPress={() => setAudioPanelVisible(true)}
+              style={({ pressed }) => [
+                styles.headerAction,
+                compactLayout && styles.headerActionCompact,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.headerActionText}>{audioMuted ? "SES ×" : "SES"}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Kamera açısını değiştir"
+              onPress={nextCamera}
+              style={({ pressed }) => [
+                styles.cameraButton,
+                compactLayout && styles.cameraButtonCompact,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.cameraCaption}>KAMERA</Text>
+              <Text style={styles.cameraName}>{currentCamera.label}</Text>
+            </Pressable>
+          </View>
         </View>
 
         {Platform.OS !== "web" && (
@@ -1166,7 +1183,13 @@ export function DrivingScreen() {
           />
         )}
 
-        <View style={[styles.speedPanel, compactLayout && styles.speedPanelCompact]}>
+        <View
+          style={[
+            styles.speedPanel,
+            compactLayout && styles.speedPanelCompact,
+            compactPortraitLayout && styles.speedPanelPortrait,
+          ]}
+        >
           <View style={styles.speedGaugeRow}>
             <View>
               <Text style={styles.speedLabel}>HIZ</Text>
@@ -1209,20 +1232,34 @@ export function DrivingScreen() {
               ]}
             />
           </View>
-          <Text style={styles.damageText}>HASAR {Math.round(telemetry.damage)}%</Text>
+          {showHudDetails && (
+            <Text style={styles.damageText}>HASAR {Math.round(telemetry.damage)}%</Text>
+          )}
         </View>
 
-        <View style={[styles.rightInfo, compactLayout && styles.rightInfoCompact]}>
-          <View style={[styles.modeChip, compactLayout && styles.modeChipCompact]}>
-            <Text style={styles.modeChipTitle}>{telemetry.modeHud.title.toLocaleUpperCase("tr-TR")}</Text>
-            <Text numberOfLines={1} style={styles.modeChipObjective}>{telemetry.modeHud.objective}</Text>
-          </View>
+        <View
+          style={[
+            styles.rightInfo,
+            compactLayout && styles.rightInfoCompact,
+            compactPortraitLayout && styles.rightInfoPortrait,
+          ]}
+        >
+          {showHudDetails && (
+            <View style={[styles.modeChip, compactLayout && styles.modeChipCompact]}>
+              <Text style={styles.modeChipTitle}>{telemetry.modeHud.title.toLocaleUpperCase("tr-TR")}</Text>
+              <Text numberOfLines={1} style={styles.modeChipObjective}>{telemetry.modeHud.objective}</Text>
+            </View>
+          )}
           <View style={[styles.racePanel, compactLayout && styles.racePanelCompact]}>
             {raceMode.id !== "elimination" && (
               <>
                 <View style={styles.racePanelHeader}>
                   <Text style={styles.raceLabel}>
-                    {telemetry.finished ? "YARIŞ BİTTİ" : "TUR"}
+                    {compactPortraitLayout && !mobileHudDetailsVisible
+                      ? telemetry.modeHud.title.toLocaleUpperCase("tr-TR")
+                      : telemetry.finished
+                        ? "YARIŞ BİTTİ"
+                        : "TUR"}
                   </Text>
                   <Text style={styles.raceLap}>
                     {String(
@@ -1240,24 +1277,28 @@ export function DrivingScreen() {
               <Text style={styles.raceMetaLabel}>GEÇEN SÜRE</Text>
               <Text style={styles.raceTime}>{formatRaceTime(telemetry.lapTimeSeconds)}</Text>
             </View>
-            <View style={styles.raceTimeRow}>
-              <Text style={styles.raceMetaLabel}>EN İYİ TUR</Text>
-              <Text style={styles.raceTime}>{formatRaceTime(telemetry.bestLapTimeSeconds)}</Text>
-            </View>
-            <Text style={styles.checkpointText}>
-              KONTROL{" "}
-              {telemetry.finished
-                ? raceTrack.checkpoints.length
-                : Math.min(telemetry.checkpointIndex, raceTrack.checkpoints.length)}
-              /{raceTrack.checkpoints.length}
-            </Text>
+            {showHudDetails && (
+              <>
+                <View style={styles.raceTimeRow}>
+                  <Text style={styles.raceMetaLabel}>EN İYİ TUR</Text>
+                  <Text style={styles.raceTime}>{formatRaceTime(telemetry.bestLapTimeSeconds)}</Text>
+                </View>
+                <Text style={styles.checkpointText}>
+                  KONTROL{" "}
+                  {telemetry.finished
+                    ? raceTrack.checkpoints.length
+                    : Math.min(telemetry.checkpointIndex, raceTrack.checkpoints.length)}
+                  /{raceTrack.checkpoints.length}
+                </Text>
+              </>
+            )}
             <View style={styles.positionRow}>
               <Text style={styles.raceMetaLabel}>SIRA</Text>
               <Text style={styles.raceTime}>
                 {telemetry.position} / {telemetry.participantCount}
               </Text>
             </View>
-            {telemetry.raceGap && (
+            {showHudDetails && telemetry.raceGap && (
               <View style={styles.positionRow}>
                 <Text style={styles.raceMetaLabel}>
                   {telemetry.raceGap.kind === "to-ahead" ? "ÖNÜNDE" : "AVANTAJ"}
@@ -1267,13 +1308,25 @@ export function DrivingScreen() {
                 </Text>
               </View>
             )}
+            {compactPortraitLayout && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={mobileHudDetailsVisible ? "Yarış bilgilerini sadeleştir" : "Tüm yarış bilgilerini göster"}
+                onPress={() => setMobileHudDetailsVisible((visible) => !visible)}
+                style={styles.detailsToggle}
+              >
+                <Text style={styles.detailsToggleText}>
+                  {mobileHudDetailsVisible ? "DAHA AZ −" : "AYRINTILAR +"}
+                </Text>
+              </Pressable>
+            )}
           </View>
           {showKeyboardHelp ? (
             <View style={[styles.helpChip, compactLayout && styles.helpChipCompact]}>
               <Text style={[styles.helpText, compactLayout && styles.helpTextCompact]}>W / ↑ GAZ · A / D DÖN · S / ↓ FREN</Text>
               <Text style={[styles.helpText, compactLayout && styles.helpTextCompact]}>SPACE EL FRENİ · SHIFT NİTRO</Text>
             </View>
-          ) : touchControls ? (
+          ) : touchControls && showHudDetails ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={tiltEnabled ? "Jiroskop direksiyonunu kapat" : "Jiroskop direksiyonunu aç"}
@@ -1297,7 +1350,9 @@ export function DrivingScreen() {
               compactLayout && styles.performanceRowCompact,
             ]}
           >
-            <FpsCounter compact={compactLayout} />
+            {(!compactLayout || mobileHudDetailsVisible) && (
+              <FpsCounter compact={compactLayout} />
+            )}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Grafik kalitesi ${graphicsQualityMode === "auto" ? "otomatik" : "elle seçilmiş"}: ${getQualityLabel(graphicsQuality)}. Değiştirmek için dokun.`}
@@ -1887,8 +1942,8 @@ const styles = StyleSheet.create({
     alignContent: "flex-start",
     alignItems: "center",
     flexWrap: "wrap",
-    gap: 6,
-    justifyContent: "flex-start",
+    gap: 4,
+    justifyContent: "space-between",
   },
   menuButton: {
     alignItems: "center",
@@ -1903,8 +1958,8 @@ const styles = StyleSheet.create({
   },
   menuButtonCompact: {
     borderRadius: 11,
-    minHeight: 38,
-    paddingHorizontal: 10,
+    minHeight: 34,
+    paddingHorizontal: 7,
   },
   backArrow: {
     color: "#E7C77C",
@@ -1931,10 +1986,22 @@ const styles = StyleSheet.create({
   trackChipCompact: {
     flexGrow: 1,
     flexShrink: 1,
-    maxWidth: "55%",
+    maxWidth: "60%",
     minWidth: 150,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+  },
+  trackChipCopyCompact: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  topBarSecondary: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 6,
+  },
+  topBarSecondaryCompact: {
+    gap: 4,
   },
   liveDot: {
     backgroundColor: palette.red,
@@ -1950,8 +2017,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   trackTitleCompact: {
-    fontSize: 7,
-    letterSpacing: 0.55,
+    fontSize: 8,
+    letterSpacing: 0.35,
   },
   trackSubtitle: {
     color: "#E7C77C",
@@ -1962,8 +2029,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   trackSubtitleCompact: {
-    fontSize: 6,
-    letterSpacing: 0.8,
+    fontSize: 7,
+    letterSpacing: 0.35,
   },
   trackConditions: {
     color: "#C6D1D1",
@@ -1972,10 +2039,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     marginTop: 3,
     textAlign: "center",
-  },
-  trackConditionsCompact: {
-    fontSize: 6,
-    letterSpacing: 0.35,
   },
   cameraButton: {
     alignItems: "flex-end",
@@ -1989,9 +2052,9 @@ const styles = StyleSheet.create({
     minWidth: 78,
   },
   cameraButtonCompact: {
-    minHeight: 38,
-    minWidth: 68,
-    paddingHorizontal: 8,
+    minHeight: 34,
+    minWidth: 48,
+    paddingHorizontal: 5,
   },
   cameraCaption: {
     color: "#B6C4C6",
@@ -2019,8 +2082,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   pauseButtonCompact: {
-    height: 38,
-    paddingHorizontal: 8,
+    height: 34,
+    gap: 3,
+    paddingHorizontal: 5,
   },
   pauseSymbol: {
     color: "#E7C77C",
@@ -2053,6 +2117,13 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     top: 100,
     width: "45%",
+  },
+  speedPanelPortrait: {
+    borderRadius: 13,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+    top: 116,
+    width: "44%",
   },
   speedGaugeRow: {
     alignItems: "center",
@@ -2160,6 +2231,11 @@ const styles = StyleSheet.create({
     top: 100,
     width: "48%",
   },
+  rightInfoPortrait: {
+    gap: 5,
+    top: 116,
+    width: "52%",
+  },
   performanceRow: {
     alignItems: "center",
     flexDirection: "row",
@@ -2170,7 +2246,7 @@ const styles = StyleSheet.create({
     zIndex: 12,
   },
   performanceRowCompact: {
-    top: -42,
+    top: -34,
   },
   qualityButton: {
     alignItems: "center",
@@ -2211,9 +2287,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
   },
   headerActionCompact: {
-    height: 38,
-    minWidth: 44,
-    paddingHorizontal: 5,
+    height: 34,
+    minWidth: 36,
+    paddingHorizontal: 4,
   },
   headerActionText: {
     color: "#E7C77C",
@@ -2264,6 +2340,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 7,
     width: "100%",
+  },
+  detailsToggle: {
+    alignSelf: "flex-end",
+    marginTop: 4,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+  detailsToggleText: {
+    color: "#E7C77C",
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 0.8,
   },
   racePanelHeader: {
     alignItems: "center",

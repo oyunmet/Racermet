@@ -1438,6 +1438,7 @@ function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
           quality={props.graphicsQualityTier}
           coastal={region.hasWater}
           istanbul={region.theme === "istanbul"}
+          showFreeAssets
           night={conditions.timeOfDay === "night"}
           accentColor={region.accentColor}
         />
@@ -2638,11 +2639,15 @@ function FollowCamera(props: DriveSceneProps) {
     );
     const isHood = props.cameraMode === "hood";
     const isCockpit = props.cameraMode === "cockpit";
+    const portrait = viewport.height > viewport.width;
+    const portraitScale = portrait ? 1.12 : 1;
     const distance =
-      (props.cameraMode === "wide" ? 15.5 : props.cameraMode === "close" ? 6.7 : 10.4) /
+      (props.cameraMode === "wide" ? 15.5 : props.cameraMode === "close" ? 6.7 : 10.4) *
+      portraitScale /
       props.photoCamera.zoom;
     const height =
-      (props.cameraMode === "wide" ? 7.8 : props.cameraMode === "close" ? 2.9 : 4.2) +
+      (props.cameraMode === "wide" ? 7.8 : props.cameraMode === "close" ? 2.9 : 4.2) *
+        portraitScale +
       props.photoCamera.height;
     const localZ = isHood ? -0.28 : isCockpit ? -0.44 : distance;
     const offsetX = -forward.x * localZ + right.x * props.photoCamera.side;
@@ -2661,12 +2666,14 @@ function FollowCamera(props: DriveSceneProps) {
     );
     if (!initialized.current) {
       target.copy(desiredTarget);
+      camera.position.copy(desired);
       initialized.current = true;
     } else {
       target.lerp(desiredTarget, 1 - Math.exp(-delta * 8));
+      camera.position.lerp(desired, 1 - Math.exp(-delta * 6));
     }
     if (camera instanceof THREE.PerspectiveCamera) {
-      const racingFov = viewport.height > viewport.width ? 72 : 68;
+      const racingFov = portrait ? 76 : 68;
       camera.fov = THREE.MathUtils.clamp(
         racingFov / props.photoCamera.zoom +
           speedRatio * 6 +
@@ -2676,7 +2683,6 @@ function FollowCamera(props: DriveSceneProps) {
       );
       camera.updateProjectionMatrix();
     }
-    camera.position.lerp(desired, 1 - Math.exp(-delta * 6));
     camera.lookAt(target);
     camera.rotation.z = THREE.MathUtils.damp(camera.rotation.z, 0, 4.2, delta);
   });
@@ -3110,19 +3116,8 @@ export function DriveScene(props: DriveSceneProps) {
       vehicleModelProgressListeners.delete(listener);
     };
   }, []);
-  const requiredVehicleModels = useMemo(
-    () => Array.from(new Set([
-      getVehicleModelPath(getVehicleModelId(props.vehicle)),
-      ...props.raceFieldRef.current.racers.map((racer) => getVehicleModelPath(racer.modelId)),
-    ])),
-    [props.raceFieldRef, props.vehicle],
-  );
-  const loadedRatio = requiredVehicleModels.length === 0
-    ? 1
-    : requiredVehicleModels.reduce(
-        (total, url) => total + (vehicleModelProgress.get(url) ?? 0),
-        0,
-      ) / requiredVehicleModels.length;
+  const playerModelPath = getVehicleModelPath(getVehicleModelId(props.vehicle));
+  const loadedRatio = vehicleModelProgress.get(playerModelPath) ?? 0;
   void modelProgressRevision;
   const debugMode =
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("debug") === "1";

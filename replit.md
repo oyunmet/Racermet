@@ -18,4 +18,4 @@
 - Mevcut Expo / React Native yapısını koru; başka yığına taşıma.
 - Yeni özellikleri `PROGRESS.md` içindeki aşama sırasına göre ekle.
 - Native 3D sahne ile web fallback'ini ayrı platform dosyalarında tut.
-- Harici marka, model, ses veya telifli içerik ekleme.
+- Harici 3B model veya ses eklenmesi istenirse yalnızca yeniden dağıtıma açık lisansları kullan; kaynak ve lisansı `CREDITS.md` dosyasına ekle. Marka veya lisansı belirsiz içerik ekleme.
