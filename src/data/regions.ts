@@ -260,10 +260,16 @@ function transformRoute(
   const scaleZ = region.scale * (routeIndex === 0 ? 0.88 : 1.06);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  return shape.map(([x, z]) => ({
-    x: (x * scaleX * cos - z * scaleZ * sin) * 4.2,
-    z: (x * scaleX * sin + z * scaleZ * cos) * 4.2,
-  }));
+  return shape.map(([x, z], index) => {
+    const progress = index / shape.length;
+    return {
+      x: (x * scaleX * cos - z * scaleZ * sin) * 4.2,
+      z: (x * scaleX * sin + z * scaleZ * cos) * 4.2,
+      elevation:
+        Math.sin(progress * Math.PI * 2 + regionIndex * 0.31) * 10 +
+        Math.sin(progress * Math.PI * 4 + routeIndex * 0.47) * 2.2,
+    };
+  });
 }
 
 function createRegionalTrack(
@@ -297,6 +303,12 @@ function createRegionalTrack(
       },
     ],
     rampFractions: region.id === "cappadocia" || routeIndex === 1 ? [0.7] : [],
+    pitLane: {
+      startFraction: 0.025,
+      endFraction: 0.12,
+      side: routeIndex === 0 ? 1 : -1,
+      width: 7,
+    },
     shortcut: {
       id: `${id}-hidden-route`,
       title: "Gizli kestirme",

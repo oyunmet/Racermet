@@ -15,9 +15,22 @@ import { stepVehicleMotion } from "./physics/arcadePhysics";
 import { stepRaceMode } from "./modes/raceModeEngine";
 import { getRegionSky, getWeather } from "./track/environment";
 import { sampleTrackAtDistance, type SplineTrack } from "./track/splineTrack";
+import {
+  createPitLaneGeometry,
+  createPitLaneMarkingGeometry,
+  createTerrainHeightfieldGeometry,
+  createTrackRunoffGeometry,
+  isPitLaneMergeDistance,
+} from "./track/courseGeometry";
+import {
+  createBillboardAnchors,
+  createDistanceBoardAnchors,
+  createSpectatorPlacements,
+} from "./track/tracksideLayout";
 import { createRampGeometry } from "./track/rampGeometry";
 import { createPixelTextGeometry } from "./track/textGeometry";
 import { createRaceNumberGeometry } from "./track/numberGeometry";
+import { TracksideDetails } from "./track/TracksideDetails";
 import { SpeedLines } from "./SpeedLines";
 import {
   getVehicleForwardVector,
@@ -53,7 +66,11 @@ function createRoadRibbonGeometry(
       throw new Error(`Track sample ${index} is missing while building road geometry.`);
     }
     for (const [side, offset] of [innerOffset, outerOffset].entries()) {
-      positions.push(point.x + point.normalX * offset, y, point.z + point.normalZ * offset);
+      positions.push(
+        point.x + point.normalX * offset,
+        point.elevation + y,
+        point.z + point.normalZ * offset,
+      );
       uvs.push(side, point.distance / 42);
       if (striped) {
         const color = Math.floor(index / 8) % 2 === 0 ? red : ivory;
@@ -97,7 +114,11 @@ function createShortcutRibbonGeometry(
     const point = sampleTrackAtDistance(track, distance);
     for (const side of [-1, 1]) {
       const offset = laneOffset + side * ribbonWidth / 2;
-      positions.push(point.x + point.normalX * offset, 0.035, point.z + point.normalZ * offset);
+      positions.push(
+        point.x + point.normalX * offset,
+        point.elevation + 0.035,
+        point.z + point.normalZ * offset,
+      );
     }
   }
 
@@ -138,15 +159,19 @@ function createBarrierGeometry(track: SplineTrack, side: -1 | 1): THREE.BufferGe
 
   for (const point of track.samples) {
     positions.push(
-      point.x + point.normalX * innerOffset, bottomY, point.z + point.normalZ * innerOffset,
-      point.x + point.normalX * outerOffset, bottomY, point.z + point.normalZ * outerOffset,
-      point.x + point.normalX * innerOffset, topY, point.z + point.normalZ * innerOffset,
-      point.x + point.normalX * outerOffset, topY, point.z + point.normalZ * outerOffset,
+      point.x + point.normalX * innerOffset, point.elevation + bottomY, point.z + point.normalZ * innerOffset,
+      point.x + point.normalX * outerOffset, point.elevation + bottomY, point.z + point.normalZ * outerOffset,
+      point.x + point.normalX * innerOffset, point.elevation + topY, point.z + point.normalZ * innerOffset,
+      point.x + point.normalX * outerOffset, point.elevation + topY, point.z + point.normalZ * outerOffset,
     );
   }
 
   for (let index = 0; index < track.samples.length; index += 1) {
     const next = (index + 1) % track.samples.length;
+    if (
+      track.pitLane?.side === side &&
+      isPitLaneMergeDistance(track, side, track.samples[index]?.distance ?? 0)
+    ) continue;
     const a = index * 4;
     const b = next * 4;
     indices.push(
@@ -355,7 +380,7 @@ function TulparPrototype(props: DriveSceneProps) {
     if (car.current) {
       car.current.position.set(
         motion.x,
-        motion.height + motion.suspensionOffset,
+        motion.trackElevation + motion.height + motion.suspensionOffset,
         motion.z,
       );
       car.current.rotation.y = getVehicleModelYaw(motion.heading);
@@ -364,7 +389,8 @@ function TulparPrototype(props: DriveSceneProps) {
         motion.lateralSpeedMps * 0.006 +
         motion.bodyRoll;
       car.current.rotation.x =
-        motion.bodyPitch + (motion.airborne ? motion.verticalSpeed * 0.014 : 0);
+        motion.trackPitchRadians + motion.bodyPitch +
+        (motion.airborne ? motion.verticalSpeed * 0.014 : 0);
     }
   });
 
@@ -583,6 +609,7 @@ const TIRE_MARK_COUNT = 320;
 type TireMark = {
   x: number;
   z: number;
+  elevation: number;
   heading: number;
   visible: boolean;
 };
@@ -610,7 +637,10 @@ function VehicleEffects({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
   const tireMarkCursor = useRef(0);
   const tireMarkTimer = useRef(0);
   const tireMarks = useMemo<TireMark[]>(
-    () => Array.from({ length: TIRE_MARK_COUNT }, () => ({ x: 0, z: 0, heading: 0, visible: false })),
+    () => Array.from(
+      { length: TIRE_MARK_COUNT },
+      () => ({ x: 0, z: 0, elevation: 0, heading: 0, visible: false }),
+    ),
     [],
   );
   const seed = useRef(1);
@@ -640,7 +670,7 @@ function VehicleEffects({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
       particle.kind = kind;
       particle.position.set(
         motion.x - forward.x * rearDistance + right.x * side,
-        motion.height + 0.32 + (kind === "spark" ? 0.25 : 0),
+        motion.trackElevation + motion.height + 0.32 + (kind === "spark" ? 0.25 : 0),
         motion.z - forward.z * rearDistance + right.z * side,
       );
       particle.lifetime = kind === "smoke" ? 0.8 : kind === "nitro" ? 0.34 : 0.5;
@@ -672,6 +702,7 @@ function VehicleEffects({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
         if (!mark) continue;
         mark.x = motion.x - forward.x * 1.18 + right.x * side * 0.78;
         mark.z = motion.z - forward.z * 1.18 + right.z * side * 0.78;
+        mark.elevation = motion.trackElevation;
         mark.heading = motion.heading;
         mark.visible = true;
       }
@@ -711,7 +742,7 @@ function VehicleEffects({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
     const markMesh = tireMarksRef.current;
     if (markMesh) {
       tireMarks.forEach((mark, index) => {
-        object.position.set(mark.x, 0.018, mark.z);
+        object.position.set(mark.x, mark.elevation + 0.018, mark.z);
         object.rotation.set(0, getVehicleModelYaw(mark.heading), 0);
         object.scale.set(mark.visible ? 1 : 0, 1, 1);
         object.updateMatrix();
@@ -793,10 +824,11 @@ function MovingTrackVehicle({
     const point = sampleTrackAtDistance(track, vehicle.distance);
     group.current.position.set(
       point.x + point.normalX * vehicle.lateralOffset,
-      0,
+      point.elevation,
       point.z + point.normalZ * vehicle.lateralOffset,
     );
     group.current.rotation.y = getVehicleModelYaw(point.heading);
+    group.current.rotation.x = point.slopeRadians;
     const player = motionRef.current;
     const dx = group.current.position.x - player.x;
     const dz = group.current.position.z - player.z;
@@ -942,7 +974,11 @@ function AiRacerRoadEffects(
       racer.skidMarks.forEach((mark, markIndex) => {
         const visible = props.raceActive && nearPlayer && mark.remainingSeconds > 0;
         const fade = visible ? Math.min(1, mark.remainingSeconds / 3.6) : 0;
-        dummy.position.set(visible ? mark.x : 0, 0.035, visible ? mark.z : 0);
+        dummy.position.set(
+          visible ? mark.x : 0,
+          visible ? mark.elevation + 0.035 : 0,
+          visible ? mark.z : 0,
+        );
         dummy.rotation.set(0, getVehicleModelYaw(mark.heading), 0);
         dummy.scale.set(fade, 1, fade);
         dummy.updateMatrix();
@@ -959,7 +995,9 @@ function AiRacerRoadEffects(
           : 0;
         dummy.position.set(
           isSkidding ? rear.x + rear.normalX * offset : 0,
-          isSkidding ? 0.38 + Math.sin(state.clock.elapsedTime * 9 + sideIndex) * 0.09 : 0,
+          isSkidding
+            ? rear.elevation + 0.38 + Math.sin(state.clock.elapsedTime * 9 + sideIndex) * 0.09
+            : 0,
           isSkidding ? rear.z + rear.normalZ * offset : 0,
         );
         dummy.rotation.set(0, getVehicleModelYaw(rear.heading), 0);
@@ -975,7 +1013,7 @@ function AiRacerRoadEffects(
         const angle = state.clock.elapsedTime * 9 + spark * ((Math.PI * 2) / 3);
         dummy.position.set(
           carX + Math.cos(angle) * 0.48 * pulse,
-          0.72 + Math.sin(angle) * 0.3 * pulse,
+          point.elevation + 0.72 + Math.sin(angle) * 0.3 * pulse,
           carZ + Math.sin(angle) * 0.48 * pulse,
         );
         dummy.rotation.set(angle, angle * 0.4, -angle * 0.25);
@@ -1054,6 +1092,7 @@ function RaceFieldScene({
 type NativeLandmark = {
   id: string;
   x: number;
+  elevation: number;
   z: number;
   scale: number;
   variant: number;
@@ -1086,7 +1125,7 @@ function DistanceCulledLandmark({
   return (
     <group
       ref={group}
-      position={[landmark.x, 0, landmark.z]}
+      position={[landmark.x, landmark.elevation, landmark.z]}
       scale={landmark.scale}
     >
       {children}
@@ -1106,7 +1145,11 @@ function InstancedSceneryTrees({ landmarks }: { landmarks: NativeLandmark[] }) {
   useEffect(() => {
     if (!trunks.current || !crowns.current) return;
     landmarks.forEach((landmark, index) => {
-      object.position.set(landmark.x, 2.2 * landmark.scale, landmark.z);
+      object.position.set(
+        landmark.x,
+        landmark.elevation + 2.2 * landmark.scale,
+        landmark.z,
+      );
       object.rotation.set(0, landmark.variant * 0.7, 0);
       object.scale.set(landmark.scale, 4.4 * landmark.scale, landmark.scale);
       object.updateMatrix();
@@ -1116,7 +1159,7 @@ function InstancedSceneryTrees({ landmarks }: { landmarks: NativeLandmark[] }) {
         const crownIndex = index * 3 + lobe;
         object.position.set(
           landmark.x + (lobe - 1) * 1.35 * landmark.scale,
-          (5.2 + (lobe === 1 ? 0.35 : 0)) * landmark.scale,
+          landmark.elevation + (5.2 + (lobe === 1 ? 0.35 : 0)) * landmark.scale,
           landmark.z,
         );
         object.rotation.set(0, 0, 0);
@@ -1191,6 +1234,7 @@ function RegionalScenery({
         return {
           id: `${track.id}-landmark-${index}`,
           x: point.x + point.normalX * offset,
+          elevation: point.elevation,
           z: point.z + point.normalZ * offset,
           scale: city ? 0.72 + (index % 4) * 0.13 : 0.8 + (index % 4) * 0.16,
           variant: index % 3,
@@ -1504,7 +1548,7 @@ function StartGate({ track }: Pick<DriveSceneProps, "track">) {
   useEffect(() => () => lettering.dispose(), [lettering]);
   const postOffset = track.roadWidth / 2 + 1.75;
   return (
-    <group position={[start.x, 0.025, start.z]} rotation={[0, start.heading, 0]}>
+    <group position={[start.x, start.elevation + 0.025, start.z]} rotation={[0, start.heading, 0]}>
       {[-1, 1].map((side) => (
         <mesh key={side} position={[side * postOffset, 2.65, 0]} castShadow>
           <boxGeometry args={[0.42, 5.3, 0.48]} />
@@ -1543,12 +1587,26 @@ function TrackCourse({
     () => createRoadRibbonGeometry(track, -track.roadWidth / 2, track.roadWidth / 2, 0.025),
     [track],
   );
+  const terrainGeometry = useMemo(
+    () => createTerrainHeightfieldGeometry(track),
+    [track],
+  );
   const leftKerb = useMemo(
     () => createRoadRibbonGeometry(track, -track.roadWidth / 2 - 1.45, -track.roadWidth / 2, 0.045, true),
     [track],
   );
   const rightKerb = useMemo(
     () => createRoadRibbonGeometry(track, track.roadWidth / 2, track.roadWidth / 2 + 1.45, 0.045, true),
+    [track],
+  );
+  const leftRunoff = useMemo(() => createTrackRunoffGeometry(track, -1), [track]);
+  const rightRunoff = useMemo(() => createTrackRunoffGeometry(track, 1), [track]);
+  const pitLane = useMemo(() => createPitLaneGeometry(track), [track]);
+  const pitLaneMarkings = useMemo(
+    () => [
+      createPitLaneMarkingGeometry(track, -1),
+      createPitLaneMarkingGeometry(track, 1),
+    ],
     [track],
   );
   const leftBarrier = useMemo(() => createBarrierGeometry(track, -1), [track]);
@@ -1568,16 +1626,33 @@ function TrackCourse({
     () => () => {
       shortcutRibbons.forEach((geometry) => geometry.dispose());
       rampGeometries.forEach((geometry) => geometry.dispose());
+      terrainGeometry.dispose();
+      leftRunoff.dispose();
+      rightRunoff.dispose();
+      pitLane?.dispose();
+      pitLaneMarkings.forEach((geometry) => geometry?.dispose());
       flagStar.dispose();
     },
-    [flagStar, rampGeometries, shortcutRibbons],
+    [
+      flagStar,
+      leftRunoff,
+      pitLane,
+      pitLaneMarkings,
+      rampGeometries,
+      rightRunoff,
+      shortcutRibbons,
+      terrainGeometry,
+    ],
   );
 
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.26, -75]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -14.1, -75]}>
         <planeGeometry args={[820, 820]} />
         <meshStandardMaterial color={region.groundColor} roughness={1} />
+      </mesh>
+      <mesh geometry={terrainGeometry} receiveShadow={false}>
+        <meshStandardMaterial color={region.groundColor} roughness={0.98} />
       </mesh>
       {region.hasWater && (
         <>
@@ -1597,6 +1672,12 @@ function TrackCourse({
         region={region}
         quality={graphicsQualityTier}
       />
+      <TracksideDetails
+        track={track}
+        quality={graphicsQualityTier}
+        coastal={region.hasWater}
+        accentColor={region.accentColor}
+      />
       <mesh geometry={roadGeometry} receiveShadow>
         <meshStandardMaterial
           color={
@@ -1609,12 +1690,32 @@ function TrackCourse({
           side={THREE.DoubleSide}
         />
       </mesh>
+      <mesh geometry={leftRunoff}>
+        <meshStandardMaterial color="#B7AD98" roughness={0.98} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh geometry={rightRunoff}>
+        <meshStandardMaterial color="#B7AD98" roughness={0.98} side={THREE.DoubleSide} />
+      </mesh>
       <mesh geometry={leftKerb}>
         <meshStandardMaterial vertexColors roughness={0.7} side={THREE.DoubleSide} />
       </mesh>
       <mesh geometry={rightKerb}>
         <meshStandardMaterial vertexColors roughness={0.7} side={THREE.DoubleSide} />
       </mesh>
+      {pitLane && (
+        <>
+          <mesh geometry={pitLane}>
+            <meshStandardMaterial color="#687175" roughness={0.86} side={THREE.DoubleSide} />
+          </mesh>
+          {pitLaneMarkings.map((geometry, index) =>
+            geometry ? (
+              <mesh key={`pit-mark-${index}`} geometry={geometry}>
+                <meshBasicMaterial color="#E9C76C" side={THREE.DoubleSide} />
+              </mesh>
+            ) : null,
+          )}
+        </>
+      )}
       <mesh geometry={leftBarrier} castShadow>
         <meshStandardMaterial color="#37404A" metalness={0.28} roughness={0.58} side={THREE.DoubleSide} />
       </mesh>
@@ -1639,7 +1740,7 @@ function TrackCourse({
         return (
           <group
             key={`event-${checkpoint.label}`}
-            position={[point.x, 0, point.z]}
+            position={[point.x, point.elevation, point.z]}
             rotation={[0, point.heading, 0]}
           >
             {[-1, 1].map((side) => (
@@ -1686,7 +1787,7 @@ function TrackCourse({
         );
       })}
       <group
-        position={[startLine.x, 0.07, startLine.z]}
+        position={[startLine.x, startLine.elevation + 0.07, startLine.z]}
         rotation={[0, startLine.heading, 0]}
       >
         {Array.from({ length: 18 }, (_, index) => {
@@ -1708,7 +1809,7 @@ function TrackCourse({
         return (
           <group
             key={checkpoint.label}
-            position={[point.x, 0, point.z]}
+            position={[point.x, point.elevation, point.z]}
             rotation={[0, point.heading, 0]}
           >
             {[-1, 1].map((side) => (
@@ -1735,7 +1836,7 @@ function TrackCourse({
         return (
           <group
             key={ramp.id}
-            position={[point.x, 0.03, point.z]}
+            position={[point.x, point.elevation + 0.03, point.z]}
             rotation={[0, getVehicleModelYaw(point.heading), 0]}
           >
             <mesh geometry={geometry} castShadow receiveShadow>
@@ -1857,8 +1958,10 @@ function FollowCamera({
   const target = useMemo(() => new THREE.Vector3(), []);
   const desiredTarget = useMemo(() => new THREE.Vector3(), []);
   const initialized = useRef(false);
+  const elapsed = useRef(0);
 
   useFrame((_, delta) => {
+    elapsed.current += delta;
     const motion = motionRef.current;
     const { x, z, heading } = motion;
     const forward = getVehicleForwardVector(heading);
@@ -1882,10 +1985,19 @@ function FollowCamera({
     const offsetZ = -forward.z * localZ;
     const sideX = right.x * photoCamera.side;
     const sideZ = right.z * photoCamera.side;
-    desiredPosition.set(x + offsetX + sideX, localY, z + offsetZ + sideZ);
+    const shake = 0.003 + speedRatio * 0.018 +
+      (motion.nitroActive ? 0.012 : 0) + (motion.drifting ? 0.008 : 0);
+    const shakeSide = Math.sin(elapsed.current * 17) * shake * 0.42;
+    const shakeHeight = Math.cos(elapsed.current * 27) * shake * 0.32;
+    desiredPosition.set(
+      x + offsetX + sideX + right.x * shakeSide,
+      motion.trackElevation + localY + shakeHeight,
+      z + offsetZ + sideZ + right.z * shakeSide,
+    );
     desiredTarget.set(
       x + forward.x * ((isHood ? 11 : isCockpit ? 22 : 4.8) + photoCamera.lookAhead) + sideX,
-      (isHood ? 1.38 : isCockpit ? 1.15 : 0.72) + photoCamera.height,
+      motion.trackElevation +
+        (isHood ? 1.38 : isCockpit ? 1.15 : 0.72) + photoCamera.height,
       z + forward.z * ((isHood ? 11 : isCockpit ? 22 : 4.8) + photoCamera.lookAhead) + sideZ,
     );
     if (!initialized.current) {

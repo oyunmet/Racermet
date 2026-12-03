@@ -281,6 +281,11 @@ export function stepVehicleMotion(
 
   const previousZ = motion.z;
   const previousTrackDistance = motion.distanceAlongTrack;
+  const trackSlopeRadians = track
+    ? sampleTrackAtDistance(track, previousTrackDistance).slopeRadians
+    : 0;
+  const gravityAlongTrack = -VEHICLE_PHYSICS.gravityMps2 *
+    Math.sin(clamp(trackSlopeRadians, -0.22, 0.22));
   motion.surface = track
     ? getTrackSurfaceAtDistance(track, previousTrackDistance)
     : getTestTrackSurface(motion.z);
@@ -368,7 +373,8 @@ export function stepVehicleMotion(
     rampBoostAcceleration -
     aerodynamicDrag -
     rollingResistance -
-    engineBraking;
+    engineBraking +
+    gravityAlongTrack;
   if (controls.throttle && motion.reverse) {
     if (motion.speedMps <= 0.65) {
       motion.reverse = false;
@@ -558,6 +564,8 @@ export function stepVehicleMotion(
     const point = sampleTrackAtDistance(track, nextDistance);
     motion.x = point.x + point.normalX * motion.lateralOffset;
     motion.z = point.z + point.normalZ * motion.lateralOffset;
+    motion.trackElevation = point.elevation;
+    motion.trackPitchRadians = point.slopeRadians;
     applyRampAndAirborneMotion(
       motion,
       previousTrackDistance,
@@ -570,6 +578,8 @@ export function stepVehicleMotion(
     );
     motion.surface = getTrackSurfaceAtDistance(track, nextDistance);
   } else {
+    motion.trackElevation = 0;
+    motion.trackPitchRadians = 0;
     const nextX = motion.x + (forwardX + sidewaysX) * delta;
     const nextZ = motion.z + (forwardZ + sidewaysZ) * delta;
     const roadLimit = ROAD_HALF_WIDTH - 1.1;

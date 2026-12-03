@@ -10,6 +10,7 @@ export const ISTANBUL_BOGAZ_GECESI = createSplineTrack({
   checkpointLabels: ["KÖPRÜ KULESİ", "KIYI VIRAJI", "SURLAR"],
   wetSurfaceSections: [{ startFraction: 0.38, endFraction: 0.54, surface: "wet-asphalt" }],
   rampFractions: [0.14, 0.52, 0.83],
+  pitLane: { startFraction: 0.025, endFraction: 0.12, side: 1, width: 7 },
   shortcut: {
     id: "istanbul-1-hidden-route",
     title: "Gizli kestirme",
@@ -43,5 +44,13 @@ export const ISTANBUL_BOGAZ_GECESI = createSplineTrack({
     { x: -600, z: 0 },
     { x: -525, z: -200 },
     { x: -400, z: -300 },
-  ],
+  ].map((point, index, points) => {
+    const progress = index / points.length;
+    return {
+      ...point,
+      elevation:
+        Math.sin(progress * Math.PI * 2) * 11 +
+        Math.sin(progress * Math.PI * 4) * 2.5,
+    };
+  }),
 });

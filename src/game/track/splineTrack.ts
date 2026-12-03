@@ -3,12 +3,14 @@ import type { SurfaceType } from "../../constants/vehiclePhysics";
 export type TrackPoint = {
   x: number;
   z: number;
+  elevation: number;
   distance: number;
   tangentX: number;
   tangentZ: number;
   normalX: number;
   normalZ: number;
   heading: number;
+  slopeRadians: number;
 };
 
 export type TrackSurfaceZone = {
@@ -44,6 +46,14 @@ export type TrackRamp = {
   launchAngleRadians: number;
 };
 
+export type TrackPitLane = {
+  startDistance: number;
+  endDistance: number;
+  side: -1 | 1;
+  width: number;
+  centerOffset: number;
+};
+
 export type SplineTrack = {
   id: string;
   name: string;
@@ -57,6 +67,7 @@ export type SplineTrack = {
   ramps: TrackRamp[];
   rampDistances: number[];
   shortcuts: TrackShortcut[];
+  pitLane: TrackPitLane | null;
 };
 
 export type SplineTrackOptions = {
@@ -65,7 +76,9 @@ export type SplineTrackOptions = {
   subtitle: string;
   roadWidth: number;
   lapCount: number;
-  controlPoints: Array<Pick<TrackPoint, "x" | "z">>;
+  controlPoints: Array<
+    Pick<TrackPoint, "x" | "z"> & Partial<Pick<TrackPoint, "elevation">>
+  >;
   targetLength?: number;
   samplesPerSegment?: number;
   checkpointLabels?: string[];
@@ -75,6 +88,12 @@ export type SplineTrackOptions = {
     surface: SurfaceType;
   }>;
   rampFractions?: number[];
+  pitLane?: {
+    startFraction: number;
+    endFraction: number;
+    side: -1 | 1;
+    width?: number;
+  };
   shortcut?: {
     id: string;
     title: string;
@@ -96,7 +115,7 @@ export type TrackGeometryValidation = {
   minimumTurnRadiusAt: number | null;
 };
 
-type Position = Pick<TrackPoint, "x" | "z">;
+type Position = Pick<TrackPoint, "x" | "z"> & Partial<Pick<TrackPoint, "elevation">>;
 
 function itemAt<T>(items: readonly T[], index: number): T {
   const item = items[index];
@@ -127,6 +146,9 @@ function catmullRomCentripetal(
     return {
       x: left.x * leftWeight + right.x * rightWeight,
       z: left.z * leftWeight + right.z * rightWeight,
+      elevation:
+        (left.elevation ?? 0) * leftWeight +
+        (right.elevation ?? 0) * rightWeight,
     };
   };
   const a1 = blend(p0, p1, t0, t1);
@@ -312,7 +334,10 @@ export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
   }
   if (
     options.controlPoints.some(
-      (point) => !Number.isFinite(point.x) || !Number.isFinite(point.z),
+      (point) =>
+        !Number.isFinite(point.x) ||
+        !Number.isFinite(point.z) ||
+        (point.elevation !== undefined && !Number.isFinite(point.elevation)),
     )
   ) {
     throw new Error("Track control points must contain finite coordinates.");
@@ -343,6 +368,21 @@ export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
   for (const fraction of options.rampFractions ?? []) {
     if (!Number.isFinite(fraction) || fraction < 0 || fraction >= 1) {
       throw new Error("Ramp fractions must be within [0, 1).");
+    }
+  }
+  if (options.pitLane) {
+    const lane = options.pitLane;
+    if (
+      !Number.isFinite(lane.startFraction) ||
+      !Number.isFinite(lane.endFraction) ||
+      lane.startFraction < 0 ||
+      lane.endFraction > 1 ||
+      lane.startFraction >= lane.endFraction ||
+      (lane.side !== -1 && lane.side !== 1) ||
+      (lane.width !== undefined &&
+        (!Number.isFinite(lane.width) || lane.width < 4 || lane.width > 10))
+    ) {
+      throw new Error("Pit lane settings must use valid fractions, side, and width.");
     }
   }
   if (options.shortcut) {
@@ -391,7 +431,11 @@ export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
       measuredDistances.push(measuredLength);
       const current = itemAt(positions, index);
       const next = itemAt(positions, (index + 1) % positions.length);
-      measuredLength += Math.hypot(next.x - current.x, next.z - current.z);
+      measuredLength += Math.hypot(
+        next.x - current.x,
+        next.z - current.z,
+        (next.elevation ?? 0) - (current.elevation ?? 0),
+      );
     }
     return { distances: measuredDistances, length: measuredLength };
   };
@@ -413,17 +457,23 @@ export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
     const next = itemAt(positions, (index + 1) % positions.length);
     const tangentX = next.x - previous.x;
     const tangentZ = next.z - previous.z;
-    const tangentLength = Math.hypot(tangentX, tangentZ) || 1;
-    const normalizedTangentX = tangentX / tangentLength;
-    const normalizedTangentZ = tangentZ / tangentLength;
+    const horizontalLength = Math.hypot(tangentX, tangentZ) || 1;
+    const normalizedTangentX = tangentX / horizontalLength;
+    const normalizedTangentZ = tangentZ / horizontalLength;
+    const elevation = position.elevation ?? 0;
     return {
       ...position,
+      elevation,
       distance: itemAt(distances, index),
       tangentX: normalizedTangentX,
       tangentZ: normalizedTangentZ,
       normalX: -normalizedTangentZ,
       normalZ: normalizedTangentX,
       heading: Math.atan2(normalizedTangentX, -normalizedTangentZ),
+      slopeRadians: Math.atan2(
+        (next.elevation ?? 0) - (previous.elevation ?? 0),
+        horizontalLength,
+      ),
     };
   });
   const geometryValidation = validateTrackGeometry(samples, length, options.roadWidth);
@@ -499,6 +549,15 @@ export function createSplineTrack(options: SplineTrackOptions): SplineTrack {
           nitroReward: options.shortcut.nitroReward ?? 0.18,
         }]
       : [],
+    pitLane: options.pitLane
+      ? {
+          startDistance: options.pitLane.startFraction * length,
+          endDistance: options.pitLane.endFraction * length,
+          side: options.pitLane.side,
+          width: options.pitLane.width ?? 7,
+          centerOffset: options.roadWidth / 2 + 10,
+        }
+      : null,
   };
 }
 
@@ -532,12 +591,15 @@ export function sampleTrackAtDistance(track: SplineTrack, distance: number): Tra
   return {
     x: start.x + (end.x - start.x) * amount,
     z: start.z + (end.z - start.z) * amount,
+    elevation: start.elevation + (end.elevation - start.elevation) * amount,
     distance: wrappedDistance,
     tangentX: normalizedTangentX,
     tangentZ: normalizedTangentZ,
     normalX: -normalizedTangentZ,
     normalZ: normalizedTangentX,
     heading: Math.atan2(normalizedTangentX, -normalizedTangentZ),
+    slopeRadians:
+      start.slopeRadians + (end.slopeRadians - start.slopeRadians) * amount,
   };
 }
 

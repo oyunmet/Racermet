@@ -21,5 +21,7 @@ export function createInitialTrackMotion(
   motion.x = start.x + start.normalX * PLAYER_GRID_LATERAL_OFFSET_M;
   motion.z = start.z + start.normalZ * PLAYER_GRID_LATERAL_OFFSET_M;
   motion.heading = start.heading;
+  motion.trackElevation = start.elevation;
+  motion.trackPitchRadians = start.slopeRadians;
   return motion;
 }

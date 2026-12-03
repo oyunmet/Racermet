@@ -33,6 +33,8 @@ export type VehicleMotionState = {
   slipAngle: number;
   damage: number;
   surface: SurfaceType;
+  trackElevation: number;
+  trackPitchRadians: number;
   height: number;
   verticalSpeed: number;
   airborne: boolean;
@@ -139,6 +141,8 @@ export function createVehicleMotion(
     slipAngle: 0,
     damage: 0,
     surface: "asphalt",
+    trackElevation: 0,
+    trackPitchRadians: 0,
     height: 0,
     verticalSpeed: 0,
     airborne: false,

@@ -6,9 +6,21 @@ const { REGION_TRACKS } = require("../src/data/regions.ts");
 const { ISTANBUL_BOGAZ_GECESI } = require("../src/game/track/istanbulBogazGecesi.ts");
 const {
   createSplineTrack,
+  sampleTrackAtDistance,
   validateTrackGeometry,
 } = require("../src/game/track/splineTrack.ts");
 const { createRampGeometry } = require("../src/game/track/rampGeometry.ts");
+const {
+  createPitLaneGeometry,
+  createPitLaneMarkingGeometry,
+  createTerrainHeightfieldGeometry,
+  createTrackRunoffGeometry,
+} = require("../src/game/track/courseGeometry.ts");
+const {
+  createBillboardAnchors,
+  createDistanceBoardAnchors,
+  createSpectatorPlacements,
+} = require("../src/game/track/tracksideLayout.ts");
 
 test("the Istanbul course is a smooth, non-crossing 3 km loop", () => {
   const track = ISTANBUL_BOGAZ_GECESI;
@@ -53,6 +65,58 @@ test("all regional courses meet the loop clearance and sampling requirements", (
       `${track.id} clearance`,
     );
     assert.ok(validation.minimumTurnRadius >= 35, `${track.id} turn radius`);
+    assert.ok(track.pitLane, `${track.id} pit lane`);
+    assert.ok(track.samples.every((point) => Number.isFinite(point.elevation)));
+  }
+});
+
+test("Istanbul track elevation and slope are sampled along the closed course", () => {
+  const elevations = ISTANBUL_BOGAZ_GECESI.samples.map((point) => point.elevation);
+  const elevationRange = Math.max(...elevations) - Math.min(...elevations);
+  assert.ok(elevationRange > 20, "the route should have visible climbs and descents");
+  assert.ok(ISTANBUL_BOGAZ_GECESI.samples.some((point) => point.slopeRadians > 0.01));
+  assert.ok(ISTANBUL_BOGAZ_GECESI.samples.some((point) => point.slopeRadians < -0.01));
+
+  for (const fraction of [0, 0.1, 0.25, 0.5, 0.75, 0.99]) {
+    const point = sampleTrackAtDistance(ISTANBUL_BOGAZ_GECESI, fraction * ISTANBUL_BOGAZ_GECESI.length);
+    assert.ok(Number.isFinite(point.elevation));
+    assert.ok(Number.isFinite(point.slopeRadians));
+  }
+});
+
+test("trackside boards, billboards, and crowds adapt to the quality tier", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  assert.equal(createDistanceBoardAnchors(track).length, track.checkpoints.length * 3);
+  assert.equal(createBillboardAnchors(track).length, track.checkpoints.length);
+  assert.ok(
+    createSpectatorPlacements(track, "low").length <
+      createSpectatorPlacements(track, "medium").length,
+  );
+  assert.ok(
+    createSpectatorPlacements(track, "medium").length <
+      createSpectatorPlacements(track, "high").length,
+  );
+});
+
+test("elevated courses generate finite runoff, pit-lane, markings, and terrain meshes", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const geometries = [
+    createTrackRunoffGeometry(track, -1),
+    createTrackRunoffGeometry(track, 1),
+    createPitLaneGeometry(track),
+    createPitLaneMarkingGeometry(track, -1),
+    createPitLaneMarkingGeometry(track, 1),
+    createTerrainHeightfieldGeometry(track),
+  ];
+
+  for (const geometry of geometries) {
+    assert.ok(geometry);
+    const positions = geometry.getAttribute("position");
+    assert.ok(positions.count > 0);
+    for (let index = 0; index < positions.count * 3; index += 1) {
+      assert.ok(Number.isFinite(positions.array[index]), `position ${index} is finite`);
+    }
+    geometry.dispose();
   }
 });
 
@@ -103,5 +167,25 @@ test("track creation rejects nearby parallel sections without a bridge", () => {
         ],
       }),
     /sections are only/,
+  );
+});
+
+test("track creation rejects non-finite elevation values", () => {
+  assert.throws(
+    () =>
+      createSplineTrack({
+        id: "invalid-elevation",
+        name: "Invalid elevation",
+        subtitle: "Test",
+        roadWidth: 14,
+        lapCount: 1,
+        controlPoints: [
+          { x: -100, z: -100, elevation: 0 },
+          { x: 100, z: -100, elevation: Number.NaN },
+          { x: 100, z: 100, elevation: 0 },
+          { x: -100, z: 100, elevation: 0 },
+        ],
+      }),
+    /finite coordinates/,
   );
 });

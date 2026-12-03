@@ -28,6 +28,7 @@ export type AiRacerState = AiRacerProfile & {
 export type AiTireMark = {
   x: number;
   z: number;
+  elevation: number;
   heading: number;
   remainingSeconds: number;
 };
@@ -149,6 +150,7 @@ export function createRaceField(
       skidMarks: Array.from({ length: AI_TIRE_MARK_CAPACITY }, () => ({
         x: 0,
         z: 0,
+        elevation: 0,
         heading: 0,
         remainingSeconds: 0,
       })),
@@ -244,6 +246,7 @@ function stepRacerTireMarks(racer: AiRacerState, track: SplineTrack, delta: numb
     const lateralOffset = racer.lateralOffset + side * 0.72;
     mark.x = point.x + point.normalX * lateralOffset;
     mark.z = point.z + point.normalZ * lateralOffset;
+    mark.elevation = point.elevation;
     mark.heading = point.heading;
     mark.remainingSeconds = AI_TIRE_MARK_LIFETIME_S;
   }
