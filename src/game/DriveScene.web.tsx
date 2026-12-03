@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { DriveSceneProps } from "./driveSceneTypes";
-import { stepRaceField } from "./ai/raceField";
+import { AI_TIRE_MARK_CAPACITY, stepRaceField } from "./ai/raceField";
 import { stepVehicleMotion } from "./physics/arcadePhysics";
 import { stepRaceMode } from "./modes/raceModeEngine";
 import { getRegionSky, getWeather } from "./track/environment";
@@ -2298,11 +2298,115 @@ function NitroTrail({ motionRef }: Pick<DriveSceneProps, "motionRef">) {
   );
 }
 
+function AiRacerRoadEffects(props: DriveSceneProps) {
+  const markMesh = useRef<THREE.InstancedMesh>(null);
+  const smokeMesh = useRef<THREE.InstancedMesh>(null);
+  const impactMesh = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const racerCount = Math.max(1, props.raceFieldRef.current.racers.length);
+
+  useFrame((state) => {
+    const marks = markMesh.current;
+    const smoke = smokeMesh.current;
+    const impacts = impactMesh.current;
+    if (!marks || !smoke || !impacts) return;
+
+    props.raceFieldRef.current.racers.forEach((racer, racerIndex) => {
+      const point = sampleTrackAtDistance(props.track, racer.distance);
+      const carX = point.x + point.normalX * racer.lateralOffset;
+      const carZ = point.z + point.normalZ * racer.lateralOffset;
+      const dx = carX - props.motionRef.current.x;
+      const dz = carZ - props.motionRef.current.z;
+      const nearPlayer = dx * dx + dz * dz <= 110 ** 2;
+
+      racer.skidMarks.forEach((mark, markIndex) => {
+        const visible = props.raceActive && nearPlayer && mark.remainingSeconds > 0;
+        const fade = visible ? Math.min(1, mark.remainingSeconds / 3.6) : 0;
+        dummy.position.set(visible ? mark.x : 0, 0.035, visible ? mark.z : 0);
+        dummy.rotation.set(0, getVehicleModelYaw(mark.heading), 0);
+        dummy.scale.set(fade, 1, fade);
+        dummy.updateMatrix();
+        marks.setMatrixAt(racerIndex * AI_TIRE_MARK_CAPACITY + markIndex, dummy.matrix);
+      });
+
+      const rear = sampleTrackAtDistance(props.track, racer.distance - 1.1);
+      const isSkidding =
+        props.raceActive && nearPlayer && racer.skidStrength > 0.34;
+      ([-1, 1] as const).forEach((side, sideIndex) => {
+        const offset = racer.lateralOffset + side * 0.56;
+        const puff = isSkidding
+          ? 0.13 + racer.skidStrength * 0.13 + Math.sin(state.clock.elapsedTime * 12 + sideIndex) * 0.035
+          : 0;
+        dummy.position.set(
+          isSkidding ? rear.x + rear.normalX * offset : 0,
+          isSkidding ? 0.38 + Math.sin(state.clock.elapsedTime * 9 + sideIndex) * 0.09 : 0,
+          isSkidding ? rear.z + rear.normalZ * offset : 0,
+        );
+        dummy.rotation.set(0, getVehicleModelYaw(rear.heading), 0);
+        dummy.scale.setScalar(puff);
+        dummy.updateMatrix();
+        smoke.setMatrixAt(racerIndex * 2 + sideIndex, dummy.matrix);
+      });
+
+      const pulse = props.raceActive && nearPlayer
+        ? Math.min(1, racer.collisionPulseSeconds / 0.42)
+        : 0;
+      for (let spark = 0; spark < 3; spark += 1) {
+        const angle = state.clock.elapsedTime * 9 + spark * ((Math.PI * 2) / 3);
+        dummy.position.set(
+          carX + Math.cos(angle) * 0.48 * pulse,
+          0.72 + Math.sin(angle) * 0.3 * pulse,
+          carZ + Math.sin(angle) * 0.48 * pulse,
+        );
+        dummy.rotation.set(angle, angle * 0.4, -angle * 0.25);
+        dummy.scale.setScalar(0.1 * pulse);
+        dummy.updateMatrix();
+        impacts.setMatrixAt(racerIndex * 3 + spark, dummy.matrix);
+      }
+    });
+
+    marks.instanceMatrix.needsUpdate = true;
+    smoke.instanceMatrix.needsUpdate = true;
+    impacts.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <>
+      <instancedMesh
+        ref={markMesh}
+        args={[undefined, undefined, racerCount * AI_TIRE_MARK_CAPACITY]}
+        frustumCulled={false}
+        receiveShadow
+      >
+        <boxGeometry args={[0.08, 0.012, 0.42]} />
+        <meshBasicMaterial color="#292725" transparent opacity={0.62} depthWrite={false} />
+      </instancedMesh>
+      <instancedMesh
+        ref={smokeMesh}
+        args={[undefined, undefined, racerCount * 2]}
+        frustumCulled={false}
+      >
+        <sphereGeometry args={[1, 6, 5]} />
+        <meshBasicMaterial color="#B9C0C3" transparent opacity={0.28} depthWrite={false} />
+      </instancedMesh>
+      <instancedMesh
+        ref={impactMesh}
+        args={[undefined, undefined, racerCount * 3]}
+        frustumCulled={false}
+      >
+        <octahedronGeometry args={[1, 0]} />
+        <meshBasicMaterial color="#FFD27A" />
+      </instancedMesh>
+    </>
+  );
+}
+
 function RaceFieldCars(props: DriveSceneProps) {
   return (
     <group>
       <DetailedRacerField {...props} />
       <InstancedRaceField {...props} />
+      <AiRacerRoadEffects {...props} />
     </group>
   );
 }

@@ -1,6 +1,10 @@
 import { AI_RACERS, type AiRacerProfile } from "../../data/aiRacers";
 import { VEHICLE_PHYSICS } from "../../constants/vehiclePhysics";
 import { resolveVehicleCollision } from "../physics/arcadePhysics";
+import {
+  RACE_GRID_COLUMN_OFFSET_M,
+  RACE_GRID_ROW_SPACING_M,
+} from "../track/raceStart";
 import { sampleTrackAtDistance, type SplineTrack } from "../track/splineTrack";
 import { clamp, type DriveControls, type VehicleMotionState } from "../vehicleMotion";
 
@@ -14,6 +18,18 @@ export type AiRacerState = AiRacerProfile & {
   finishTimeSeconds: number | null;
   eliminated: boolean;
   collisionCooldownSeconds: number;
+  collisionPulseSeconds: number;
+  skidStrength: number;
+  skidMarkCooldownSeconds: number;
+  skidMarkCursor: number;
+  skidMarks: AiTireMark[];
+};
+
+export type AiTireMark = {
+  x: number;
+  z: number;
+  heading: number;
+  remainingSeconds: number;
 };
 
 export type TrafficVehicleKind = "minibus" | "kamyonet" | "sedan" | "truck";
@@ -48,10 +64,13 @@ export type RaceFieldOptions = {
 type RaceObstacle = Pick<
   AiRacerState,
   "id" | "distance" | "lateralOffset" | "speedMps" | "collisionCooldownSeconds"
->;
+> & Partial<Pick<AiRacerState, "collisionPulseSeconds" | "skidStrength">>;
 
 const AI_LANE_OFFSET_M = 2.35;
 const AI_PASS_OFFSET_M = 3.4;
+export const AI_TIRE_MARK_CAPACITY = 48;
+const AI_TIRE_MARK_LIFETIME_S = 3.6;
+const AI_TIRE_MARK_INTERVAL_S = 0.12;
 const PLAYER_DRAFT_MAX_DISTANCE_M = 20;
 const PLAYER_NEAR_MISS_COOLDOWN_S = 1.35;
 const PLAYER_NEAR_MISS_PULSE_S = 1.1;
@@ -114,15 +133,25 @@ export function createRaceField(
     return {
       ...profile,
       ...(chaseTarget ? { maxSpeedMps: profile.maxSpeedMps * 0.84 } : {}),
-      distance: chaseTarget ? 120 : -8 - row * 8,
+      distance: chaseTarget ? 120 : -RACE_GRID_ROW_SPACING_M * (row + 1),
       speedMps: 0,
       preferredLane: side,
-      lateralOffset: side * 2.8,
-      targetLateralOffset: side * 2.8,
+      lateralOffset: side * RACE_GRID_COLUMN_OFFSET_M,
+      targetLateralOffset: side * RACE_GRID_COLUMN_OFFSET_M,
       finished: false,
       finishTimeSeconds: null,
       eliminated: false,
       collisionCooldownSeconds: 0,
+      collisionPulseSeconds: 0,
+      skidStrength: 0,
+      skidMarkCooldownSeconds: 0,
+      skidMarkCursor: 0,
+      skidMarks: Array.from({ length: AI_TIRE_MARK_CAPACITY }, () => ({
+        x: 0,
+        z: 0,
+        heading: 0,
+        remainingSeconds: 0,
+      })),
     };
   });
   const trafficCount = Math.max(0, options.trafficCount ?? 3);
@@ -155,6 +184,70 @@ function wrapAngle(angle: number): number {
 
 function moveToward(current: number, target: number, maxDelta: number): number {
   return current + clamp(target - current, -maxDelta, maxDelta);
+}
+
+function resolveRacerContacts(racers: AiRacerState[], roadLimit: number): void {
+  for (let leftIndex = 0; leftIndex < racers.length; leftIndex += 1) {
+    const left = racers[leftIndex]!;
+    if (left.finished || left.eliminated || left.collisionCooldownSeconds > 0) continue;
+
+    for (let rightIndex = leftIndex + 1; rightIndex < racers.length; rightIndex += 1) {
+      const right = racers[rightIndex]!;
+      if (right.finished || right.eliminated || right.collisionCooldownSeconds > 0) continue;
+      if (
+        Math.abs(left.distance - right.distance) >= 3.8 ||
+        Math.abs(left.lateralOffset - right.lateralOffset) >= 1.9
+      ) {
+        continue;
+      }
+
+      const impact = 0.8 + Math.min(2.2, Math.abs(left.speedMps - right.speedMps) * 0.16);
+      const separationDirection = left.lateralOffset <= right.lateralOffset ? -1 : 1;
+      const separation = Math.min(0.8, 0.52 + impact * 0.08);
+      left.speedMps = Math.max(7, left.speedMps - impact);
+      right.speedMps = Math.max(7, right.speedMps - impact);
+      left.lateralOffset = clamp(
+        left.lateralOffset + separationDirection * separation,
+        -roadLimit,
+        roadLimit,
+      );
+      right.lateralOffset = clamp(
+        right.lateralOffset - separationDirection * separation,
+        -roadLimit,
+        roadLimit,
+      );
+      left.targetLateralOffset = left.lateralOffset;
+      right.targetLateralOffset = right.lateralOffset;
+      left.collisionCooldownSeconds = 0.65;
+      right.collisionCooldownSeconds = 0.65;
+      left.collisionPulseSeconds = 0.42;
+      right.collisionPulseSeconds = 0.42;
+      left.skidStrength = Math.max(left.skidStrength, 0.72);
+      right.skidStrength = Math.max(right.skidStrength, 0.72);
+      break;
+    }
+  }
+}
+
+function stepRacerTireMarks(racer: AiRacerState, track: SplineTrack, delta: number): void {
+  racer.skidMarkCooldownSeconds = Math.max(0, racer.skidMarkCooldownSeconds - delta);
+  for (const mark of racer.skidMarks) {
+    mark.remainingSeconds = Math.max(0, mark.remainingSeconds - delta);
+  }
+  if (racer.skidStrength < 0.34 || racer.skidMarkCooldownSeconds > 0) return;
+
+  const point = sampleTrackAtDistance(track, racer.distance - 1.2);
+  for (const side of [-1, 1]) {
+    const mark = racer.skidMarks[racer.skidMarkCursor];
+    if (!mark) throw new Error("AI tire mark buffer is incomplete.");
+    racer.skidMarkCursor = (racer.skidMarkCursor + 1) % racer.skidMarks.length;
+    const lateralOffset = racer.lateralOffset + side * 0.72;
+    mark.x = point.x + point.normalX * lateralOffset;
+    mark.z = point.z + point.normalZ * lateralOffset;
+    mark.heading = point.heading;
+    mark.remainingSeconds = AI_TIRE_MARK_LIFETIME_S;
+  }
+  racer.skidMarkCooldownSeconds = AI_TIRE_MARK_INTERVAL_S;
 }
 
 function trafficTargetSpeed(
@@ -227,7 +320,10 @@ export function stepRaceField(
 
   for (const racer of field.racers) {
     racer.collisionCooldownSeconds = Math.max(0, racer.collisionCooldownSeconds - delta);
+    racer.collisionPulseSeconds = Math.max(0, racer.collisionPulseSeconds - delta);
     if (racer.finished || racer.eliminated) {
+      racer.skidStrength = moveToward(racer.skidStrength, 0, delta * 4);
+      stepRacerTireMarks(racer, track, delta);
       racer.speedMps = Math.max(
         0,
         racer.speedMps - VEHICLE_PHYSICS.brakeDecelerationMps2 * delta,
@@ -312,12 +408,24 @@ export function stepRaceField(
       (1.2 + racer.aggression * 1.5) * delta,
     );
     racer.lateralOffset = clamp(racer.lateralOffset, -roadLimit, roadLimit);
+    const laneChangeStress = Math.abs(targetOffset - racer.lateralOffset) * 0.3;
+    const cornerStress = turnSeverity * (1 - racer.cornerSkill) * 1.8;
+    const mistakeStress = mistakeSignal > mistakeThreshold ? 0.78 : 0;
+    const targetSkidStrength = clamp(
+      Math.max(laneChangeStress, cornerStress, mistakeStress),
+      0,
+      1,
+    );
+    racer.skidStrength = moveToward(racer.skidStrength, targetSkidStrength, delta * 4);
     racer.distance += racer.speedMps * delta;
+    stepRacerTireMarks(racer, track, delta);
     if (!racer.finished && racer.distance >= finishDistance) {
       racer.finished = true;
       racer.finishTimeSeconds = field.elapsedSeconds;
     }
   }
+
+  resolveRacerContacts(field.racers, roadLimit);
 
   if (controls) {
     updatePlayerRaceBonuses(field, player, controls, obstacles);
@@ -393,6 +501,10 @@ function resolvePlayerContacts(
     });
     other.speedMps *= 0.72;
     other.collisionCooldownSeconds = 0.7;
+    if (other.collisionPulseSeconds !== undefined) {
+      other.collisionPulseSeconds = 0.42;
+      other.skidStrength = Math.max(other.skidStrength ?? 0, 0.72);
+    }
     if ("finished" in other) {
       other.lateralOffset = clamp(
         other.lateralOffset + Math.sign(other.lateralOffset - player.lateralOffset || 1) * 1.1,
