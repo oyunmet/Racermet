@@ -2929,7 +2929,7 @@ export function DriveScene(props: DriveSceneProps) {
           <SceneContents {...props} debugMode={debugMode} driveDebug={driveDebug} />
         </Suspense>
       </Canvas>
-      {loadedRatio < 1 && (
+      {!debugMode && loadedRatio < 1 && (
         <View pointerEvents="none" style={styles.assetLoadingLayer}>
           <View style={styles.assetLoadingCard}>
             <Text style={styles.assetLoadingTitle}>ARAÇLAR HAZIRLANIYOR</Text>
