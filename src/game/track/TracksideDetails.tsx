@@ -6,8 +6,10 @@ import type { SplineTrack } from "./splineTrack";
 import {
   createBillboardAnchors,
   createDistanceBoardAnchors,
+  createGrandstandAnchors,
   createSpectatorPlacements,
   createTireBarrierAnchors,
+  createTrafficSignAnchors,
   getTracksideAnchor,
 } from "./tracksideLayout";
 import { IstanbulSkyline } from "./IstanbulSkyline";
@@ -42,8 +44,14 @@ export function TracksideDetails({
   const distanceBoards = useMemo(() => createDistanceBoardAnchors(track), [track]);
   const billboards = useMemo(() => createBillboardAnchors(track), [track]);
   const tireBarriers = useMemo(() => createTireBarrierAnchors(track), [track]);
+  const trafficSigns = useMemo(() => createTrafficSignAnchors(track), [track]);
+  const grandstands = useMemo(() => createGrandstandAnchors(track), [track]);
   const distanceLabels = useMemo(
     () => [300, 200, 100].map((meters) => createPixelTextGeometry(String(meters), 0.11)),
+    [],
+  );
+  const speedLimitLabels = useMemo(
+    () => [40, 60, 80].map((limit) => createPixelTextGeometry(String(limit), 0.07)),
     [],
   );
   const billboardLabel = useMemo(() => createPixelTextGeometry("TULPAR", 0.13), []);
@@ -120,10 +128,11 @@ export function TracksideDetails({
   useEffect(
     () => () => {
       distanceLabels.forEach((geometry) => geometry.dispose());
+      speedLimitLabels.forEach((geometry) => geometry.dispose());
       billboardLabel.dispose();
       tireGeometry.dispose();
     },
-    [billboardLabel, distanceLabels, tireGeometry],
+    [billboardLabel, distanceLabels, speedLimitLabels, tireGeometry],
   );
 
   const pitGarages = useMemo(() => {
@@ -240,6 +249,68 @@ export function TracksideDetails({
           <mesh position={[0, -0.84, 0.22]}>
             <boxGeometry args={[4.9, 0.07, 0.025]} />
             <meshBasicMaterial color={accentColor} />
+          </mesh>
+        </group>
+      ))}
+
+      {trafficSigns.map((anchor, index) => (
+        <group
+          key={`traffic-sign-${index}`}
+          position={[anchor.x, anchor.y, anchor.z]}
+          rotation={[0, getRoadFacingYaw(anchor.heading, anchor.side), 0]}
+        >
+          <mesh position={[0, 1.05, 0]}>
+            <cylinderGeometry args={[0.055, 0.07, 2.1, 6]} />
+            <meshStandardMaterial color="#657278" metalness={0.62} roughness={0.4} />
+          </mesh>
+          <mesh position={[0, 2.38, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.67, 0.67, 0.14, 18]} />
+            <meshStandardMaterial color="#C33D3D" roughness={0.58} />
+          </mesh>
+          <mesh position={[0, 2.38, -0.085]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.52, 0.52, 0.15, 18]} />
+            <meshStandardMaterial color="#F2EFE6" roughness={0.64} />
+          </mesh>
+          <mesh
+            geometry={speedLimitLabels[index % speedLimitLabels.length]}
+            position={[0, 2.18, -0.17]}
+          >
+            <meshBasicMaterial color="#27333B" side={THREE.DoubleSide} />
+          </mesh>
+        </group>
+      ))}
+
+      {grandstands.map((anchor, index) => (
+        <group
+          key={`grandstand-${index}`}
+          position={[anchor.x, anchor.y, anchor.z]}
+          rotation={[0, getRoadFacingYaw(anchor.heading, anchor.side), 0]}
+        >
+          <mesh position={[0, 0.25, 0.3]} receiveShadow>
+            <boxGeometry args={[23, 0.5, 8]} />
+            <meshStandardMaterial color="#69706D" roughness={0.91} />
+          </mesh>
+          {Array.from({ length: 4 }, (_, row) => (
+            <mesh
+              key={`grandstand-row-${row}`}
+              position={[0, 0.72 + row * 0.58, -2.2 + row * 1.55]}
+            >
+              <boxGeometry args={[20 - row * 0.9, 0.42, 1.35]} />
+              <meshStandardMaterial
+                color={row % 2 === 0 ? "#7D8178" : "#606B6D"}
+                roughness={0.88}
+              />
+            </mesh>
+          ))}
+          {[-10.8, 10.8].map((x) => (
+            <mesh key={`grandstand-support-${x}`} position={[x, 1.55, 3.35]}>
+              <boxGeometry args={[0.36, 3.1, 0.36]} />
+              <meshStandardMaterial color="#50595B" metalness={0.3} roughness={0.72} />
+            </mesh>
+          ))}
+          <mesh position={[0, 3.12, 3.35]}>
+            <boxGeometry args={[22, 0.26, 0.36]} />
+            <meshStandardMaterial color="#50595B" metalness={0.3} roughness={0.72} />
           </mesh>
         </group>
       ))}

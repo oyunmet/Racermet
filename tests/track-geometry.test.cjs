@@ -19,8 +19,10 @@ const {
 const {
   createBillboardAnchors,
   createDistanceBoardAnchors,
+  createGrandstandAnchors,
   createSpectatorPlacements,
   createTireBarrierAnchors,
+  createTrafficSignAnchors,
 } = require("../src/game/track/tracksideLayout.ts");
 
 test("the Istanbul course is a smooth, non-crossing 3 km loop", () => {
@@ -157,6 +159,25 @@ test("tire barrier stacks are anchored beyond the course edge", () => {
     assert.ok(Number.isFinite(barrier.x) && Number.isFinite(barrier.z));
     assert.ok(offset > track.roadWidth / 2 + 5);
     assert.ok(offset < track.roadWidth / 2 + 6.5);
+  }
+});
+
+test("traffic signs and grandstands stay outside the racing surface", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const anchors = [
+    ...createTrafficSignAnchors(track),
+    ...createGrandstandAnchors(track),
+  ];
+
+  assert.equal(createTrafficSignAnchors(track).length, track.checkpoints.length);
+  assert.equal(createGrandstandAnchors(track).length, track.checkpoints.length);
+  for (const anchor of anchors) {
+    const point = sampleTrackAtDistance(track, anchor.distance);
+    const lateralOffset =
+      (anchor.x - point.x) * point.normalX +
+      (anchor.z - point.z) * point.normalZ;
+    assert.ok(Number.isFinite(anchor.x) && Number.isFinite(anchor.y) && Number.isFinite(anchor.z));
+    assert.ok(Math.abs(lateralOffset) > track.roadWidth / 2 + 5);
   }
 });
 

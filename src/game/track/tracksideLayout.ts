@@ -30,6 +30,30 @@ export function createTireBarrierAnchors(track: SplineTrack): TracksideAnchor[] 
   );
 }
 
+export function createTrafficSignAnchors(track: SplineTrack): TracksideAnchor[] {
+  return track.checkpoints.map((checkpoint, index) =>
+    getTracksideAnchor(
+      track,
+      checkpoint.distance - 46,
+      index % 2 === 0 ? 1 : -1,
+      track.roadWidth / 2 + 7.4,
+      0,
+    ),
+  );
+}
+
+export function createGrandstandAnchors(track: SplineTrack): TracksideAnchor[] {
+  return track.checkpoints.map((checkpoint, index) =>
+    getTracksideAnchor(
+      track,
+      checkpoint.distance,
+      index % 2 === 0 ? -1 : 1,
+      track.roadWidth / 2 + 29,
+      0,
+    ),
+  );
+}
+
 export function getTracksideAnchor(
   track: SplineTrack,
   distance: number,
