@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
 Son güncelleme: 2026-12-03 (Europe/Istanbul)
-Genel durum: Önceki Aşama 14/14 tamamlandı; araç/yön talebinde Aşama 0, 1 ve 2 tamamlandı
+Genel durum: Araç/yön talebinde Aşama 0–3 tamamlandı; Aşama 4 pist/çevre denetimi sürüyor
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -27,7 +27,7 @@ Genel durum: Önceki Aşama 14/14 tamamlandı; araç/yön talebinde Aşama 0, 1 
 | 1 – Dokunmatik/klavye kontrolleri | Tamamlandı | Dönen simit direksiyon, ±450° hareket, yumuşak merkezleme, çoklu dokunma ve beş alanlı input modülü |
 | 2 – Araç/araç galerisi/fizik | Tamamlandı | Mevcut fizik, 14 ayrı tuning profili, 12 özgün Meshopt GLB, boya/yansıma ve efektler denetlendi; eğimli rampalar ve native araç gövdeleri doğrulandı |
 | 3 – Rakipler | Tamamlandı | Yedi farklı AI aracı/kimliği, 8 araçlık grid, geri sayım, sıra-fark HUD'u, sollama/temas/efektler ve native LOD denetlendi |
-| 4 – Pist/çevre | Denetim bekliyor | Mevcut İstanbul pistleri, hava ve çevre içeriği istekle karşılaştırılacak |
+| 4 – Pist/çevre | Devam Ediyor | İstanbul rotası artık uzun düzlük, S virajı ve hairpin dönüşleri içeriyor; sahne yüklemesi ve yol kenarı öğeleri iyileştirildi, çevre denetimi sürüyor |
 | 5 – Performans | Kısmen doğrulandı | Kalite sistemi ve sahne optimizasyonları var; yeni yön/araç değişiklikleriyle yeniden denetlenecek |
 | 6 – Hissiyat/cila | Denetim bekliyor | Mevcut ses, kamera, HUD, sonuç ve kayıt akışları istekle karşılaştırılacak |
 
@@ -36,10 +36,12 @@ Kritik yön hatasının kökü görsel dönüş sözleşmesiydi: fizik ve spline
 
 Aşama 3 denetimi tamamlandı: yedi AI yarışçısının farklı model dosyaları, ad/renk/numaraları ve yarış ayarları; 8 araçlık başlangıç gridi; 3-2-1/BAŞLA akışı; viraj hız ayarı, sollama ve küçük sürüş hataları; bot-bot/oyuncu temas tepkileri; lastik izi, duman/kıvılcım; sıra/fark HUD'u ve native uzak LOD doğrulandı. Debug üstten görünümünde araçlar çizilmediği için 0% yükleme kartı gösterilmesi düzeltildi. 67/67 test, strict TypeScript, web ve Android JS dışa aktarımları geçti; Replit web sürüş önizlemesi açıldı. Gerçek iPhone/Android cihaz ve Vercel yayını bu ortamda test edilmedi.
 
+Aşama 4 denetimi sürüyor: İstanbul Boğaz rotası 3.042 km ve 26 kontrol noktası/1.664 örnekle uzun düzlük, S virajı, hairpin ölçeğinde dönüşler ve hafif yükselti içeriyor. Geometri regresyonları saç tokası yarıçapını, S dönüş yönlerini, pist açıklığını ve kesişimsizliği doğruluyor. Web/native yol kenarına prosedürel İstanbul kubbe-minare silueti ve lastik yığınları eklendi. Web sahnesinde model/doku yüklemesi tüm sahneyi askıya almıyor; dokular gelene kadar sahne düz renkli malzemelerle çiziliyor. 73/73 test, strict TypeScript, web ve Android dışa aktarımları geçti. Replit `/drive` önizlemesi ve üstten rota haritası açıldı; önizleme tarayıcısının yazılım WebGL göstergesi 2 FPS'e kadar düştüğünden gerçek cihaz performansı ölçümü sayılmıyor.
+
 ## Sıradaki Adım
-1. Aşama 3 denetimi tamamlandı; Aşama 4 (pist/çevre) henüz başlatılmadı.
+1. Aşama 4 pist/çevre denetimini sürdür; kalan İstanbul ve diğer bölge çevre ayrıntılarını normal kamera görünümünde incele, sonra performans aşamasına geç.
 2. Gerçek iPhone Safari çoklu dokunma/jiroskop testi bu ortamda yapılamıyor; Vercel yayını bu turda doğrulanmadı.
-3. Aşama 3 yerel commit ile kaydedildi; push kullanıcı tarafından yapılacak.
+3. Bu Aşamanın yerel değişiklikleri doğrulama sonrası commit edilecek; push kullanıcı tarafından yapılacak.
 
 ## Tamamlanan Özellikler
 - Expo SDK 58 + React Native/TypeScript proje iskeleti ve Expo Router giriş akışı.
@@ -62,7 +64,7 @@ Aşama 3 denetimi tamamlandı: yedi AI yarışçısının farklı model dosyalar
 - Fizik senaryoları, TypeScript, web paketi ve Android JavaScript paketi doğrulandı.
 - Sürüş düzeltmesi 2. adım: direksiyon yumuşatması ve hız duyarlı açı; 0–100 km/sa 4,4 sn, 200+ km/sa, %35 nitro hız rezervi, fren ve geri vites test edildi.
 - Mobil sürüşte ±450° dönen ve bırakılınca merkeze dönen simit direksiyon; gaz/fren/el freni/nitro çoklu dokunuşu, beş alanlı giriş modülü ve sağ üstte kompakt FPS/grafik kontrolleri.
-- Kapalı centripetal Catmull–Rom spline üzerinde 3.159 km İstanbul Boğaz Gecesi pisti; 24 kontrol noktası, 1.536 örnek, 3 kontrol kapısı ve 14 m yol genişliği.
+- Kapalı centripetal Catmull–Rom spline üzerinde 3.042 km İstanbul Boğaz Gecesi pisti; 26 kontrol noktası, 1.664 örnek, uzun düzlük/S virajı/hairpin dönüşleri, 3 kontrol kapısı ve 14 m yol genişliği.
 - Otomatik pist denetimi kendi üstünden geçen çizgileri, dar paralel bölümleri ve 35 m'den sıkı virajları reddeder; 16 bölgesel rota aynı 3 km hedefi kullanır.
 - Web/native yol mesh'lerinde asfalt UV'leri, ayrık yol/kerb/çizgi yükseklikleri, dışarı taşınmış korkuluklar, tam genişlik damalı çizgi ve TULPAR başlangıç kapısı bulunur.
 - `?debug=1` temiz üstten pist görünümünü açar; regresyon testleri kesişim ve yakın paralel bölüm hatalarını doğrular.
@@ -129,6 +131,7 @@ Aşama 3 denetimi tamamlandı: yedi AI yarışçısının farklı model dosyalar
 - Kullanıcı geri bildirimi sonrası İstanbul başlangıç koşulları gündüze alındı, prosedürel bina yüzeyi ve ufuk düzenlendi, mobil ana/kariyer/sürüş ekranları yeniden akıtıldı; geri sayımda sürüş kontrollerinin kilitli olduğu açıkça belirtiliyor. 23 regresyon testi ve TypeScript kontrolü geçti.
 - İstanbul ve Ankara sürüş sahnelerinde yol kenarı şehir dokusu yoğunlaştırıldı; İstanbul'da pencereli cepheler, evler ve banklı yürüyüş yolları olan parklar, doğal taçlı ağaçlar çiziliyor. Native sürüş sahnesinde de şehir çevresi 40 bölgesel nesneyle dolduruldu.
 - Web ve native takip kameralarında bakış hedefi yumuşatıldı; native görüş açısı hız ve nitroya göre genişliyor.
+- Aşama 4 çevre güncellemesi: native/web pistinde İstanbul kubbe-minare silueti ve yol kenarı lastik bariyerleri; web'de doku/model yüklenirken boş sahne yerine çevre ve yolun hemen çizilmesi.
 
 ## Bilinen Hatalar ve Eksikler
 - Expo Go'da gerçek cihaz ve eğim sensörü testi henüz yapılmadı.
@@ -137,6 +140,7 @@ Aşama 3 denetimi tamamlandı: yedi AI yarışçısının farklı model dosyalar
 - Replit GitHub bağlantısı kopuk; yerel commit push edilemiyor, bağlantı yenilenince tekrar denenmeli.
 - Native fotoğraf kaydı, GL sahne yakalama izinleri ve ses oynatımı gerçek cihazda doğrulanmadı.
 - WebGL sahnesi tarayıcı önizlemesinde görüntülendi; WebGL desteklemeyen eski tarayıcılarda sahne çalışmaz.
+- Replit görsel denetim tarayıcısı yazılım WebGL fallback'i kullandığı için FPS göstergesi 2'ye kadar indi; bu değer gerçek cihaz FPS ölçümü değildir.
 - Proje Node.js 24 çalışma zamanına hizalandı; bu, Expo 58 ve React Native 0.88'in Node.js >=22.13.0 gereksinimini karşılar.
 - Expo uyumluluk aracı kurulu `expo@58.1.0` ve `expo-router@58.0.33` için sırasıyla `58.1.1` ve `58.0.34` bekliyor; web dışa aktarımı başarılı, bağımlılık yaması uygulanmadı.
 - Grafik kalite seçimi otomatik/düşük/orta/yüksek olarak mevcut; orta seviye telefonda gerçek FPS davranışı henüz ölçülmedi. Haptik, özel kontrol hassasiyeti/ölü bölge, renk körlüğü paleti, büyük yazı anahtarı ve dil seçimi henüz yok; README'de sınırlar açıkça belgelenmiştir.
@@ -261,4 +265,5 @@ Aşama 3 denetimi tamamlandı: yedi AI yarışçısının farklı model dosyalar
 - 2026-12-02 – Aşama 0 mevcut yön sözleşmesi ve fren/geri vites testleriyle yeniden doğrulandı. Web sürüşündeki GLB boya materyali dönüşüm çökmesi giderildi; regresyon testi eklendi. Replit Node.js çalışma zamanı 24'e hizalandı; 56/56 test, strict TypeScript ve `/drive` önizlemesi geçti. iPhone Safari ve Vercel bu ortamda doğrulanmadı.
 - 2026-12-03 – Araç Aşama 2 iyileştirmesi: İstanbul pistine eğimi farklı üç fiziksel rampa eklendi; rampa hizası ve açısına göre hız artışı, sıçrama ve burun kaldırma test edildi. Native oyuncu/rakip araç gövdeleri ve jantları ayrıntılandırıldı. Replit Node.js 24 çalışma zamanı düzeltildi; 61/61 test, strict TypeScript ve web sürüş ekranı geçti. iPhone Safari ve Vercel doğrulanmadı; Aşama 2'nin diğer istekleri açık.
 - 2026-12-03 – Aşama 2 kapsam denetimi tamamlandı: mevcut motor/lastik/çarpışma sistemleri, 14 benzersiz araç tuning profili, 12 lisansı net özgün Meshopt GLB modeli, boya/yansıma ve efekt akışları doğrulandı. Ağırlık aktarımı ve araç tuning/GLB eşleşmesi için regresyon testleri eklendi; 63/63 test, strict TypeScript ve `/drive` HTTP 200 geçti. Aşama 2 kod doğrulaması tamamlandı; gerçek cihaz testi bekliyor.
+- 2026-12-03 – Aşama 4 pist/çevre denetimi ilerletildi: 3.042 km rotaya S virajı ve hairpin dönüşleri eklendi, pist kenarı lastik yığınları ve İstanbul skyline oluşturuldu, web sahnesi doku/model yüklenirken görünür kalacak şekilde düzenlendi. 73/73 test, strict TypeScript, web/Android dışa aktarımları ve Replit önizlemesi geçti; gerçek cihaz FPS'i doğrulanmadı.
 - 2026-12-03 – Aşama 3 AI rakip denetimi tamamlandı: yedi farklı GLB/model kimliği, renk/numara/ad, 8 araçlık grid, geri sayım, sıra/fark HUD'u, sollama, bot ve oyuncu çarpışmaları, lastik izi/duman/kıvılcım ve native uzak LOD doğrulandı. Debug görünümünde araçlar çizilmediği halde kalan 0% yükleme kartı gizlendi. 67/67 test, strict TypeScript, web ve Android JS dışa aktarımları ve Replit web önizlemesi geçti; gerçek cihaz ve Vercel testi yapılmadı.

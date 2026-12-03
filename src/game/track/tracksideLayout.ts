@@ -18,6 +18,18 @@ export type SpectatorPlacement = TracksideAnchor & {
   colorIndex: number;
 };
 
+export function createTireBarrierAnchors(track: SplineTrack): TracksideAnchor[] {
+  return track.checkpoints.map((checkpoint, index) =>
+    getTracksideAnchor(
+      track,
+      checkpoint.distance - 18,
+      index % 2 === 0 ? 1 : -1,
+      track.roadWidth / 2 + 5.7,
+      0.02,
+    ),
+  );
+}
+
 export function getTracksideAnchor(
   track: SplineTrack,
   distance: number,

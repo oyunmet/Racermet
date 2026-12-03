@@ -7,13 +7,17 @@ import {
   createBillboardAnchors,
   createDistanceBoardAnchors,
   createSpectatorPlacements,
+  createTireBarrierAnchors,
   getTracksideAnchor,
 } from "./tracksideLayout";
+import { IstanbulSkyline } from "./IstanbulSkyline";
 
 type TracksideDetailsProps = {
   track: SplineTrack;
   quality: GraphicsQualityTier;
   coastal: boolean;
+  istanbul: boolean;
+  night: boolean;
   accentColor: string;
 };
 
@@ -27,6 +31,8 @@ export function TracksideDetails({
   track,
   quality,
   coastal,
+  istanbul,
+  night,
   accentColor,
 }: TracksideDetailsProps) {
   const people = useMemo(
@@ -35,6 +41,7 @@ export function TracksideDetails({
   );
   const distanceBoards = useMemo(() => createDistanceBoardAnchors(track), [track]);
   const billboards = useMemo(() => createBillboardAnchors(track), [track]);
+  const tireBarriers = useMemo(() => createTireBarrierAnchors(track), [track]);
   const distanceLabels = useMemo(
     () => [300, 200, 100].map((meters) => createPixelTextGeometry(String(meters), 0.11)),
     [],
@@ -42,7 +49,9 @@ export function TracksideDetails({
   const billboardLabel = useMemo(() => createPixelTextGeometry("TULPAR", 0.13), []);
   const bodies = useRef<THREE.InstancedMesh>(null);
   const heads = useRef<THREE.InstancedMesh>(null);
+  const tires = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  const tireGeometry = useMemo(() => new THREE.TorusGeometry(0.45, 0.16, 7, 14), []);
   const crowdPalette = useMemo(
     () => CROWD_COLORS.map((color) => new THREE.Color(color)),
     [],
@@ -83,12 +92,38 @@ export function TracksideDetails({
     if (heads.current.instanceColor) heads.current.instanceColor.needsUpdate = true;
   }, [crowdPalette, dummy, people, skinTone]);
 
+  useEffect(() => {
+    if (!tires.current) return;
+    let instance = 0;
+    tireBarriers.forEach((barrier) => {
+      const yaw = getRoadFacingYaw(barrier.heading, barrier.side);
+      for (let row = 0; row < 2; row += 1) {
+        for (let column = 0; column < 3; column += 1) {
+          const localX = (column - 1) * 0.82;
+          const offsetX = localX * Math.cos(yaw);
+          const offsetZ = -localX * Math.sin(yaw);
+          dummy.position.set(
+            barrier.x + offsetX,
+            barrier.y + 0.61 + row * 1.02,
+            barrier.z + offsetZ,
+          );
+          dummy.rotation.set(0, yaw, 0);
+          dummy.updateMatrix();
+          tires.current?.setMatrixAt(instance, dummy.matrix);
+          instance += 1;
+        }
+      }
+    });
+    tires.current.instanceMatrix.needsUpdate = true;
+  }, [dummy, tireBarriers]);
+
   useEffect(
     () => () => {
       distanceLabels.forEach((geometry) => geometry.dispose());
       billboardLabel.dispose();
+      tireGeometry.dispose();
     },
-    [billboardLabel, distanceLabels],
+    [billboardLabel, distanceLabels, tireGeometry],
   );
 
   const pitGarages = useMemo(() => {
@@ -122,6 +157,9 @@ export function TracksideDetails({
 
   return (
     <group>
+      {istanbul && (
+        <IstanbulSkyline track={track} accentColor={accentColor} night={night} />
+      )}
       <instancedMesh
         ref={bodies}
         args={[undefined, undefined, people.length]}
@@ -137,6 +175,14 @@ export function TracksideDetails({
       >
         <sphereGeometry args={[1, 7, 5]} />
         <meshStandardMaterial roughness={0.78} />
+      </instancedMesh>
+      <instancedMesh
+        ref={tires}
+        args={[tireGeometry, undefined, tireBarriers.length * 6]}
+        castShadow={false}
+        receiveShadow
+      >
+        <meshStandardMaterial color="#25282A" roughness={0.96} />
       </instancedMesh>
 
       {distanceBoards.map((anchor, index) => (

@@ -264,6 +264,27 @@ function createTintableTerrainTexture(source: THREE.Texture, baseLuminance = 170
   return texture;
 }
 
+function useNonBlockingTexture(url: string) {
+  const [texture, setTexture] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    let active = true;
+    const request = new THREE.TextureLoader().load(
+      url,
+      (loadedTexture) => {
+        if (active) setTexture(loadedTexture);
+        else loadedTexture.dispose();
+      },
+      undefined,
+      (error) => console.error(`Could not load scene texture ${url}.`, error),
+    );
+    return () => {
+      active = false;
+      request.dispose();
+    };
+  }, [url]);
+  return texture;
+}
+
 function createRibbonGeometry(
   track: DriveSceneProps["track"],
   innerOffset: number,
@@ -1236,14 +1257,14 @@ function EventFlags({ props }: { props: DriveSceneProps }) {
 function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
   const { track, region, conditions } = props;
   const gl = useThree((state) => state.gl);
-  const asphaltSource = useLoader(THREE.TextureLoader, "/textures/racing-asphalt.jpg");
-  const terrainSource = useLoader(THREE.TextureLoader, "/textures/mediterranean-terrain.jpg");
+  const asphaltSource = useNonBlockingTexture("/textures/racing-asphalt.jpg");
+  const terrainSource = useNonBlockingTexture("/textures/mediterranean-terrain.jpg");
   const asphaltTexture = useMemo(
-    () => createTintableTerrainTexture(asphaltSource, 198),
+    () => asphaltSource ? createTintableTerrainTexture(asphaltSource, 198) : null,
     [asphaltSource],
   );
   const terrainTexture = useMemo(
-    () => createTintableTerrainTexture(terrainSource),
+    () => terrainSource ? createTintableTerrainTexture(terrainSource) : null,
     [terrainSource],
   );
   const road = useMemo(
@@ -1337,8 +1358,8 @@ function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
     pitLaneMarkings,
   ]);
   useEffect(() => () => {
-    asphaltTexture.dispose();
-    terrainTexture.dispose();
+    asphaltTexture?.dispose();
+    terrainTexture?.dispose();
   }, [asphaltTexture, terrainTexture]);
   useEffect(() => {
     if (!laneMesh.current) return;
@@ -1354,6 +1375,7 @@ function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
   }, [guardrailPosts.matrices]);
   useEffect(() => {
     for (const texture of [asphaltTexture, terrainTexture]) {
+      if (!texture) continue;
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.wrapS = THREE.RepeatWrapping;
       texture.wrapT = THREE.RepeatWrapping;
@@ -1362,15 +1384,19 @@ function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
       texture.generateMipmaps = true;
       texture.needsUpdate = true;
     }
-    asphaltTexture.repeat.set(1, Math.max(1, track.length / 42));
-    terrainTexture.repeat.set(24, 24);
+    asphaltTexture?.repeat.set(1, Math.max(1, track.length / 42));
+    terrainTexture?.repeat.set(24, 24);
   }, [asphaltTexture, gl, terrainTexture, track.length]);
 
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -14.1, -30]} receiveShadow>
         <planeGeometry args={[1400, 1400]} />
-        <meshStandardMaterial color={terrainColor} map={terrainTexture} roughness={0.96} />
+        <meshStandardMaterial
+          color={terrainColor}
+          map={terrainTexture ?? undefined}
+          roughness={0.96}
+        />
       </mesh>
       <mesh geometry={terrain} receiveShadow>
         <meshStandardMaterial color={region.groundColor} roughness={0.98} />
@@ -1388,13 +1414,15 @@ function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
           track={track}
           quality={props.graphicsQualityTier}
           coastal={region.hasWater}
+          istanbul={region.theme === "istanbul"}
+          night={conditions.timeOfDay === "night"}
           accentColor={region.accentColor}
         />
       )}
       <mesh geometry={road} receiveShadow>
         <meshStandardMaterial
           color={roadColor}
-          map={asphaltTexture}
+          map={asphaltTexture ?? undefined}
           roughness={conditions.weather === "rain" ? 0.2 : 0.86}
           metalness={conditions.weather === "rain" ? 0.42 : 0.03}
           side={THREE.DoubleSide}
@@ -2991,13 +3019,19 @@ function SceneContents(props: DriveSceneProps & { debugMode?: boolean; driveDebu
           )}
         </>
       )}
-      <TrackCourse {...props} debugMode={props.debugMode} />
+      <Suspense fallback={null}>
+        <TrackCourse {...props} debugMode={props.debugMode} />
+      </Suspense>
       {props.debugMode ? (
         <TrackDebugCamera track={props.track} />
       ) : (
         <>
-          <RaceFieldCars {...props} />
-          <RaceCar props={props} source="player" color={props.vehicle.color} scale={1} />
+          <Suspense fallback={null}>
+            <RaceFieldCars {...props} />
+          </Suspense>
+          <Suspense fallback={null}>
+            <RaceCar props={props} source="player" color={props.vehicle.color} scale={1} />
+          </Suspense>
           {props.driveDebug && <VehicleDirectionDebug motionRef={props.motionRef} />}
           <NitroTrail motionRef={props.motionRef} />
           <SpeedLines motionRef={props.motionRef} />
@@ -3054,9 +3088,7 @@ export function DriveScene(props: DriveSceneProps) {
           </View>
         }
       >
-        <Suspense fallback={null}>
-          <SceneContents {...props} debugMode={debugMode} driveDebug={driveDebug} />
-        </Suspense>
+        <SceneContents {...props} debugMode={debugMode} driveDebug={driveDebug} />
       </Canvas>
       {!debugMode && loadedRatio < 1 && (
         <View pointerEvents="none" style={styles.assetLoadingLayer}>

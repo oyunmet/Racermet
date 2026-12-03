@@ -20,6 +20,7 @@ const {
   createBillboardAnchors,
   createDistanceBoardAnchors,
   createSpectatorPlacements,
+  createTireBarrierAnchors,
 } = require("../src/game/track/tracksideLayout.ts");
 
 test("the Istanbul course is a smooth, non-crossing 3 km loop", () => {
@@ -31,6 +32,53 @@ test("the Istanbul course is a smooth, non-crossing 3 km loop", () => {
   assert.deepEqual(validation.selfIntersections, []);
   assert.ok(validation.minimumSeparation >= validation.requiredSeparation);
   assert.ok(validation.minimumTurnRadius >= 35);
+});
+
+test("the Istanbul course has long straights, an S-bend, and hairpin turns", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const validation = validateTrackGeometry(track.samples, track.length, track.roadWidth);
+  let longestStraight = 0;
+  let straightRun = 0;
+
+  for (let index = 1; index < track.samples.length; index += 1) {
+    const previous = track.samples[index - 1];
+    const current = track.samples[index];
+    assert.ok(previous && current);
+    if (
+      Math.abs(previous.tangentZ) < 0.01 &&
+      Math.abs(current.tangentZ) < 0.01
+    ) {
+      straightRun += current.distance - previous.distance;
+    } else {
+      longestStraight = Math.max(longestStraight, straightRun);
+      straightRun = 0;
+    }
+  }
+  longestStraight = Math.max(longestStraight, straightRun);
+
+  const sBend = track.samples.filter(
+    (point) => point.distance >= 500 && point.distance <= 820,
+  );
+  const sBendLateralRange =
+    Math.max(...sBend.map((point) => point.z)) -
+    Math.min(...sBend.map((point) => point.z));
+  const turnSigns = new Set();
+  for (let index = 1; index < sBend.length; index += 1) {
+    const previous = sBend[index - 1];
+    const current = sBend[index];
+    assert.ok(previous && current);
+    const cross =
+      previous.tangentX * current.tangentZ -
+      previous.tangentZ * current.tangentX;
+    if (Math.abs(cross) > 0.00001) turnSigns.add(Math.sign(cross));
+  }
+
+  assert.ok(track.length >= 2800 && track.length <= 3300);
+  assert.ok(longestStraight > 300, `longest straight: ${longestStraight.toFixed(1)}m`);
+  assert.ok(sBendLateralRange > 25, `S-bend lateral range: ${sBendLateralRange.toFixed(1)}m`);
+  assert.deepEqual([...turnSigns].sort(), [-1, 1]);
+  assert.ok(validation.minimumTurnRadius >= 35);
+  assert.ok(validation.minimumTurnRadius < 150, "the course should have hairpin-scale corners");
 });
 
 test("Istanbul jump ramps have visible geometry and progressively steeper launch slopes", () => {
@@ -96,6 +144,20 @@ test("trackside boards, billboards, and crowds adapt to the quality tier", () =>
     createSpectatorPlacements(track, "medium").length <
       createSpectatorPlacements(track, "high").length,
   );
+});
+
+test("tire barrier stacks are anchored beyond the course edge", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const barriers = createTireBarrierAnchors(track);
+
+  assert.equal(barriers.length, track.checkpoints.length);
+  for (const barrier of barriers) {
+    const point = sampleTrackAtDistance(track, barrier.distance);
+    const offset = Math.hypot(barrier.x - point.x, barrier.z - point.z);
+    assert.ok(Number.isFinite(barrier.x) && Number.isFinite(barrier.z));
+    assert.ok(offset > track.roadWidth / 2 + 5);
+    assert.ok(offset < track.roadWidth / 2 + 6.5);
+  }
 });
 
 test("elevated courses generate finite runoff, pit-lane, markings, and terrain meshes", () => {

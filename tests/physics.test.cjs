@@ -355,8 +355,8 @@ test("a hidden shortcut advances course progress and restores nitro", () => {
   assert.ok(originalShortcut);
   const shortcut = {
     ...originalShortcut,
-    entryDistance: 100,
-    exitDistance: 280,
+    entryDistance: originalTrack.length * 0.28,
+    exitDistance: originalTrack.length * 0.32,
   };
   const track = {
     ...originalTrack,

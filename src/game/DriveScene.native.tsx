@@ -1676,6 +1676,8 @@ function TrackCourse({
         track={track}
         quality={graphicsQualityTier}
         coastal={region.hasWater}
+        istanbul={region.theme === "istanbul"}
+        night={conditions.timeOfDay === "night"}
         accentColor={region.accentColor}
       />
       <mesh geometry={roadGeometry} receiveShadow>
