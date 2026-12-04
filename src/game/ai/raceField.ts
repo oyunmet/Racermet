@@ -54,6 +54,13 @@ export type RaceFieldState = {
   elapsedSeconds: number;
   nearMissCooldownSeconds: number;
   nearMissPulseSeconds: number;
+  trackLength: number;
+  checkpointDistances: number[];
+  playerPosition: number;
+  playerPositionInitialized: boolean;
+  playerGapSeconds: number | null;
+  playerGapRacerId: string | null;
+  playerGapKind: PlayerRaceGap["kind"] | null;
 };
 
 export type RaceFieldOptions = {
@@ -177,6 +184,13 @@ export function createRaceField(
     elapsedSeconds: 0,
     nearMissCooldownSeconds: 0,
     nearMissPulseSeconds: 0,
+    trackLength: 0,
+    checkpointDistances: [],
+    playerPosition: racers.length + 1,
+    playerPositionInitialized: false,
+    playerGapSeconds: null,
+    playerGapRacerId: null,
+    playerGapKind: null,
   };
 }
 
@@ -300,8 +314,31 @@ export function stepRaceField(
   deltaSeconds: number,
   controls?: DriveControls,
 ): void {
+  if (!Number.isFinite(deltaSeconds)) return;
   const delta = clamp(deltaSeconds, 0, 1 / 30);
   if (delta === 0) return;
+  field.trackLength = track.length;
+  field.checkpointDistances = track.checkpoints.map(({ distance }) => distance);
+  if (!Number.isFinite(player.distanceAlongTrack)) player.distanceAlongTrack = 0;
+  if (!Number.isFinite(player.speedMps) || player.speedMps < 0) player.speedMps = 0;
+  for (const racer of field.racers) {
+    if (!Number.isFinite(racer.distance)) racer.distance = 0;
+    if (!Number.isFinite(racer.speedMps) || racer.speedMps < 0) racer.speedMps = 0;
+    if (!Number.isFinite(racer.lateralOffset)) {
+      racer.lateralOffset = racer.preferredLane * AI_LANE_OFFSET_M;
+    }
+    if (!Number.isFinite(racer.targetLateralOffset)) {
+      racer.targetLateralOffset = racer.lateralOffset;
+    }
+  }
+  for (const vehicle of field.traffic) {
+    if (!Number.isFinite(vehicle.distance)) vehicle.distance = 0;
+    if (!Number.isFinite(vehicle.speedMps) || vehicle.speedMps < 0) vehicle.speedMps = 0;
+    if (!Number.isFinite(vehicle.lateralOffset)) vehicle.lateralOffset = 0;
+    if (!Number.isFinite(vehicle.targetLateralOffset)) {
+      vehicle.targetLateralOffset = vehicle.lateralOffset;
+    }
+  }
   field.elapsedSeconds += delta;
   field.nearMissCooldownSeconds = Math.max(0, field.nearMissCooldownSeconds - delta);
   field.nearMissPulseSeconds = Math.max(0, field.nearMissPulseSeconds - delta);
@@ -434,6 +471,8 @@ export function stepRaceField(
     updatePlayerRaceBonuses(field, player, controls, obstacles);
   }
   resolvePlayerContacts(field, track, player, controls, obstacles);
+  updatePlayerRacePosition(player, field);
+  updatePlayerRaceGap(player, field, delta);
 }
 
 function updatePlayerRaceBonuses(
@@ -519,47 +558,247 @@ function resolvePlayerContacts(
   }
 }
 
-export function getPlayerRacePosition(
-  player: VehicleMotionState,
-  field: RaceFieldState,
-): number {
-  return (
-    field.racers.filter(
-      (racer) =>
-        !racer.eliminated &&
-        (player.finished
-          ? racer.finished &&
-            racer.finishTimeSeconds !== null &&
-            racer.finishTimeSeconds < player.raceTimeSeconds
-          : racer.distance > player.distanceAlongTrack),
-    ).length + 1
-  );
-}
-
 export type PlayerRaceGap = {
   racerName: string;
   seconds: number;
   kind: "to-ahead" | "lead-over";
 };
 
+type RaceProgress = {
+  lap: number;
+  checkpoint: number;
+  segmentMeters: number;
+  score: number;
+};
+
+type RaceGapTarget = PlayerRaceGap & {
+  racerId: string;
+};
+
+function getRaceProgress(
+  distance: number,
+  field: RaceFieldState,
+  options: {
+    checkpointIndex?: number;
+    lapsCompleted?: number;
+    startLineCrossed?: boolean;
+  } = {},
+): RaceProgress {
+  const safeDistance = Number.isFinite(distance) ? distance : 0;
+  const length = field.trackLength;
+  if (!Number.isFinite(length) || length <= 0) {
+    return { lap: 0, checkpoint: 0, segmentMeters: safeDistance, score: safeDistance };
+  }
+  if (safeDistance < 0 && options.startLineCrossed !== true) {
+    return { lap: -1, checkpoint: 0, segmentMeters: safeDistance, score: safeDistance };
+  }
+
+  const localDistance = ((safeDistance % length) + length) % length;
+  const checkpoints = field.checkpointDistances;
+  const derivedCheckpoint = checkpoints.filter((checkpoint) => checkpoint <= localDistance).length;
+  const checkpoint = clamp(
+    Number.isFinite(options.checkpointIndex) ? options.checkpointIndex! : derivedCheckpoint,
+    0,
+    checkpoints.length,
+  );
+  const previousGate = checkpoint === 0 ? 0 : checkpoints[checkpoint - 1] ?? 0;
+  const nextGate = checkpoints[checkpoint] ?? length;
+  const segmentMeters = clamp(localDistance - previousGate, 0, Math.max(0, nextGate - previousGate));
+  const lap =
+    options.lapsCompleted !== undefined && Number.isFinite(options.lapsCompleted)
+      ? Math.max(0, options.lapsCompleted)
+      : Math.floor(safeDistance / length);
+  return {
+    lap,
+    checkpoint,
+    segmentMeters,
+    score: lap * length + previousGate + segmentMeters,
+  };
+}
+
+function getPlayerProgress(player: VehicleMotionState, field: RaceFieldState): RaceProgress {
+  return getRaceProgress(player.distanceAlongTrack, field, {
+    checkpointIndex: player.checkpointIndex,
+    lapsCompleted: player.lapsCompleted,
+    startLineCrossed: player.startLineCrossed,
+  });
+}
+
+function getRacerProgress(racer: AiRacerState, field: RaceFieldState): RaceProgress {
+  return getRaceProgress(racer.distance, field);
+}
+
+function updatePlayerRacePosition(player: VehicleMotionState, field: RaceFieldState): void {
+  const activeRacers = field.racers.filter((racer) => !racer.eliminated);
+  let position: number;
+  if (player.finished) {
+    const raceTime = Number.isFinite(player.raceTimeSeconds) ? player.raceTimeSeconds : Infinity;
+    position =
+      activeRacers.filter(
+        (racer) =>
+          racer.finished &&
+          Number.isFinite(racer.finishTimeSeconds) &&
+          racer.finishTimeSeconds! < raceTime,
+      ).length + 1;
+  } else {
+    const playerProgress = getPlayerProgress(player, field);
+    const racersAhead = activeRacers.filter((racer) => {
+      if (racer.finished) return true;
+      const racerProgress = getRacerProgress(racer, field);
+      const difference = racerProgress.score - playerProgress.score;
+      const tiedStartingSlot =
+        !player.startLineCrossed &&
+        Math.abs(difference) < 0.001 &&
+        racer.distance <= 0;
+      return difference > 0 || tiedStartingSlot;
+    });
+    position = racersAhead.length + 1;
+    if (field.playerPositionInitialized && position !== field.playerPosition) {
+      const margin = 2.5;
+      const threshold =
+        position < field.playerPosition
+          ? playerProgress.score - margin
+          : playerProgress.score + margin;
+      position =
+        activeRacers.filter((racer) => {
+          if (racer.finished) return true;
+          const difference = getRacerProgress(racer, field).score - threshold;
+          const tiedStartingSlot =
+            !player.startLineCrossed &&
+            Math.abs(difference) < 0.001 &&
+            racer.distance <= 0;
+          return difference > 0 || tiedStartingSlot;
+        }).length + 1;
+    }
+  }
+
+  const boundedPosition = clamp(
+    Number.isFinite(position) ? Math.round(position) : field.racers.length + 1,
+    1,
+    Math.max(1, activeRacers.length + 1),
+  );
+  field.playerPosition = boundedPosition;
+  field.playerPositionInitialized = true;
+}
+
+export function getPlayerRacePosition(
+  player: VehicleMotionState,
+  field: RaceFieldState,
+): number {
+  updatePlayerRacePosition(player, field);
+  return field.playerPosition;
+}
+
+function calculatePlayerRaceGap(
+  player: VehicleMotionState,
+  field: RaceFieldState,
+): RaceGapTarget | null {
+  const progress = getPlayerProgress(player, field);
+  const activeRacers = field.racers.filter(
+    (racer) => !racer.eliminated && Number.isFinite(racer.distance),
+  );
+
+  let target: AiRacerState | undefined;
+  let kind: PlayerRaceGap["kind"] = "to-ahead";
+  if (player.finished) {
+    target = activeRacers
+      .filter(
+        (racer) =>
+          racer.finished &&
+          Number.isFinite(racer.finishTimeSeconds) &&
+          racer.finishTimeSeconds! < player.raceTimeSeconds,
+      )
+      .sort((left, right) => right.finishTimeSeconds! - left.finishTimeSeconds!)[0];
+  } else {
+    const rankMargin = 2.5;
+    if (field.playerPosition > 1) {
+      kind = "to-ahead";
+      target = activeRacers
+        .filter(
+          (racer) =>
+            racer.finished ||
+            getRacerProgress(racer, field).score > progress.score - rankMargin,
+        )
+        .sort(
+          (left, right) =>
+            getRacerProgress(left, field).score - getRacerProgress(right, field).score,
+        )[0];
+      if (!target) {
+        target = activeRacers
+          .filter(
+            (racer) => getRacerProgress(racer, field).score > progress.score,
+          )
+          .sort(
+            (left, right) =>
+              getRacerProgress(left, field).score - getRacerProgress(right, field).score,
+          )[0];
+      }
+    } else {
+      kind = "lead-over";
+      target = activeRacers
+        .filter(
+          (racer) =>
+            getRacerProgress(racer, field).score <= progress.score + rankMargin,
+        )
+        .sort(
+          (left, right) =>
+            getRacerProgress(right, field).score - getRacerProgress(left, field).score,
+        )[0];
+    }
+  }
+  if (!target) return null;
+
+  const targetProgress = getRacerProgress(target, field);
+  const meters = Math.abs(targetProgress.score - progress.score);
+  const opponentSpeed = Number.isFinite(target.speedMps) ? Math.max(8, target.speedMps) : 8;
+  const seconds = meters / opponentSpeed;
+  if (!Number.isFinite(seconds)) return null;
+  return {
+    racerId: target.id,
+    racerName: target.name,
+    seconds: clamp(seconds, 0, 999),
+    kind,
+  };
+}
+
+function updatePlayerRaceGap(
+  player: VehicleMotionState,
+  field: RaceFieldState,
+  delta: number,
+): void {
+  const target = calculatePlayerRaceGap(player, field);
+  if (!target) {
+    field.playerGapSeconds = null;
+    field.playerGapRacerId = null;
+    field.playerGapKind = null;
+    return;
+  }
+
+  if (field.playerGapSeconds !== null && Number.isFinite(field.playerGapSeconds)) {
+    const blend = 1 - Math.exp(-delta * 3.5);
+    field.playerGapSeconds += (target.seconds - field.playerGapSeconds) * blend;
+  } else {
+    field.playerGapSeconds = target.seconds;
+  }
+  field.playerGapRacerId = target.racerId;
+  field.playerGapKind = target.kind;
+}
+
 export function getPlayerRaceGap(
   player: VehicleMotionState,
   field: RaceFieldState,
 ): PlayerRaceGap | null {
-  const activeRacers = field.racers.filter((racer) => !racer.eliminated);
-  const ahead = activeRacers
-    .filter((racer) => racer.distance > player.distanceAlongTrack)
-    .sort((left, right) => left.distance - right.distance);
-  const target = ahead[0] ??
-    activeRacers
-      .filter((racer) => racer.distance < player.distanceAlongTrack)
-      .sort((left, right) => right.distance - left.distance)[0];
+  updatePlayerRacePosition(player, field);
+  const target = calculatePlayerRaceGap(player, field);
   if (!target) return null;
-
-  const estimatedSpeedMps = Math.max(8, (player.speedMps + target.speedMps) / 2);
+  const seconds =
+    field.playerGapSeconds !== null &&
+    Number.isFinite(field.playerGapSeconds)
+      ? field.playerGapSeconds
+      : target.seconds;
   return {
-    racerName: target.name,
-    seconds: Math.abs(target.distance - player.distanceAlongTrack) / estimatedSpeedMps,
-    kind: ahead.length > 0 ? "to-ahead" : "lead-over",
+    racerName: target.racerName,
+    seconds: Number.isFinite(seconds) ? seconds : 0,
+    kind: target.kind,
   };
 }

@@ -406,17 +406,20 @@ function TulparPrototype(props: DriveSceneProps) {
     if (car.current) {
       car.current.position.set(
         motion.x,
-        motion.trackElevation + motion.height + motion.suspensionOffset,
+        motion.trackElevation + motion.height,
         motion.z,
       );
       car.current.rotation.y = getVehicleModelYaw(motion.heading);
-      car.current.rotation.z =
-        -motion.steeringInput * 0.055 -
-        motion.lateralSpeedMps * 0.006 +
-        motion.bodyRoll;
+      car.current.rotation.z = motion.airborne
+        ? -motion.steeringInput * 0.055 -
+          motion.lateralSpeedMps * 0.006 +
+          motion.bodyRoll
+        : 0;
       car.current.rotation.x =
-        motion.trackPitchRadians + motion.bodyPitch +
-        (motion.airborne ? motion.verticalSpeed * 0.014 : 0);
+        motion.trackPitchRadians +
+        (motion.airborne
+          ? motion.bodyPitch + motion.verticalSpeed * 0.014
+          : 0);
     }
   });
 

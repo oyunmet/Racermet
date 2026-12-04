@@ -3,6 +3,7 @@ const test = require("node:test");
 require("./helpers/register-typescript.cjs");
 
 const { ISTANBUL_BOGAZ_GECESI } = require("../src/game/track/istanbulBogazGecesi.ts");
+const { VEHICLES } = require("../src/data/vehicles.ts");
 const {
   calculateEngineTorque,
   resolveVehicleCollision,
@@ -17,7 +18,10 @@ const {
   getSteeringAngle,
 } = require("../src/game/vehicleMotion.ts");
 const { createInitialTrackMotion } = require("../src/game/track/raceStart.ts");
-const { sampleTrackAtDistance } = require("../src/game/track/splineTrack.ts");
+const {
+  getTrackBarrierLimit,
+  sampleTrackAtDistance,
+} = require("../src/game/track/splineTrack.ts");
 const { calculateTireDynamics } = require("../src/game/physics/tireDynamics.ts");
 
 test("engine torque remains positive and peaks near the tuned RPM", () => {
@@ -340,6 +344,8 @@ test("crossing the start line records the lap and the final lap finishes", () =>
   motion.heading = sampleTrackAtDistance(track, motion.distanceAlongTrack).heading;
   motion.lapTimeSeconds = 24;
   motion.lapsCompleted = track.lapCount - 1;
+  motion.checkpointIndex = track.checkpoints.length;
+  motion.startLineCrossed = true;
 
   stepVehicleMotion(motion, controls, 1 / 30, track);
 
@@ -347,6 +353,180 @@ test("crossing the start line records the lap and the final lap finishes", () =>
   assert.equal(motion.finished, true);
   assert.ok(motion.bestLapTimeSeconds >= 24);
   assert.equal(motion.lapTimeSeconds, 0);
+});
+
+test("Tulpar reaches 150 km/h and sixth gear within ten seconds on the Istanbul track", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const motion = createInitialTrackMotion(VEHICLES[0], track);
+  const controls = createDriveControls();
+  controls.throttle = true;
+
+  for (let index = 0; index < 10 * 60; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60, track);
+  }
+
+  const trackPoint = sampleTrackAtDistance(track, motion.distanceAlongTrack);
+  assert.ok(motion.speedMps * 3.6 >= 150, `${(motion.speedMps * 3.6).toFixed(1)} km/h`);
+  assert.equal(motion.gear, 6);
+  assert.ok(motion.damage < 10, `${motion.damage.toFixed(1)}% damage`);
+  assert.equal(motion.height, 0);
+  assert.equal(motion.airborne, false);
+  assert.ok(Math.abs(motion.trackElevation - trackPoint.elevation) < 1e-6);
+  assert.ok(Math.abs(motion.lateralOffset) <= getTrackBarrierLimit(track));
+});
+
+test("track gates count in order and only a valid forward lap updates the best lap", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const motion = createInitialTrackMotion({}, track, 0);
+  const controls = createDriveControls();
+  motion.raceStarted = true;
+  motion.startLineCrossed = true;
+  motion.speedMps = 30;
+
+  for (let index = 0; index < track.checkpoints.length; index += 1) {
+    const checkpoint = track.checkpoints[index];
+    assert.ok(checkpoint);
+    motion.distanceAlongTrack = checkpoint.distance - 0.2;
+    motion.heading = sampleTrackAtDistance(track, motion.distanceAlongTrack).heading;
+    stepVehicleMotion(motion, controls, 1 / 60, track);
+    assert.equal(motion.checkpointIndex, index + 1);
+  }
+
+  motion.distanceAlongTrack = track.length - 0.2;
+  motion.heading = sampleTrackAtDistance(track, motion.distanceAlongTrack).heading;
+  stepVehicleMotion(motion, controls, 1 / 60, track);
+  assert.equal(motion.lapsCompleted, 1);
+  assert.ok(motion.bestLapTimeSeconds > 0);
+
+  const invalidLap = createInitialTrackMotion({}, track, 0);
+  invalidLap.raceStarted = true;
+  invalidLap.startLineCrossed = true;
+  invalidLap.checkpointIndex = track.checkpoints.length - 1;
+  invalidLap.distanceAlongTrack = track.length - 0.2;
+  invalidLap.speedMps = 30;
+  invalidLap.heading = sampleTrackAtDistance(track, invalidLap.distanceAlongTrack).heading;
+  stepVehicleMotion(invalidLap, controls, 1 / 60, track);
+  assert.equal(invalidLap.lapsCompleted, 0);
+  assert.equal(invalidLap.checkpointIndex, 0);
+  assert.equal(invalidLap.bestLapTimeSeconds, null);
+});
+
+test("the first start-line crossing starts lap one without completing it", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const motion = createInitialTrackMotion({}, track, 0);
+  const controls = createDriveControls();
+  motion.distanceAlongTrack = -0.2;
+  motion.speedMps = 30;
+  motion.heading = sampleTrackAtDistance(track, motion.distanceAlongTrack).heading;
+
+  stepVehicleMotion(motion, controls, 1 / 60, track);
+
+  assert.equal(motion.startLineCrossed, true);
+  assert.equal(motion.lapsCompleted, 0);
+  assert.equal(motion.checkpointIndex, 0);
+});
+
+test("out-of-order gates and reverse movement cannot advance a lap", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const controls = createDriveControls();
+  const motion = createInitialTrackMotion({}, track, 0);
+  motion.raceStarted = true;
+  motion.startLineCrossed = true;
+  motion.distanceAlongTrack = track.checkpoints[1].distance - 0.2;
+  motion.speedMps = 30;
+  motion.heading = sampleTrackAtDistance(track, motion.distanceAlongTrack).heading;
+  stepVehicleMotion(motion, controls, 1 / 60, track);
+  assert.equal(motion.checkpointIndex, 0);
+
+  motion.checkpointIndex = track.checkpoints.length;
+  motion.distanceAlongTrack = track.length + 0.02;
+  motion.speedMps = 5;
+  motion.reverse = true;
+  motion.heading = sampleTrackAtDistance(track, motion.distanceAlongTrack).heading;
+  stepVehicleMotion(motion, controls, 1 / 30, track);
+  assert.equal(motion.lapsCompleted, 0);
+  assert.equal(motion.checkpointIndex, track.checkpoints.length);
+});
+
+test("a stopped race car recovers to the nearest track point after five seconds", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const motion = createInitialTrackMotion({}, track, 0);
+  motion.raceStarted = true;
+  motion.distanceAlongTrack = 100;
+  motion.lateralOffset = 30;
+  motion.speedMps = 0;
+  motion.height = 1;
+  motion.verticalSpeed = 0;
+  motion.heading = 2.5;
+  const controls = createDriveControls();
+
+  for (let index = 0; index < 305; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60, track);
+  }
+
+  const point = sampleTrackAtDistance(track, motion.distanceAlongTrack);
+  assert.equal(motion.speedMps, 0);
+  assert.equal(motion.lateralOffset, 0);
+  assert.equal(motion.height, 0);
+  assert.equal(motion.airborne, false);
+  assert.ok(Math.abs(motion.heading - point.heading) < 1e-6);
+  assert.ok(Math.abs(motion.x - point.x) < 1e-6);
+  assert.ok(Math.abs(motion.z - point.z) < 1e-6);
+});
+
+test("invalid physics values return the vehicle to a finite safe state", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const motion = createInitialTrackMotion({}, track, 0);
+  motion.speedMps = Number.NaN;
+  motion.distanceAlongTrack = Number.POSITIVE_INFINITY;
+  motion.damage = Number.POSITIVE_INFINITY;
+
+  stepVehicleMotion(motion, createDriveControls(), 1 / 60, track);
+
+  for (const value of Object.values(motion)) {
+    if (typeof value === "number") assert.ok(Number.isFinite(value));
+  }
+  assert.equal(motion.speedMps, 0);
+  assert.equal(motion.damage, 0);
+  assert.equal(motion.nitroCharge, 1);
+  assert.equal(motion.distanceAlongTrack, 0);
+});
+
+test("nitro starts full, drains only while active, and stays within bounds", () => {
+  const motion = createVehicleMotion();
+  const controls = createDriveControls();
+  assert.equal(motion.nitroCharge, 1);
+
+  motion.nitroCharge = 0.5;
+  motion.speedMps = 10;
+  controls.nitro = true;
+  stepVehicleMotion(motion, controls, 1 / 60);
+  const afterBoost = motion.nitroCharge;
+  assert.ok(afterBoost < 0.5);
+  assert.equal(motion.nitroActive, true);
+
+  controls.nitro = false;
+  stepVehicleMotion(motion, controls, 1 / 60);
+  assert.equal(motion.nitroCharge, afterBoost);
+  assert.ok(motion.nitroCharge >= 0 && motion.nitroCharge <= 1);
+});
+
+test("creating a fresh race motion resets damage, nitro, speed, and lap state", () => {
+  const usedMotion = createInitialTrackMotion(VEHICLES[0], ISTANBUL_BOGAZ_GECESI);
+  usedMotion.damage = 72;
+  usedMotion.nitroCharge = 0.18;
+  usedMotion.speedMps = 34;
+  usedMotion.lapsCompleted = 2;
+  usedMotion.checkpointIndex = 3;
+
+  const freshMotion = createInitialTrackMotion(VEHICLES[0], ISTANBUL_BOGAZ_GECESI);
+  assert.equal(freshMotion.damage, 0);
+  assert.equal(freshMotion.nitroCharge, 1);
+  assert.equal(freshMotion.speedMps, 0);
+  assert.equal(freshMotion.gear, 1);
+  assert.equal(freshMotion.lapsCompleted, 0);
+  assert.equal(freshMotion.checkpointIndex, 0);
+  assert.equal(freshMotion.startLineCrossed, false);
 });
 
 test("a hidden shortcut advances course progress and restores nitro", () => {
@@ -402,6 +582,37 @@ test("a hidden shortcut does not activate from the normal racing line", () => {
 
   assert.deepEqual(motion.shortcutIdsUsed, []);
   assert.equal(motion.shortcutDistanceSavedMeters, 0);
+});
+
+test("a shortcut cannot count a checkpoint or finish-line crossing it skips", () => {
+  const originalTrack = ISTANBUL_BOGAZ_GECESI;
+  const checkpoint = originalTrack.checkpoints[0];
+  const originalShortcut = originalTrack.shortcuts[0];
+  assert.ok(checkpoint && originalShortcut);
+  const shortcut = {
+    ...originalShortcut,
+    entryDistance: checkpoint.distance - 0.2,
+    exitDistance: checkpoint.distance + 2,
+    progressMultiplier: 4,
+  };
+  const track = { ...originalTrack, shortcuts: [shortcut] };
+  const motion = createVehicleMotion();
+  const controls = createDriveControls();
+  motion.raceStarted = true;
+  motion.startLineCrossed = true;
+  motion.speedMps = 30;
+  motion.distanceAlongTrack = shortcut.entryDistance - 0.1;
+  motion.heading = sampleTrackAtDistance(track, motion.distanceAlongTrack).heading;
+  motion.lateralOffset =
+    shortcut.side * ((shortcut.minimumLateralOffset + shortcut.maximumLateralOffset) / 2);
+  controls.throttle = true;
+
+  for (let index = 0; index < 3; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60, track);
+  }
+
+  assert.equal(motion.checkpointIndex, 0);
+  assert.equal(motion.lapsCompleted, 0);
 });
 
 test("a track ramp boosts the car and launches it along the ramp slope", () => {

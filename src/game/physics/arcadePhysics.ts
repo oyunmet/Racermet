@@ -6,6 +6,7 @@ import {
 } from "../../constants/vehiclePhysics";
 import {
   clamp,
+  createVehicleMotion,
   RAMP_Z_POSITIONS,
   ROAD_HALF_WIDTH,
   type DriveControls,
@@ -48,8 +49,8 @@ const TEST_TRACK_RAMPS: TrackRamp[] = RAMP_Z_POSITIONS.map((distance, index) => 
 }));
 
 export function calculateEngineTorque(rpm: number): number {
-  const normalizedDistance = (rpm - 4_250) / 2_450;
-  const torqueShape = 0.53 + 0.47 * Math.exp(-0.5 * normalizedDistance ** 2);
+  const normalizedDistance = (rpm - 4_500) / 3_000;
+  const torqueShape = 0.76 + 0.24 * Math.exp(-0.5 * normalizedDistance ** 2);
   return VEHICLE_PHYSICS.peakTorqueNm * torqueShape;
 }
 
@@ -57,12 +58,135 @@ export function resolveVehicleCollision(
   motion: VehicleMotionState,
   impact: VehicleImpact,
 ): void {
-  const severity = clamp(impact.impactSpeedMps / 22, 0, 1);
+  const impactSpeed = Number.isFinite(impact.impactSpeedMps)
+    ? Math.max(0, impact.impactSpeedMps)
+    : 0;
+  const severity = clamp(impactSpeed / 22, 0, 1);
   motion.damage = clamp(motion.damage + 4 + severity * 24, 0, 100);
   motion.speedMps *= 1 - 0.12 - severity * 0.28;
-  motion.lateralSpeedMps += impact.lateralImpulse;
+  motion.lateralSpeedMps += Number.isFinite(impact.lateralImpulse)
+    ? impact.lateralImpulse
+    : 0;
   motion.suspensionVelocity += severity * 1.4;
   motion.collisionCooldown = 0.55;
+}
+
+function hasOnlyFiniteMotionNumbers(motion: VehicleMotionState): boolean {
+  for (const value of Object.values(motion)) {
+    if (typeof value === "number" && !Number.isFinite(value)) return false;
+  }
+  if (!motion.tuning || typeof motion.tuning !== "object") return false;
+  return [
+    motion.tuning.maxSpeedMps,
+    motion.tuning.accelerationMultiplier,
+    motion.tuning.brakingMultiplier,
+    motion.tuning.gripMultiplier,
+    motion.tuning.frontTireGripMultiplier,
+    motion.tuning.rearTireGripMultiplier,
+    motion.tuning.nitroMultiplier,
+    motion.tuning.massKg,
+  ].every(
+    (value) => value === undefined || (typeof value === "number" && Number.isFinite(value)),
+  );
+}
+
+function resetToSafeMotionState(motion: VehicleMotionState, track?: SplineTrack): void {
+  const defaults = createVehicleMotion().tuning;
+  const current = motion.tuning ?? {};
+  const positive = (value: number | undefined, fallback: number) =>
+    Number.isFinite(value) && value! > 0 ? value! : fallback;
+  const tuning = {
+    maxSpeedMps: positive(current.maxSpeedMps, defaults.maxSpeedMps),
+    accelerationMultiplier: positive(
+      current.accelerationMultiplier,
+      defaults.accelerationMultiplier,
+    ),
+    brakingMultiplier: positive(current.brakingMultiplier, defaults.brakingMultiplier),
+    gripMultiplier: positive(current.gripMultiplier, defaults.gripMultiplier),
+    frontTireGripMultiplier:
+      Number.isFinite(current.frontTireGripMultiplier) && current.frontTireGripMultiplier! > 0
+        ? current.frontTireGripMultiplier
+        : defaults.frontTireGripMultiplier,
+    rearTireGripMultiplier:
+      Number.isFinite(current.rearTireGripMultiplier) && current.rearTireGripMultiplier! > 0
+        ? current.rearTireGripMultiplier
+        : defaults.rearTireGripMultiplier,
+    nitroMultiplier: positive(current.nitroMultiplier, defaults.nitroMultiplier),
+    massKg: positive(current.massKg, defaults.massKg),
+  };
+  Object.assign(motion, createVehicleMotion(tuning));
+  if (track) {
+    const point = sampleTrackAtDistance(track, 0);
+    motion.x = point.x;
+    motion.z = point.z;
+    motion.heading = point.heading;
+    motion.trackElevation = point.elevation;
+    motion.trackPitchRadians = point.slopeRadians;
+    motion.surface = getTrackSurfaceAtDistance(track, 0);
+  }
+}
+
+function recoverIfStuck(
+  motion: VehicleMotionState,
+  track: SplineTrack,
+  delta: number,
+): void {
+  if (!motion.raceStarted || motion.finished || motion.speedMps >= 5 / 3.6) {
+    motion.stuckSeconds = 0;
+    return;
+  }
+
+  motion.stuckSeconds += delta;
+  if (motion.stuckSeconds < 5) return;
+
+  let nearestDistance = 0;
+  let nearestDistanceSquared = Number.POSITIVE_INFINITY;
+  for (const point of track.samples) {
+    const dx = point.x - motion.x;
+    const dz = point.z - motion.z;
+    const distanceSquared = dx * dx + dz * dz;
+    if (distanceSquared < nearestDistanceSquared) {
+      nearestDistanceSquared = distanceSquared;
+      nearestDistance = point.distance;
+    }
+  }
+
+  const lapBase = Math.floor(motion.distanceAlongTrack / track.length) * track.length;
+  let recoveredDistance = lapBase + nearestDistance;
+  while (recoveredDistance - motion.distanceAlongTrack > track.length / 2) {
+    recoveredDistance -= track.length;
+  }
+  while (motion.distanceAlongTrack - recoveredDistance > track.length / 2) {
+    recoveredDistance += track.length;
+  }
+  const point = sampleTrackAtDistance(track, recoveredDistance);
+
+  motion.distanceAlongTrack = recoveredDistance;
+  motion.trackProgress =
+    ((recoveredDistance % track.length) + track.length) % track.length / track.length;
+  motion.lateralOffset = 0;
+  motion.x = point.x;
+  motion.z = point.z;
+  motion.heading = point.heading;
+  motion.trackElevation = point.elevation;
+  motion.trackPitchRadians = point.slopeRadians;
+  motion.surface = getTrackSurfaceAtDistance(track, recoveredDistance);
+  motion.speedMps = 0;
+  motion.reverse = false;
+  motion.lateralSpeedMps = 0;
+  motion.yawRateRadiansPerSecond = 0;
+  motion.steeringInput = 0;
+  motion.height = 0;
+  motion.verticalSpeed = 0;
+  motion.airborne = false;
+  motion.suspensionOffset = 0;
+  motion.suspensionVelocity = 0;
+  motion.bodyPitch = 0;
+  motion.bodyRoll = 0;
+  motion.activeShortcutId = null;
+  motion.collisionCooldown = 0;
+  motion.barrierSide = 0;
+  motion.stuckSeconds = 0;
 }
 
 function calculateEngineRpm(speedMps: number, gear: number): number {
@@ -159,6 +283,10 @@ function applyRampAndAirborneMotion(
     }
   }
 
+  if (motion.height <= 0) {
+    motion.height = 0;
+    motion.verticalSpeed = 0;
+  }
   motion.airborne = motion.height > 0.02;
 }
 
@@ -172,6 +300,7 @@ function updateTrackRace(
   previousDistance: number,
   nextDistance: number,
   delta: number,
+  allowGateCrossings: boolean,
 ): void {
   motion.lapPulseSeconds = Math.max(0, motion.lapPulseSeconds - delta);
   motion.raceStarted ||= !motion.reverse && motion.speedMps > 1;
@@ -180,31 +309,47 @@ function updateTrackRace(
     motion.raceTimeSeconds += delta;
   }
 
-  const previousLapStart = Math.floor(previousDistance / track.length) * track.length;
-  for (let index = 0; index < track.checkpoints.length; index += 1) {
-    const checkpoint = track.checkpoints[index];
-    if (checkpoint) {
-      const checkpointDistance = previousLapStart + checkpoint.distance;
-      if (previousDistance < checkpointDistance && nextDistance >= checkpointDistance) {
-        motion.checkpointIndex = index + 1;
-      }
-    }
+  if (!motion.startLineCrossed && previousDistance >= 0) {
+    motion.startLineCrossed = true;
   }
 
-  const oldLapNumber = Math.max(0, Math.floor(previousDistance / track.length));
-  const newLapNumber = Math.max(0, Math.floor(nextDistance / track.length));
-  if (newLapNumber > oldLapNumber && !motion.finished) {
-    motion.lapsCompleted = Math.min(track.lapCount, motion.lapsCompleted + (newLapNumber - oldLapNumber));
-    if (motion.lapTimeSeconds > 0) {
-      motion.bestLapTimeSeconds =
-        motion.bestLapTimeSeconds === null
-          ? motion.lapTimeSeconds
-          : Math.min(motion.bestLapTimeSeconds, motion.lapTimeSeconds);
+  const movingForward = !motion.reverse && nextDistance > previousDistance;
+  const previousLapStart = Math.floor(previousDistance / track.length) * track.length;
+  if (movingForward && allowGateCrossings && !motion.finished) {
+    const expectedCheckpoint = track.checkpoints[motion.checkpointIndex];
+    if (expectedCheckpoint) {
+      const checkpointDistance = previousLapStart + expectedCheckpoint.distance;
+      if (
+        previousDistance < checkpointDistance &&
+        nextDistance >= checkpointDistance &&
+        Math.abs(motion.lateralOffset) <= track.roadWidth / 2
+      ) {
+        motion.checkpointIndex += 1;
+      }
     }
-    motion.lapTimeSeconds = 0;
-    motion.checkpointIndex = 0;
-    motion.lapPulseSeconds = 2.2;
-    motion.finished = motion.lapsCompleted >= track.lapCount;
+
+    const nextStartLine =
+      (Math.floor(previousDistance / track.length) + 1) * track.length;
+    if (previousDistance < nextStartLine && nextDistance >= nextStartLine) {
+      if (!motion.startLineCrossed) {
+        motion.startLineCrossed = true;
+      } else {
+        const lapIsValid = motion.checkpointIndex >= track.checkpoints.length;
+        if (lapIsValid) {
+          motion.lapsCompleted = Math.min(track.lapCount, motion.lapsCompleted + 1);
+          if (motion.lapTimeSeconds > 0) {
+            motion.bestLapTimeSeconds =
+              motion.bestLapTimeSeconds === null
+                ? motion.lapTimeSeconds
+                : Math.min(motion.bestLapTimeSeconds, motion.lapTimeSeconds);
+          }
+          motion.lapPulseSeconds = 2.2;
+        }
+        motion.lapTimeSeconds = 0;
+        motion.checkpointIndex = 0;
+        motion.finished = lapIsValid && motion.lapsCompleted >= track.lapCount;
+      }
+    }
   }
 
   motion.distanceAlongTrack = nextDistance;
@@ -276,8 +421,19 @@ export function stepVehicleMotion(
   track?: SplineTrack,
   weatherCondition: WeatherCondition = "clear",
 ): void {
+  if (!Number.isFinite(deltaSeconds)) {
+    resetToSafeMotionState(motion, track);
+    return;
+  }
+  if (!hasOnlyFiniteMotionNumbers(motion)) {
+    resetToSafeMotionState(motion, track);
+  }
   const delta = clamp(deltaSeconds, 0, 1 / 30);
   if (delta === 0) return;
+  motion.nitroCharge = clamp(motion.nitroCharge, 0, 1);
+  motion.damage = clamp(motion.damage, 0, 100);
+  motion.height = Math.max(0, motion.height);
+  if (motion.height === 0 && motion.verticalSpeed < 0) motion.verticalSpeed = 0;
 
   const previousZ = motion.z;
   const previousTrackDistance = motion.distanceAlongTrack;
@@ -539,16 +695,23 @@ export function stepVehicleMotion(
 
     if (nextOffset < -roadLimit || nextOffset > roadLimit) {
       const side = Math.sign(nextOffset);
-      if (motion.collisionCooldown === 0) {
+      if (motion.barrierSide !== side && motion.collisionCooldown === 0) {
         resolveVehicleCollision(motion, {
-          impactSpeedMps: Math.abs(acrossTrackSpeed) + Math.abs(forwardX) * 0.55,
+          impactSpeedMps: Math.abs(acrossTrackSpeed) * 0.7,
           lateralImpulse: -side * Math.max(1.5, Math.abs(acrossTrackSpeed) * 0.75),
         });
       }
+      motion.barrierSide = side as -1 | 1;
       motion.lateralOffset = clamp(nextOffset, -roadLimit, roadLimit);
       motion.lateralSpeedMps *= -0.22;
     } else {
       motion.lateralOffset = nextOffset;
+      if (
+        motion.barrierSide !== 0 &&
+        Math.abs(nextOffset) < roadLimit - 0.3
+      ) {
+        motion.barrierSide = 0;
+      }
     }
 
     const nextDistance = motion.finished
@@ -560,7 +723,14 @@ export function stepVehicleMotion(
           normalNextDistance,
           motion.lateralOffset,
         );
-    updateTrackRace(motion, track, previousTrackDistance, nextDistance, delta);
+    updateTrackRace(
+      motion,
+      track,
+      previousTrackDistance,
+      nextDistance,
+      delta,
+      nextDistance <= normalNextDistance + 0.01,
+    );
     const point = sampleTrackAtDistance(track, nextDistance);
     motion.x = point.x + point.normalX * motion.lateralOffset;
     motion.z = point.z + point.normalZ * motion.lateralOffset;
@@ -577,6 +747,7 @@ export function stepVehicleMotion(
       track.length,
     );
     motion.surface = getTrackSurfaceAtDistance(track, nextDistance);
+    recoverIfStuck(motion, track, delta);
   } else {
     motion.trackElevation = 0;
     motion.trackPitchRadians = 0;
@@ -599,6 +770,8 @@ export function stepVehicleMotion(
       motion.x = nextX;
     }
     motion.z = nextZ;
+    motion.barrierSide = 0;
+    motion.stuckSeconds = 0;
     applyRampAndAirborneMotion(
       motion,
       previousZ,
@@ -611,4 +784,7 @@ export function stepVehicleMotion(
     motion.surface = getTestTrackSurface(motion.z);
   }
   motion.rpm = calculateEngineRpm(motion.speedMps, motion.gear);
+  if (!hasOnlyFiniteMotionNumbers(motion)) {
+    resetToSafeMotionState(motion, track);
+  }
 }

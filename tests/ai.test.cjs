@@ -65,6 +65,26 @@ test("the seven AI cars and player occupy a matching four-row starting grid", ()
   assert.ok(Math.abs(player.distanceAlongTrack - field.racers.at(-1).distance) < 1);
 });
 
+test("the player fills the next two-wide grid slot for every race size", () => {
+  for (const racerCount of [0, 1, 2, 3, 5, 7]) {
+    const field = createRaceField(AI_RACERS, { racerCount, trafficCount: 0 });
+    const player = createInitialTrackMotion({}, ISTANBUL_BOGAZ_GECESI, racerCount);
+    const row = Math.floor(racerCount / 2);
+    const side = racerCount % 2 === 0 ? -1 : 1;
+
+    assert.equal(player.distanceAlongTrack, -RACE_GRID_ROW_SPACING_M * (row + 1));
+    assert.equal(player.lateralOffset, side * RACE_GRID_COLUMN_OFFSET_M);
+    assert.equal(getPlayerRacePosition(player, field), racerCount + 1);
+    field.racers.forEach((racer, index) => {
+      assert.equal(racer.distance, -RACE_GRID_ROW_SPACING_M * (Math.floor(index / 2) + 1));
+      assert.equal(
+        racer.lateralOffset,
+        (index % 2 === 0 ? -1 : 1) * RACE_GRID_COLUMN_OFFSET_M,
+      );
+    });
+  }
+});
+
 test("aggressive racers move out of lane to pass a slower car", () => {
   const field = createRaceField(AI_RACERS, { racerCount: 2, trafficCount: 0 });
   const aggressive = field.racers[0];
@@ -154,6 +174,71 @@ test("HUD race gap identifies the car ahead or the player's lead", () => {
   const lead = getPlayerRaceGap(player, field);
   assert.equal(lead?.kind, "lead-over");
   assert.equal(lead?.racerName, firstRacer.name);
+});
+
+test("standings use lap, checkpoint, and track progress with position hysteresis", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const field = createRaceField(AI_RACERS, { racerCount: 1, trafficCount: 0 });
+  const player = createVehicleMotion();
+  const racer = field.racers[0];
+  assert.ok(racer);
+  field.trackLength = track.length;
+  field.checkpointDistances = track.checkpoints.map(({ distance }) => distance);
+
+  player.startLineCrossed = true;
+  player.lapsCompleted = 1;
+  player.checkpointIndex = 1;
+  player.distanceAlongTrack = track.length + track.checkpoints[0].distance + 10;
+  racer.distance = player.distanceAlongTrack + 1;
+  assert.equal(getPlayerRacePosition(player, field), 2);
+
+  racer.distance = player.distanceAlongTrack - 4;
+  assert.equal(getPlayerRacePosition(player, field), 1);
+
+  racer.distance = player.distanceAlongTrack + 1;
+  assert.equal(getPlayerRacePosition(player, field), 1);
+  racer.distance = player.distanceAlongTrack + 4;
+  assert.equal(getPlayerRacePosition(player, field), 2);
+});
+
+test("invalid participant positions never produce invalid standings or gaps", () => {
+  const field = createRaceField(AI_RACERS, { racerCount: 1, trafficCount: 0 });
+  const player = createVehicleMotion();
+  const racer = field.racers[0];
+  assert.ok(racer);
+  player.distanceAlongTrack = Number.NaN;
+  racer.distance = Number.POSITIVE_INFINITY;
+
+  const position = getPlayerRacePosition(player, field);
+  const gap = getPlayerRaceGap(player, field);
+  assert.ok(Number.isInteger(position) && position >= 1 && position <= 2);
+  assert.equal(gap, null);
+});
+
+test("race-gap estimates use opponent speed and change smoothly", () => {
+  const field = createRaceField(AI_RACERS, { racerCount: 1, trafficCount: 0 });
+  const player = createVehicleMotion();
+  const controls = createDriveControls();
+  const racer = field.racers[0];
+  assert.ok(racer);
+  field.trackLength = ISTANBUL_BOGAZ_GECESI.length;
+  field.checkpointDistances = ISTANBUL_BOGAZ_GECESI.checkpoints.map(({ distance }) => distance);
+  player.startLineCrossed = true;
+  player.distanceAlongTrack = 100;
+  player.speedMps = 20;
+  racer.distance = 112;
+  racer.speedMps = 20;
+
+  stepRaceField(field, ISTANBUL_BOGAZ_GECESI, player, 1 / 60, controls);
+  const firstGap = getPlayerRaceGap(player, field);
+  assert.ok(firstGap);
+  assert.ok(Math.abs(firstGap.seconds - 0.6) < 0.1);
+
+  racer.distance = 120;
+  stepRaceField(field, ISTANBUL_BOGAZ_GECESI, player, 1 / 60, controls);
+  const secondGap = getPlayerRaceGap(player, field);
+  assert.ok(secondGap);
+  assert.ok(Math.abs(secondGap.seconds - firstGap.seconds) < 0.1);
 });
 
 test("a close traffic pass sets one near-miss boost", () => {

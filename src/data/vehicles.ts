@@ -62,7 +62,7 @@ export const VEHICLES = [
     unlockStars: 0,
     priceGold: 0,
     maxSpeedMps: 62,
-    accelerationMultiplier: 1,
+    accelerationMultiplier: 1.15,
     brakingMultiplier: 1,
     gripMultiplier: 1,
     frontTireGripMultiplier: 1.02,

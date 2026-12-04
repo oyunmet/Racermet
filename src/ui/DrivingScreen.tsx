@@ -239,6 +239,7 @@ export function DrivingScreen() {
     () => getCareerBoss(careerEvent?.bossId ?? undefined),
     [careerEvent?.bossId],
   );
+  const aiRacerCount = careerBoss ? 1 : raceMode.racerCount;
   const raceEvent = useMemo(
     () => routeParams.eventId ? getProgressEventByPeriodId(routeParams.eventId) : null,
     [routeParams.eventId],
@@ -278,7 +279,9 @@ export function DrivingScreen() {
   );
   const dynamicWeatherEnabled = routeParams.dynamicWeather !== "false";
   const photoTargetRef = useRef<ComponentRef<typeof View> | null>(null);
-  const motionRef = useRef<VehicleMotionState>(createInitialTrackMotion(vehicle, raceTrack));
+  const motionRef = useRef<VehicleMotionState>(
+    createInitialTrackMotion(vehicle, raceTrack, aiRacerCount),
+  );
   const tuningRef = useRef<VehicleTuning>(vehicle);
   const controlsRef = useRef<DriveControls>(createDriveControls());
   const driveInputRef = useRef(createDriveInputState());
@@ -536,7 +539,7 @@ export function DrivingScreen() {
           progress.upgradesByVehicleId[vehicle.id] ?? {},
         );
         tuningRef.current = tuning;
-        motionRef.current = createInitialTrackMotion(tuning, raceTrack);
+        motionRef.current = createInitialTrackMotion(tuning, raceTrack, aiRacerCount);
         setGarageTuningReady(true);
       })
       .catch((error: unknown) => {
@@ -551,7 +554,7 @@ export function DrivingScreen() {
     return () => {
       active = false;
     };
-  }, [raceTrack, vehicle]);
+  }, [aiRacerCount, raceTrack, vehicle]);
 
   useEffect(() => {
     if (raceMode.id !== "time-trial") {
@@ -609,6 +612,7 @@ export function DrivingScreen() {
         return;
       }
       motionRef.current.raceStarted = true;
+      controlsActiveRef.current = true;
       setCountdownValue(null);
       setRacePhase("racing");
     }, countdownValue === 0 ? 700 : 1000);
@@ -899,12 +903,18 @@ export function DrivingScreen() {
 
   const startCountdown = () => {
     if (!garageTuningReady || garageTuningError) return;
+    controlsActiveRef.current = false;
+    clearDriveInput();
     audioEngineRef.current?.startRace();
     audioEngineRef.current?.setPhase("countdown", 3);
     setPhotoVisible(false);
     setAudioPanelVisible(false);
     photoReturnToRaceRef.current = false;
-    motionRef.current = createInitialTrackMotion(tuningRef.current, raceTrack);
+    motionRef.current = createInitialTrackMotion(
+      tuningRef.current,
+      raceTrack,
+      aiRacerCount,
+    );
     controlsRef.current = createDriveControls();
     resetDriveInput(driveInputRef.current);
     raceFieldRef.current = createModeRaceField(
@@ -949,8 +959,15 @@ export function DrivingScreen() {
     startCountdown();
   };
 
-  const pauseRace = () => setRacePhase("paused");
-  const resumeRace = () => setRacePhase("racing");
+  const pauseRace = () => {
+    controlsActiveRef.current = false;
+    clearDriveInput();
+    setRacePhase("paused");
+  };
+  const resumeRace = () => {
+    controlsActiveRef.current = true;
+    setRacePhase("racing");
+  };
   const nextCamera = () => {
     setCameraIndex((current) => (current + 1) % CAMERA_OPTIONS.length);
   };

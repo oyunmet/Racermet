@@ -2275,8 +2275,11 @@ function RaceCar({
       heading = motion.heading;
       speed = motion.speedMps;
       y += motion.trackElevation;
-      pitch = motion.trackPitchRadians + motion.bodyPitch +
-        (motion.airborne ? motion.verticalSpeed * 0.012 : 0);
+      pitch =
+        motion.trackPitchRadians +
+        (motion.airborne
+          ? motion.bodyPitch + motion.verticalSpeed * 0.012
+          : 0);
       const steer = getSteeringAngle(
         motion.speedMps,
         motion.steeringInput,
@@ -2286,9 +2289,10 @@ function RaceCar({
           wheel.rotation.y = steer;
         }
       }
-      y += motion.height + motion.suspensionOffset;
-      car.current.rotation.z = -motion.steeringInput * 0.04 + motion.bodyRoll;
-      car.current.rotation.x = motion.bodyPitch + (motion.airborne ? motion.verticalSpeed * 0.012 : 0);
+      y += motion.height;
+      car.current.rotation.z = motion.airborne
+        ? -motion.steeringInput * 0.04 + motion.bodyRoll
+        : 0;
       if (nitroEffect.current) {
         nitroEffect.current.visible = motion.nitroActive;
         if (motion.nitroActive) {

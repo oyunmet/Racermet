@@ -61,7 +61,10 @@ export type VehicleMotionState = {
   checkpointIndex: number;
   lapPulseSeconds: number;
   raceStarted: boolean;
+  startLineCrossed: boolean;
   finished: boolean;
+  stuckSeconds: number;
+  barrierSide: -1 | 0 | 1;
   tuning: VehicleTuning;
 };
 
@@ -107,6 +110,7 @@ export function getVehicleVelocityVector(motion: VehicleMotionState): VehiclePla
 }
 
 export function clamp(value: number, min: number, max: number): number {
+  if (Number.isNaN(value)) return min;
   return Math.min(max, Math.max(min, value));
 }
 
@@ -169,7 +173,10 @@ export function createVehicleMotion(
     checkpointIndex: 0,
     lapPulseSeconds: 0,
     raceStarted: false,
+    startLineCrossed: false,
     finished: false,
+    stuckSeconds: 0,
+    barrierSide: 0,
     tuning: { ...DEFAULT_VEHICLE_TUNING, ...tuning },
   };
 }
