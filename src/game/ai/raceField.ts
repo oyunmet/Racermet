@@ -431,6 +431,29 @@ export function stepRaceField(
       }
     }
 
+    const playerClosingGap = racer.distance - player.distanceAlongTrack;
+    const playerIsClosing =
+      playerClosingGap > -8 &&
+      playerClosingGap < 24 &&
+      player.speedMps > racer.speedMps + 1.5 &&
+      Math.abs(player.lateralOffset - racer.lateralOffset) < 3.4;
+    if (playerIsClosing) {
+      const playerSide =
+        Math.sign(player.lateralOffset) || -racer.preferredLane;
+      const yieldOffsets = [playerSide * roadLimit, -playerSide * roadLimit];
+      const clearYieldOffset = yieldOffsets.find((offset) =>
+        obstacles.every(
+          (obstacle) =>
+            obstacle.id === racer.id ||
+            Math.abs(obstacle.distance - racer.distance) >= 8 ||
+            Math.abs(obstacle.lateralOffset - offset) >= 2.3,
+        ),
+      );
+      if (clearYieldOffset !== undefined) {
+        targetOffset = clearYieldOffset;
+      }
+    }
+
     const mistakeSignal = Math.sin(field.elapsedSeconds * 0.71 + racer.maxSpeedMps * 0.19);
     const mistakeThreshold = 1 - racer.errorRate * 0.16;
     if (mistakeSignal > mistakeThreshold) {
@@ -532,7 +555,14 @@ function resolvePlayerContacts(
   for (const other of obstacles) {
     const longitudinalGap = Math.abs(other.distance - player.distanceAlongTrack);
     const lateralGap = Math.abs(other.lateralOffset - player.lateralOffset);
-    if (longitudinalGap >= 3.8 || lateralGap >= 1.9 || player.collisionCooldown > 0) continue;
+    if (
+      longitudinalGap >= 3.8 ||
+      lateralGap >= 1.9 ||
+      player.collisionCooldown > 0 ||
+      other.collisionCooldownSeconds > 0
+    ) {
+      continue;
+    }
 
     if (controls) {
       controls.slipstream = 0;
@@ -548,8 +578,12 @@ function resolvePlayerContacts(
       other.skidStrength = Math.max(other.skidStrength ?? 0, 0.72);
     }
     if ("finished" in other) {
+      const separationDirection =
+        Math.sign(other.lateralOffset - player.lateralOffset) ||
+        Math.sign(player.lateralOffset) ||
+        1;
       other.lateralOffset = clamp(
-        other.lateralOffset + Math.sign(other.lateralOffset - player.lateralOffset || 1) * 1.1,
+        other.lateralOffset + separationDirection * 1.6,
         -(track.roadWidth / 2 - 1.5),
         track.roadWidth / 2 - 1.5,
       );

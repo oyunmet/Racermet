@@ -3,7 +3,7 @@ import { createVehicleMotion } from "../vehicleMotion";
 import type { SplineTrack } from "./splineTrack";
 import { sampleTrackAtDistance } from "./splineTrack";
 
-export const RACE_GRID_ROW_SPACING_M = 8;
+export const RACE_GRID_ROW_SPACING_M = 10;
 export const RACE_GRID_COLUMN_OFFSET_M = 2.4;
 export const PLAYER_GRID_DISTANCE_M = -RACE_GRID_ROW_SPACING_M * 4;
 export const PLAYER_GRID_LATERAL_OFFSET_M = RACE_GRID_COLUMN_OFFSET_M;

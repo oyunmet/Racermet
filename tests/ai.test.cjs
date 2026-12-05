@@ -10,7 +10,10 @@ const {
   stepRaceField,
 } = require("../src/game/ai/raceField.ts");
 const { createDriveControls, createVehicleMotion } = require("../src/game/vehicleMotion.ts");
+const { stepVehicleMotion } = require("../src/game/physics/arcadePhysics.ts");
 const { AI_RACERS } = require("../src/data/aiRacers.ts");
+const { VEHICLES } = require("../src/data/vehicles.ts");
+const { getRaceMode } = require("../src/data/raceModes.ts");
 const {
   PLAYER_GRID_DISTANCE_M,
   PLAYER_GRID_LATERAL_OFFSET_M,
@@ -83,6 +86,29 @@ test("the player fills the next two-wide grid slot for every race size", () => {
       );
     });
   }
+});
+
+test("classic Istanbul race lets the starter Tulpar reach sixth gear without a launch pileup", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const mode = getRaceMode("classic");
+  const player = createInitialTrackMotion(VEHICLES[0], track, mode.racerCount);
+  const field = createRaceField(AI_RACERS, {
+    racerCount: mode.racerCount,
+    trafficCount: mode.trafficCount,
+  });
+  const controls = createDriveControls();
+  controls.throttle = true;
+
+  for (let index = 0; index < 10 * 60; index += 1) {
+    stepVehicleMotion(player, controls, 1 / 60, track);
+    stepRaceField(field, track, player, 1 / 60, controls);
+  }
+
+  assert.ok(player.speedMps * 3.6 >= 150, `${(player.speedMps * 3.6).toFixed(1)} km/h`);
+  assert.equal(player.gear, 6);
+  assert.ok(player.damage < 10, `${player.damage.toFixed(1)}% damage`);
+  assert.equal(field.racers.length, mode.racerCount);
+  assert.ok(field.racers.every((racer) => racer.speedMps > 0));
 });
 
 test("aggressive racers move out of lane to pass a slower car", () => {
