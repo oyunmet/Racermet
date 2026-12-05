@@ -2251,9 +2251,12 @@ function RaceCar({
   const nitroEffect = useRef<THREE.Group>(null);
   const nitroClock = useRef(0);
   const wheels = useMemo(() => {
-    const nodes: THREE.Object3D[] = [];
+    const nodes: { object: THREE.Object3D; isFront: boolean }[] = [];
     model.traverse((object) => {
-      if (object.name.startsWith("Wheel_")) nodes.push(object);
+      if (object.name.startsWith("Wheel_")) {
+        const nameLower = object.name.toLowerCase();
+        nodes.push({ object, isFront: nameLower.includes("front") });
+      }
     });
     return nodes;
   }, [model]);
@@ -2304,8 +2307,8 @@ function RaceCar({
         motion.steeringInput,
       );
       for (const wheel of wheels) {
-        if (wheel.name.toLowerCase().includes("front")) {
-          wheel.rotation.y = steer;
+        if (wheel.isFront) {
+          wheel.object.rotation.y = steer;
         }
       }
       y += motion.height;
@@ -2368,7 +2371,7 @@ function RaceCar({
     const wheelDirection =
       source === "player" && props.motionRef.current.reverse ? -1 : 1;
     for (const wheel of wheels) {
-      wheel.rotation.x -= (speed * wheelDirection * delta) / 0.34;
+      wheel.object.rotation.x -= (speed * wheelDirection * delta) / 0.34;
     }
   });
   return (
@@ -2649,7 +2652,10 @@ function FollowCamera(props: DriveSceneProps) {
   const desired = useMemo(() => new THREE.Vector3(), []);
   const target = useMemo(() => new THREE.Vector3(), []);
   const desiredTarget = useMemo(() => new THREE.Vector3(), []);
+  const shakeOffset = useMemo(() => new THREE.Vector3(), []);
   const initialized = useRef(false);
+  const shakeElapsed = useRef(0);
+  const shakeIntensity = useRef(0);
   useFrame((_, delta) => {
     const motion = props.motionRef.current;
     const { x, z, heading } = motion;
@@ -2687,6 +2693,30 @@ function FollowCamera(props: DriveSceneProps) {
       motion.trackElevation + 0.72 + props.photoCamera.height,
       z + forward.z * lookDistance + right.z * props.photoCamera.side,
     );
+
+    // Kamera sarsıntısı: çarpışma ve yüksek hızda
+    if (motion.collisionCooldown > 0 || (motion.speedMps > 40 && motion.drifting)) {
+      shakeElapsed.current = 0;
+      shakeIntensity.current = Math.max(
+        shakeIntensity.current,
+        motion.collisionCooldown > 0 ? 0.15 : 0.06,
+      );
+    }
+    if (shakeIntensity.current > 0.005) {
+      shakeElapsed.current += delta;
+      const decay = Math.exp(-shakeElapsed.current * 8);
+      const shake = shakeIntensity.current * decay;
+      shakeOffset.set(
+        (Math.sin(shakeElapsed.current * 45) * shake) / 2,
+        (Math.cos(shakeElapsed.current * 33) * shake) / 3,
+        (Math.sin(shakeElapsed.current * 57) * shake) / 4,
+      );
+      shakeIntensity.current = shake;
+    } else {
+      shakeOffset.set(0, 0, 0);
+      shakeIntensity.current = 0;
+    }
+
     if (!initialized.current) {
       target.copy(desiredTarget);
       camera.position.copy(desired);
@@ -2695,6 +2725,7 @@ function FollowCamera(props: DriveSceneProps) {
       target.lerp(desiredTarget, 1 - Math.exp(-delta * 8));
       camera.position.lerp(desired, 1 - Math.exp(-delta * 6));
     }
+    camera.position.add(shakeOffset);
     if (camera instanceof THREE.PerspectiveCamera) {
       const racingFov = portrait ? 76 : 68;
       camera.fov = THREE.MathUtils.clamp(
@@ -2806,12 +2837,16 @@ const SKY_FRAGMENT_SHADER = `
   uniform vec3 uZenith;
   uniform vec3 uHorizon;
   uniform vec3 uHaze;
+  uniform float uNight;
+  uniform vec3 uNightColor;
   void main() {
     float height = clamp(vSkyDirection.y, -0.2, 1.0);
     float skyBlend = smoothstep(-0.12, 0.88, height);
     float horizonGlow = exp(-pow((height - 0.02) * 5.2, 2.0));
     vec3 sky = mix(uHorizon, uZenith, skyBlend);
     sky = mix(sky, uHaze, horizonGlow * 0.42);
+    vec3 nightSky = mix(uHorizon, uNightColor, skyBlend);
+    sky = mix(sky, nightSky, uNight);
     gl_FragColor = vec4(sky, 1.0);
     #include <colorspace_fragment>
   }
@@ -2829,10 +2864,14 @@ function SkyDome({ props }: { props: DriveSceneProps }) {
     const haze = getWeather(props.conditions.weather).fogDensity > 0.35
       ? new THREE.Color(getWeather(props.conditions.weather).skyTint)
       : horizon.clone();
+    const night = props.conditions.timeOfDay === "night" ? 1 : 0;
+    const nightColor = new THREE.Color("#081321");
     return {
       uZenith: { value: zenith },
       uHorizon: { value: horizon },
       uHaze: { value: haze },
+      uNight: { value: night },
+      uNightColor: { value: nightColor },
     };
   }, [
     props.conditions.timeOfDay,

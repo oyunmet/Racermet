@@ -615,3 +615,44 @@ export function getTrackSurfaceAtDistance(track: SplineTrack, distance: number):
 export function getTrackBarrierLimit(track: SplineTrack): number {
   return track.roadWidth / 2 - 1.1;
 }
+
+export function getTrackRunoffLimit(track: SplineTrack): number {
+  return track.roadWidth / 2 + 3.5;
+}
+
+export function getTrackCenterlinePoint(track: SplineTrack, distance: number): TrackPoint {
+  return sampleTrackAtDistance(track, distance);
+}
+
+export function getTrackSampleCount(track: SplineTrack): number {
+  return track.samples.length;
+}
+
+export function getTrackTotalLength(track: SplineTrack): number {
+  return track.length;
+}
+
+export function isPointOnTrack(
+  track: SplineTrack,
+  x: number,
+  z: number,
+  lateralOffset: number,
+): boolean {
+  let best: TrackPoint | undefined = undefined;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const point of track.samples) {
+    const dx = point.x - x;
+    const dz = point.z - z;
+    const dist = dx * dx + dz * dz;
+    if (dist < bestDistance) {
+      bestDistance = dist;
+      best = point;
+    }
+  }
+  if (!best) return false;
+  const nearest = sampleTrackAtDistance(track, best.distance);
+  const acrossTrack =
+    (x - nearest.x) * nearest.normalX + (z - nearest.z) * nearest.normalZ;
+
+  return Math.abs(acrossTrack) <= track.roadWidth / 2 + lateralOffset;
+}

@@ -1,3 +1,15 @@
+/**
+ * TULPAR — AŞAMA 1: Araç hareket modeli ve yön sözleşmesi
+ *
+ * Yön sözleşmesi (kritik):
+ *   - heading: dünya -Z ekseninden +X yönüne ölçülür, rif açısı.
+ *   - getVehicleForwardVector(heading) = (sin(heading), -cos(heading))
+ *   - Araç mesh'leri yerel -Z'e bakar; sarmalayıcı yaw = -heading.
+ *
+ * Bu sözleşme fizik, pist, kamera ve AI arasında paylaşılır. Bunu bozmamak
+ * çok önemlidir: yoksa araç geri gider veya kamera ters yöne bakar.
+ */
+
 import { VEHICLE_PHYSICS, type SurfaceType } from "../constants/vehiclePhysics";
 import type { DriveInputFrame } from "./input";
 
@@ -84,21 +96,30 @@ export const ROAD_HALF_WIDTH = VEHICLE_PHYSICS.roadHalfWidthM;
 export const RAMP_Z_POSITIONS = VEHICLE_PHYSICS.rampZPositions;
 
 /**
- * Heading is measured from world -Z toward world +X, matching track tangents.
- * Vehicle meshes point along local -Z, so their wrapper yaw uses the opposite sign.
+ * Dünya ileri vektörü. heading 0 ise -Z'ye bakar.
  */
 export function getVehicleForwardVector(heading: number): VehiclePlanarVector {
   return { x: Math.sin(heading), z: -Math.cos(heading) };
 }
 
+/**
+ * Dünya sağ vektörü.
+ */
 export function getVehicleRightVector(heading: number): VehiclePlanarVector {
   return { x: Math.cos(heading), z: Math.sin(heading) };
 }
 
+/**
+ * Mesh sarmalayıcısı için Y ekseni dönüş değeri.
+ * Model burnu yerel -Z'e bakar, bu yüzden wrapping yaw = -heading.
+ */
 export function getVehicleModelYaw(heading: number): number {
   return -heading;
 }
 
+/**
+ * Toplam hız vektörü (ileri + yan).
+ */
 export function getVehicleVelocityVector(motion: VehicleMotionState): VehiclePlanarVector {
   const forward = getVehicleForwardVector(motion.heading);
   const right = getVehicleRightVector(motion.heading);
@@ -114,7 +135,7 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-const DEFAULT_VEHICLE_TUNING: VehicleTuning = {
+export const DEFAULT_VEHICLE_TUNING: VehicleTuning = {
   maxSpeedMps: VEHICLE_PHYSICS.maxSpeedMps,
   accelerationMultiplier: 1,
   brakingMultiplier: 1,
@@ -197,6 +218,9 @@ export function getSteeringInput(controls: DriveControls): number {
   return clamp(controls.steer, -1, 1);
 }
 
+/**
+ * Hıza bağlı direksiyon açısı. Yavaşta daha aç, hızlı alike daha dar.
+ */
 export function getSteeringAngle(speedMps: number, steeringInput: number): number {
   const speedAdjustedAngle = 0.46 / (1 + Math.abs(speedMps) * 0.14);
   return clamp(steeringInput, -1, 1) * speedAdjustedAngle;

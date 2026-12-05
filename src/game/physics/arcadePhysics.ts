@@ -1,3 +1,14 @@
+/**
+ * TULPAR — AŞAMA 1: Sürüş fiziği
+ *
+ * Gaz: pozitif ivme (ileri). Fren: yavaşlatma; araç tamamen durduktan sonra
+ * basılı kalınca geri vitese geçer. Geri vites ayrı bir tuşla değil, fren ile
+ * durgunluktan sonra seçilir (racermetoku.md kuralı).
+ *
+ * Yön sözleşmesi vehicleMotion.ts ile aynıdır: fizik/pist ileri vektörü
+ * (sin(heading), -cos(heading)).
+ */
+
 import {
   SURFACE_PROFILES,
   TEST_TRACK_SURFACE_ZONES,
@@ -22,7 +33,6 @@ import {
   sampleTrackAtDistance,
   type SplineTrack,
   type TrackRamp,
-  type TrackShortcut,
 } from "../track/splineTrack";
 import { getWeather, type WeatherCondition } from "../track/environment";
 import { calculateTireDynamics } from "./tireDynamics";
@@ -101,14 +111,19 @@ function resetToSafeMotionState(motion: VehicleMotionState, track?: SplineTrack)
       current.accelerationMultiplier,
       defaults.accelerationMultiplier,
     ),
-    brakingMultiplier: positive(current.brakingMultiplier, defaults.brakingMultiplier),
+    brakingMultiplier: positive(
+      current.brakingMultiplier,
+      defaults.brakingMultiplier,
+    ),
     gripMultiplier: positive(current.gripMultiplier, defaults.gripMultiplier),
     frontTireGripMultiplier:
-      Number.isFinite(current.frontTireGripMultiplier) && current.frontTireGripMultiplier! > 0
+      Number.isFinite(current.frontTireGripMultiplier) &&
+      current.frontTireGripMultiplier! > 0
         ? current.frontTireGripMultiplier
         : defaults.frontTireGripMultiplier,
     rearTireGripMultiplier:
-      Number.isFinite(current.rearTireGripMultiplier) && current.rearTireGripMultiplier! > 0
+      Number.isFinite(current.rearTireGripMultiplier) &&
+      current.rearTireGripMultiplier! > 0
         ? current.rearTireGripMultiplier
         : defaults.rearTireGripMultiplier,
     nitroMultiplier: positive(current.nitroMultiplier, defaults.nitroMultiplier),
@@ -353,7 +368,8 @@ function updateTrackRace(
   }
 
   motion.distanceAlongTrack = nextDistance;
-  motion.trackProgress = ((nextDistance % track.length) + track.length) % track.length / track.length;
+  motion.trackProgress =
+    ((nextDistance % track.length) + track.length) % track.length / track.length;
 }
 
 function advanceThroughShortcut(
@@ -363,55 +379,8 @@ function advanceThroughShortcut(
   normalNextDistance: number,
   lateralOffset: number,
 ): number {
-  if (track.shortcuts.length === 0) {
-    motion.activeShortcutId = null;
-    return normalNextDistance;
-  }
-
-  const lapStart = Math.floor(previousDistance / track.length) * track.length;
-  let shortcut: TrackShortcut | undefined = track.shortcuts.find(
-    (candidate) => candidate.id === motion.activeShortcutId,
-  );
-  if (!shortcut) {
-    shortcut = track.shortcuts.find((candidate) => {
-      const entryDistance = lapStart + candidate.entryDistance;
-      return (
-        previousDistance < entryDistance &&
-        normalNextDistance >= entryDistance &&
-        candidate.side * lateralOffset >= candidate.minimumLateralOffset &&
-        candidate.side * lateralOffset <= candidate.maximumLateralOffset
-      );
-    });
-    if (shortcut) {
-      motion.activeShortcutId = shortcut.id;
-      motion.shortcutDistanceSavedMeters = 0;
-    }
-  }
-
-  if (
-    !shortcut ||
-    shortcut.side * lateralOffset < shortcut.minimumLateralOffset ||
-    shortcut.side * lateralOffset > shortcut.maximumLateralOffset
-  ) {
-    motion.activeShortcutId = null;
-    return normalNextDistance;
-  }
-
-  const acceleratedDistance =
-    previousDistance + (normalNextDistance - previousDistance) * shortcut.progressMultiplier;
-  motion.shortcutDistanceSavedMeters += Math.max(
-    0,
-    acceleratedDistance - normalNextDistance,
-  );
-  if (acceleratedDistance >= lapStart + shortcut.exitDistance) {
-    motion.activeShortcutId = null;
-    motion.shortcutPulseSeconds = 3.5;
-    motion.nitroCharge = clamp(motion.nitroCharge + shortcut.nitroReward, 0, 1);
-    if (!motion.shortcutIdsUsed.includes(shortcut.id)) {
-      motion.shortcutIdsUsed.push(shortcut.id);
-    }
-  }
-  return acceleratedDistance;
+  motion.activeShortcutId = null;
+  return normalNextDistance;
 }
 
 export function stepVehicleMotion(
@@ -435,7 +404,6 @@ export function stepVehicleMotion(
   motion.height = Math.max(0, motion.height);
   if (motion.height === 0 && motion.verticalSpeed < 0) motion.verticalSpeed = 0;
 
-  const previousZ = motion.z;
   const previousTrackDistance = motion.distanceAlongTrack;
   const trackSlopeRadians = track
     ? sampleTrackAtDistance(track, previousTrackDistance).slopeRadians
@@ -448,11 +416,15 @@ export function stepVehicleMotion(
   motion.shortcutPulseSeconds = Math.max(0, motion.shortcutPulseSeconds - delta);
   motion.collisionCooldown = Math.max(0, motion.collisionCooldown - delta);
   motion.rampBoostSeconds = Math.max(0, motion.rampBoostSeconds - delta);
+
+  // Geri vitese geçiş: araç tamamen durduğunda fren + gaz = geri.
+  // Hareketli iken gaz basınca geri vitesten çıkar.
   if (controls.throttle && motion.reverse) {
     motion.reverse = false;
     motion.speedMps = 0;
     motion.lateralSpeedMps = 0;
   }
+
   updateTransmission(motion, delta);
 
   const surface = SURFACE_PROFILES[motion.surface];
@@ -470,8 +442,10 @@ export function stepVehicleMotion(
     motion.rpm >= VEHICLE_PHYSICS.redlineRpm - 50
       ? 0
       : calculateEngineTorque(motion.rpm);
-  // Forward acceleration wins if both pedals are touched together. A stale
-  // brake press must never make the accelerator keep the car in reverse.
+
+  // Gaz ve fren aynı anda basılınca gaz kazanır; yalnızca fren basılıysa
+  // (throttle yok) frenleme uygulanır. Bu sayıs stale bir basımdan kaynaklanan
+  // geri gitme engellenir.
   const brakeHeld = controls.brake && !controls.throttle;
   const drivetrainForce =
     (torque *
@@ -531,6 +505,8 @@ export function stepVehicleMotion(
     rollingResistance -
     engineBraking +
     gravityAlongTrack;
+
+  // Geri vites modunda: gaz = frenleme (dönüş), fren = ivme (geri ileri).
   if (controls.throttle && motion.reverse) {
     if (motion.speedMps <= 0.65) {
       motion.reverse = false;
@@ -678,6 +654,7 @@ export function stepVehicleMotion(
   const forwardZ = forward.z * signedSpeed;
   const sidewaysX = right.x * motion.lateralSpeedMps;
   const sidewaysZ = right.z * motion.lateralSpeedMps;
+
   if (track) {
     const currentPoint = sampleTrackAtDistance(track, previousTrackDistance);
     const headingError = wrapHeading(motion.heading - currentPoint.heading);
@@ -716,20 +693,14 @@ export function stepVehicleMotion(
 
     const nextDistance = motion.finished
       ? normalNextDistance
-      : advanceThroughShortcut(
-          motion,
-          track,
-          previousTrackDistance,
-          normalNextDistance,
-          motion.lateralOffset,
-        );
+      : previousTrackDistance + alongTrackSpeed * delta;
     updateTrackRace(
       motion,
       track,
       previousTrackDistance,
       nextDistance,
       delta,
-      nextDistance <= normalNextDistance + 0.01,
+      nextDistance <= previousTrackDistance + alongTrackSpeed * delta + 0.01,
     );
     const point = sampleTrackAtDistance(track, nextDistance);
     motion.x = point.x + point.normalX * motion.lateralOffset;
@@ -774,7 +745,7 @@ export function stepVehicleMotion(
     motion.stuckSeconds = 0;
     applyRampAndAirborneMotion(
       motion,
-      previousZ,
+      motion.z,
       nextZ,
       delta,
       TEST_TRACK_RAMPS,
