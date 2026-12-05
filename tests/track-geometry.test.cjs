@@ -15,6 +15,8 @@ const {
   createPitLaneMarkingGeometry,
   createTerrainHeightfieldGeometry,
   createTrackRunoffGeometry,
+  getCoastalSceneLevels,
+  COASTAL_WATER_CLEARANCE_M,
 } = require("../src/game/track/courseGeometry.ts");
 const {
   createBillboardAnchors,
@@ -34,6 +36,26 @@ test("the Istanbul course is a smooth, non-crossing 3 km loop", () => {
   assert.deepEqual(validation.selfIntersections, []);
   assert.ok(validation.minimumSeparation >= validation.requiredSeparation);
   assert.ok(validation.minimumTurnRadius >= 35);
+});
+
+test("coastal water stays below every section of the Istanbul road and starting grid", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const levels = getCoastalSceneLevels(track);
+
+  assert.ok(levels.terrainBaseElevation < levels.waterLevel);
+  assert.ok(
+    track.samples.every(
+      (point) =>
+        point.elevation - levels.waterLevel >= COASTAL_WATER_CLEARANCE_M - 1e-6,
+    ),
+  );
+  for (const distance of [-32, -24, -16, -8, 0]) {
+    const point = sampleTrackAtDistance(track, distance);
+    assert.ok(
+      point.elevation - levels.waterLevel >= COASTAL_WATER_CLEARANCE_M - 1e-6,
+      `grid position ${distance}m must remain above the water`,
+    );
+  }
 });
 
 test("the Istanbul course has long straights, an S-bend, and hairpin turns", () => {

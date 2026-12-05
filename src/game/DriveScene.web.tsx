@@ -14,6 +14,7 @@ import { sampleTrackAtDistance } from "./track/splineTrack";
 import {
   createPitLaneGeometry,
   createPitLaneMarkingGeometry,
+  getCoastalSceneLevels,
   createTerrainHeightfieldGeometry,
   createTrackRunoffGeometry,
   isPitLaneMergeDistance,
@@ -1024,8 +1025,10 @@ function RegionalScenery({
   region,
   conditions,
   quality,
+  seaLevel,
 }: Pick<DriveSceneProps, "track" | "region" | "conditions"> & {
   quality: GraphicsQualityTier;
+  seaLevel: number;
 }) {
   const items = useMemo(
     () => createScenery(track, region.theme, quality),
@@ -1061,11 +1064,11 @@ function RegionalScenery({
     <group>
       {region.hasWater && (
         <>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[waterPosition, -0.22, 30]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[waterPosition, seaLevel, 30]}>
             <planeGeometry args={[460, 1080]} />
             <meshPhysicalMaterial color={region.waterColor} metalness={0.36} roughness={0.23} clearcoat={0.85} clearcoatRoughness={0.2} />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[waterPosition + 52, -0.18, 30]} scale={[0.22, 0.8, 1]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[waterPosition + 52, seaLevel + 0.04, 30]} scale={[0.22, 0.8, 1]}>
             <planeGeometry args={[210, 1080]} />
             <meshBasicMaterial color={region.accentColor} transparent opacity={0.12} />
           </mesh>
@@ -1106,7 +1109,9 @@ function RegionalScenery({
           ))}
         </group>
       )}
-      {region.theme === "istanbul" && <BosphorusFerries waterPosition={waterPosition} />}
+      {region.theme === "istanbul" && (
+        <BosphorusFerries waterPosition={waterPosition} seaLevel={seaLevel} />
+      )}
       {region.theme === "cappadocia" && (
         <group>
           {[[-70, 92, "#C85240"], [52, 112, "#E7C455"], [126, 77, "#7796B1"], [-144, 124, "#BD7896"], [208, 103, "#E2E0D5"]].map(([x, y, color], index) => (
@@ -1127,7 +1132,13 @@ function RegionalScenery({
   );
 }
 
-function BosphorusFerries({ waterPosition }: { waterPosition: number }) {
+function BosphorusFerries({
+  waterPosition,
+  seaLevel,
+}: {
+  waterPosition: number;
+  seaLevel: number;
+}) {
   const ferries = useRef<Array<THREE.Group | null>>([]);
   useFrame((_, delta) => {
     ferries.current.forEach((ferry, index) => {
@@ -1140,7 +1151,7 @@ function BosphorusFerries({ waterPosition }: { waterPosition: number }) {
     });
   });
   return (
-    <group position={[waterPosition + 130, 0, 0]}>
+    <group position={[waterPosition + 130, seaLevel, 0]}>
       {[0, 1, 2].map((index) => (
         <group
           key={index}
@@ -1280,6 +1291,13 @@ function EventFlags({ props }: { props: DriveSceneProps }) {
 function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
   const { track, region, conditions } = props;
   const gl = useThree((state) => state.gl);
+  const coastalLevels = useMemo(() => getCoastalSceneLevels(track), [track]);
+  const terrainBaseElevation = region.hasWater
+    ? coastalLevels.terrainBaseElevation
+    : -14;
+  const groundPlaneElevation = region.hasWater
+    ? coastalLevels.groundPlaneElevation
+    : -14.1;
   const asphaltSource = useNonBlockingTexture("/textures/racing-asphalt.jpg");
   const terrainSource = useNonBlockingTexture("/textures/mediterranean-terrain.jpg");
   const asphaltTexture = useMemo(
@@ -1295,8 +1313,8 @@ function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
     [track],
   );
   const terrain = useMemo(
-    () => createTerrainHeightfieldGeometry(track),
-    [track],
+    () => createTerrainHeightfieldGeometry(track, terrainBaseElevation),
+    [terrainBaseElevation, track],
   );
   const leftRunoff = useMemo(() => createTrackRunoffGeometry(track, -1), [track]);
   const rightRunoff = useMemo(() => createTrackRunoffGeometry(track, 1), [track]);
@@ -1413,7 +1431,7 @@ function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
 
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -14.1, -30]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, groundPlaneElevation, -30]} receiveShadow>
         <planeGeometry args={[1400, 1400]} />
         <meshStandardMaterial
           color={terrainColor}
@@ -1430,6 +1448,7 @@ function TrackCourse(props: DriveSceneProps & { debugMode?: boolean }) {
           region={region}
           conditions={conditions}
           quality={props.graphicsQualityTier}
+          seaLevel={coastalLevels.waterLevel}
         />
       )}
       {!props.debugMode && (

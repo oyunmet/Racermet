@@ -2,7 +2,30 @@ import * as THREE from "three";
 import { sampleTrackAtDistance, type SplineTrack, type TrackPoint } from "./splineTrack";
 
 const PIT_LANE_MERGE_METERS = 48;
+export const COASTAL_WATER_CLEARANCE_M = 1.5;
+const TERRAIN_BELOW_WATER_M = 0.75;
 type RibbonPoint = Pick<TrackPoint, "x" | "z" | "elevation" | "normalX" | "normalZ" | "distance">;
+
+export function getCoastalSceneLevels(track: SplineTrack) {
+  let lowestTrackElevation = Number.POSITIVE_INFINITY;
+  for (const point of track.samples) {
+    if (!Number.isFinite(point.elevation)) {
+      throw new Error(`Track ${track.id} contains a non-finite elevation.`);
+    }
+    lowestTrackElevation = Math.min(lowestTrackElevation, point.elevation);
+  }
+  if (!Number.isFinite(lowestTrackElevation)) {
+    throw new Error(`Track ${track.id} has no elevation samples.`);
+  }
+
+  const waterLevel = lowestTrackElevation - COASTAL_WATER_CLEARANCE_M;
+  const terrainBaseElevation = Math.min(-14, waterLevel - TERRAIN_BELOW_WATER_M);
+  return {
+    waterLevel,
+    terrainBaseElevation,
+    groundPlaneElevation: terrainBaseElevation - 0.1,
+  };
+}
 
 function smoothstep(value: number): number {
   const amount = THREE.MathUtils.clamp(value, 0, 1);
