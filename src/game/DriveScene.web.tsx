@@ -32,6 +32,7 @@ import { createPhysicalPaintMaterial } from "./vehicleMaterials";
 import { SpeedLines } from "./SpeedLines";
 import { getVehicleModelId, getVehicleModelPath } from "../data/vehicleModels";
 import {
+  clamp,
   getVehicleForwardVector,
   getVehicleModelYaw,
   getVehicleRightVector,
@@ -1924,9 +1925,12 @@ function InstancedRaceField(props: DriveSceneProps) {
     [],
   );
   const wheelRotation = useRef<number[]>([]);
+  const steerAngles = useRef(new Float32Array(entries.length)).current;
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const localX = useMemo(() => new THREE.Vector3(1, 0, 0), []);
   const localWheel = useMemo(() => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2), []);
+  const steerAxis = useMemo(() => new THREE.Vector3(0, 1, 0), []);
+  const steerQuat = useMemo(() => new THREE.Quaternion(), []);
   const position = useMemo(() => new THREE.Vector3(), []);
   const origin = useMemo(() => new THREE.Vector3(), []);
   const localOffset = useMemo(() => new THREE.Vector3(), []);
@@ -1968,6 +1972,18 @@ function InstancedRaceField(props: DriveSceneProps) {
     };
     entries.forEach((entry, index) => {
       const pose = readTrackedCarPose(props, entry.source, entry.id);
+      let steer = 0;
+      if (entry.source === "racer") {
+        const racer = props.raceFieldRef.current.racers.find((e) => e.id === entry.id);
+        if (racer && pose.visible && racer.speedMps > 3) {
+          const point = sampleTrackAtDistance(props.track, racer.distance);
+          const lookAhead = sampleTrackAtDistance(props.track, racer.distance + 8);
+          let curvature = lookAhead.heading - point.heading;
+          curvature = ((curvature + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+          steer = clamp(curvature * 0.9, -1, 1);
+        }
+      }
+      steerAngles[index] = steer;
       const player = props.motionRef.current;
       const dx = pose.x - player.x;
       const dz = pose.z - player.z;
@@ -1995,7 +2011,12 @@ function InstancedRaceField(props: DriveSceneProps) {
         wheelRotation.current[angleIndex] = (wheelRotation.current[angleIndex] ?? 0) +
           (pose.visible ? pose.speed * delta / 0.34 : 0);
         spinRotation.setFromAxisAngle(localX, wheelRotation.current[angleIndex] ?? 0);
-        partRotation.copy(rootRotation).multiply(localWheel).multiply(spinRotation);
+        if (wheelIndex < 2) {
+          steerQuat.setFromAxisAngle(steerAxis, steerAngles[index]);
+          partRotation.copy(rootRotation).multiply(steerQuat).multiply(localWheel).multiply(spinRotation);
+        } else {
+          partRotation.copy(rootRotation).multiply(localWheel).multiply(spinRotation);
+        }
         localOffset.set(side * 0.93, 0.48, z);
         apply(tires.current!, angleIndex, origin, partRotation, localOffset, scale);
         localOffset.set(side * 1.04, 0.48, z);
