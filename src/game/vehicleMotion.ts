@@ -209,6 +209,7 @@ export function createDriveControls(): DriveControls {
     brake: false,
     handbrake: false,
     nitro: false,
+    reverse: false,
     slipstream: 0,
     nearMissBoost: 0,
   };

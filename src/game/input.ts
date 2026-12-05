@@ -16,14 +16,16 @@
 export type DriveInputFrame = {
   /** -1 .. +1, 0 = düz */
   steer: number;
-  /** Gaz pedalına basılı mı */
+  /** Gaz pedalına basılı mı (ileri) */
   throttle: boolean;
-  /** Fren pedalına basılı mı */
+  /** Fren pedalına basılı mı (yavaşlatma, geri vites yapmıyor) */
   brake: boolean;
   /** El frenine basılı mı */
   handbrake: boolean;
   /** Nitro aktif mi */
   nitro: boolean;
+  /** Geri vites: yalnızca durgunlukta ve ayrı tuşla seçilir */
+  reverse: boolean;
 };
 
 export type DriveInputButton = Exclude<keyof DriveInputFrame, "steer">;
@@ -98,6 +100,7 @@ export function readDriveInput(state: DriveInputState): DriveInputFrame {
   let brake = false;
   let handbrake = false;
   let nitro = false;
+  let reverse = false;
 
   for (const input of state.sources.values()) {
     steer += input.steer ?? 0;
@@ -105,6 +108,7 @@ export function readDriveInput(state: DriveInputState): DriveInputFrame {
     brake ||= input.brake ?? false;
     handbrake ||= input.handbrake ?? false;
     nitro ||= input.nitro ?? false;
+    reverse ||= input.reverse ?? false;
   }
 
   return {
@@ -113,5 +117,6 @@ export function readDriveInput(state: DriveInputState): DriveInputFrame {
     brake,
     handbrake,
     nitro,
+    reverse,
   };
 }

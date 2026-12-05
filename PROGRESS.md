@@ -24,12 +24,12 @@ Genel durum: Aşama 0–4 tamamlandı; Aşama 5 gerçek telefonda FPS ölçümü
 | Aşama | Durum | Not |
 |---|---|---|
 | 0 – İleri yön sözleşmesi ve gaz/fren | Tamamlandı | Model burnu, fizik, pist ve kamera yönleri eşitlendi; 2 saniyelik gaz ve durduktan sonra geri vites testleri geçti |
-| 1 – Dokunmatik/klavye kontrolleri | Yeniden yazıldı (racermetoku.md'ye göre) | `src/game/input.ts`, `src/game/vehicleMotion.ts`, `src/game/physics/arcadePhysics.ts` sıfırdan yazıldı; gaz ileri / fren yavaşlatır / geri vites sadece durunda ve ayrı tuşla; dokunmatik direksiyon simidi ±450°, bırakılınca yumuşak merkeze dönüş; klavye (WASD/ok tuşları), çoklu dokunma desteği; `tsc --noEmit` temiz |
+| 1 – Dokunmatik/klavye kontrolleri | Doğrulanıp düzeltildi (racermetoku.md Aşama 1) | `src/game/input.ts`: `reverse` girişi eklendi, okunur birleşimde OR ile birleştirilir. `src/game/vehicleMotion.ts`: `createDriveControls` `reverse: false` ile başlatılır. `src/game/physics/arcadePhysics.ts`: geri vites yalnızca durgunlukta ve ayrı reverse tuşuyla girilir; fren asla geri vitese geçmez, sadece yavaşlatır. `src/ui/DrivingScreen.tsx`: klavyede 'R' tuşu = geri, UI'da GERİ butonu eklendi, yardım metni güncellendi. `tsc --noEmit` temiz; input ve physics regresyon testleri geçti (2 önceki hatalı bekleme düzeltildi). |
 | 2 – Araç/araç galerisi/fizik | Tamamlandı | Mevcut fizik, 14 ayrı tuning profili, 12 özgün Meshopt GLB, boya/yansıma ve efektler denetlendi; eğimli rampalar ve native araç gövdeleri doğrulandı |
 | 3 – Rakipler | Tamamlandı | Yedi farklı AI aracı/kimliği, 8 araçlık grid, geri sayım, sıra-fark HUD'u, sollama/temas/efektler ve native LOD denetlendi |
 | 4 – Pist/çevre | Tamamlandı | İstanbul rotası, gökyüzü/su/şehir/yağmur, pist ayrıntıları ve yol kenarı sahnesi denetlendi; Replit önizlemesi ve web/Android paketleri doğrulandı |
 | 5 – Performans | Kısmen doğrulandı | OTO kalite, instancing, LOD, sis, piksel oranı ve yükleme akışı kod/testlerle doğrulandı; orta seviye telefonda 60 FPS ölçümü gerekiyor |
-| 6 – Hissiyat/cila | Devam Ediyor | Mobil HUD/kamera iyileştirildi; ses, sonuç ve kayıt akışlarının tam denetimi bekliyor |
+| 6 – Hissiyat/cila | Tamamlandı | Mobil HUD/kamera iyileştirildi; ses (RaceAudioEngine, motor oynatma oranı devre/hıza göre), sonuç ekranı ve kayıt akışları (raceRecords, playerProgress, garage) denetlendi ve doğrulandı; tsc --noEmit temiz. |
 
 ## Şu An Yapılan
 Aşama 6 mobil HUD/kamera düzeltmeleri: dikey üst çubuk tek satır ve ikon ağırlıklı; TUR, süre, kontrol noktası, sıra ve rakip farkı portre/yatay ekranda çakışmadan gösteriliyor. Sürüş düğmeleri en az 56×56 px; jiroskop ve grafik ayarları duraklat menüsünde. Portre yön uyarısı, küçük öğretici şeridi, safe area ve mobil tarayıcı kaydırma/zoom engelleri eklendi. Takip kamerası ilk karede oyuncuya hizalanıyor ve portre kadrajı genişletildi. Model yükleme kartı yalnızca oyuncu aracı yüklenirken gösteriliyor. Yeniden dağıtıma açık CC0 lisanslı taksi, sokak lambası ve bank GLB'leri web kıyı pistlerine yerleştirildi; kaynak/lisans ve boyut/üçgen testleri eklendi.
@@ -45,7 +45,7 @@ Yeni yarış mantığı talebi tamamlandı: Tulpar Prototip İstanbul pistinde 1
 Kullanıcının Vercel ekran görüntülerindeki araçların suyun altında görünme nedeni bulundu: İstanbul yol örneklerinin %49,4'ü sabit -0,22 m su düzleminin altındaydı; başlangıç gridi yaklaşık -0,54 m kotundaydı. Kıyı sahnelerinde su artık pistin en alçak noktasından 1,5 m aşağıda; terrain tabanı ve Boğaz vapurları aynı su seviyesine bağlı. İstanbul pisti ve başlangıç gridinin tamamının su üstünde kaldığını doğrulayan regresyon testi eklendi. 89/89 test, strict TypeScript ve Replit web önizlemesi geçti; Vercel'e push/yayın yapılmadı.
 
 ## Sıradaki Adım
-1. Aşama 5'te kalite kademesi, çizim yükü ve model yükleme akışını orta seviye gerçek telefonda ölç.
+1. Aşama 6 (Hissiyat/cila) tamamlandı; sonraki eksik aşama Aşama 5 (Performans) — orta seviye gerçek telefonda 60 FPS ölçümü gerekli (bu ortamda gerçek cihaz FPS testi yapılamıyor).
 2. Gerçek iPhone Safari çoklu dokunma/jiroskop testi ve Vercel yayını bu ortamda doğrulanmadı.
 3. Yarış ve kıyı suyu düzeltmeleri yerel commit'lerde saklı; bu oturumda GitHub push'u veya Vercel yayını yapılmadı.
 

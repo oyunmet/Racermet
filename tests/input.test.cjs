@@ -18,6 +18,7 @@ test("drive input exposes only the five normalized vehicle controls", () => {
     "brake",
     "handbrake",
     "nitro",
+    "reverse",
     "steer",
     "throttle",
   ]);
@@ -27,6 +28,7 @@ test("drive input exposes only the five normalized vehicle controls", () => {
     brake: false,
     handbrake: false,
     nitro: false,
+    reverse: false,
   });
 });
 
@@ -42,6 +44,22 @@ test("independent input sources combine for simultaneous steering and pedals", (
     brake: false,
     handbrake: false,
     nitro: true,
+    reverse: false,
+  });
+});
+
+test("reverse input from a separate source combines independently of throttle and brake", () => {
+  const input = createDriveInputState();
+  setDriveInputSource(input, "keyboard:r", { reverse: true });
+  setDriveInputSource(input, "touch:throttle:7", { throttle: true });
+
+  assert.deepEqual(readDriveInput(input), {
+    steer: 0,
+    throttle: true,
+    brake: false,
+    handbrake: false,
+    nitro: false,
+    reverse: true,
   });
 });
 
@@ -94,5 +112,6 @@ test("input reset releases every held control source", () => {
     brake: false,
     handbrake: false,
     nitro: false,
+    reverse: false,
   });
 });

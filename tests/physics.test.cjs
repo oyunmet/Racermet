@@ -146,7 +146,7 @@ test("two seconds of throttle move forward along the heading and match the model
   }
 });
 
-test("braking stops before a held brake engages reverse", () => {
+test("braking stops the car without engaging reverse (reverse needs a separate key)", () => {
   const motion = createVehicleMotion();
   const controls = createDriveControls();
   controls.throttle = true;
@@ -170,10 +170,8 @@ test("braking stops before a held brake engages reverse", () => {
   assert.equal(motion.speedMps, 0);
   assert.equal(motion.reverse, false);
   stepVehicleMotion(motion, controls, 1 / 60);
-  assert.equal(motion.reverse, true);
-  assert.ok(motion.speedMps > 0);
-  const velocity = getVehicleVelocityVector(motion);
-  assert.ok(velocity.z > 0, "reverse from heading zero must travel toward +Z");
+  assert.equal(motion.reverse, false, "fren durgunlukta geri vitese geçmez; ayrı reverse tuşu gerekli");
+  assert.equal(motion.speedMps, 0);
 });
 
 test("forward throttle takes priority over a lingering brake input", () => {
@@ -193,7 +191,7 @@ test("forward throttle takes priority over a lingering brake input", () => {
   assert.ok(motion.distanceAlongTrack > startingDistance);
 });
 
-test("accelerator cancels reverse and starts the car forward", () => {
+test("gaz geri vitede geri itirir, ileri almaz (geriye çıkış reverse tuşunu bırakıp durgunlukta olur)", () => {
   const track = ISTANBUL_BOGAZ_GECESI;
   const motion = createInitialTrackMotion({}, track);
   const controls = createDriveControls();
@@ -206,9 +204,10 @@ test("accelerator cancels reverse and starts the car forward", () => {
     stepVehicleMotion(motion, controls, 1 / 60, track);
   }
 
-  assert.equal(motion.reverse, false);
-  assert.ok(motion.speedMps > 0);
-  assert.ok(motion.distanceAlongTrack > startingDistance);
+  assert.equal(motion.reverse, true, "gaz geri vitede geri vitesten çıkarmaz");
+  assert.ok(motion.speedMps >= 8, "gaz geri vitede geri itirir");
+  const velocity = getVehicleVelocityVector(motion);
+  assert.ok(velocity.z < 0, "geri hareket başlangıç yönünden -Z'ye doğru gider");
 });
 
 test("throttle moves the player forward along the selected track", () => {
@@ -227,7 +226,7 @@ test("throttle moves the player forward along the selected track", () => {
   assert.ok(motion.distanceAlongTrack > startingDistance);
 });
 
-test("holding brake from a stop engages reverse", () => {
+test("holding brake from a stop does not engage reverse (reverse needs a separate key)", () => {
   const motion = createVehicleMotion();
   const controls = createDriveControls();
   controls.brake = true;
@@ -236,8 +235,42 @@ test("holding brake from a stop engages reverse", () => {
     stepVehicleMotion(motion, controls, 1 / 60);
   }
 
+  assert.equal(motion.reverse, false, "fren durgunlukta geri vitese geçmez");
+  assert.equal(motion.speedMps, 0);
+});
+
+test("separate reverse key engages reverse only from a stop", () => {
+  const motion = createVehicleMotion();
+  const controls = createDriveControls();
+
+  // Reverse tuşu durgunlukta basıldığında geri vitese girer.
+  controls.reverse = true;
+  stepVehicleMotion(motion, controls, 1 / 60);
   assert.equal(motion.reverse, true);
+
+  // Geri 이동: gaz basınca geri harekete geçer.
+  controls.throttle = true;
+  for (let index = 0; index < 30; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+  }
   assert.ok(motion.speedMps > 0);
+  assert.equal(motion.reverse, true);
+
+  // Fren geri harekette yavaşlatır.
+  controls.throttle = false;
+  controls.brake = true;
+  for (let index = 0; index < 60; index += 1) {
+    stepVehicleMotion(motion, controls, 1 / 60);
+    if (motion.speedMps === 0) break;
+  }
+  assert.equal(motion.speedMps, 0);
+  assert.equal(motion.reverse, true, "frenle durunca geri vites kalır");
+
+  // Reverse tuşu bırakıldığında durukta geri virten çıkılır.
+  controls.reverse = false;
+  controls.brake = false;
+  stepVehicleMotion(motion, controls, 1 / 60);
+  assert.equal(motion.reverse, false);
 });
 
 test("throttle reaches 100 km/h in about 4 to 5 seconds", () => {

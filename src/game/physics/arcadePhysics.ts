@@ -417,12 +417,15 @@ export function stepVehicleMotion(
   motion.collisionCooldown = Math.max(0, motion.collisionCooldown - delta);
   motion.rampBoostSeconds = Math.max(0, motion.rampBoostSeconds - delta);
 
-  // Geri vitese geçiş: araç tamamen durduğunda fren + gaz = geri.
-  // Hareketli iken gaz basınca geri vitesten çıkar.
-  if (controls.throttle && motion.reverse) {
+  // === Geri vites (reverse) mantığı ===
+  // Geri vites yalnızca araç tamamen durduğunda ve ayrı reverse tuşuyla girilir.
+  // Fren asla geri vitese geçmez; fren sadece yavaşlatır.
+  if (controls.reverse && motion.speedMps <= 0.01 && !motion.reverse) {
+    motion.reverse = true;
+  }
+  // Geri visten çıkış: reverse tuşu bırakıldığında araç duruk iken çıkar.
+  if (!controls.reverse && motion.speedMps <= 0.01) {
     motion.reverse = false;
-    motion.speedMps = 0;
-    motion.lateralSpeedMps = 0;
   }
 
   updateTransmission(motion, delta);
@@ -443,9 +446,6 @@ export function stepVehicleMotion(
       ? 0
       : calculateEngineTorque(motion.rpm);
 
-  // Gaz ve fren aynı anda basılınca gaz kazanır; yalnızca fren basılıysa
-  // (throttle yok) frenleme uygulanır. Bu sayıs stale bir basımdan kaynaklanan
-  // geri gitme engellenir.
   const brakeHeld = controls.brake && !controls.throttle;
   const drivetrainForce =
     (torque *
@@ -506,36 +506,29 @@ export function stepVehicleMotion(
     engineBraking +
     gravityAlongTrack;
 
-  // Geri vites modunda: gaz = frenleme (dönüş), fren = ivme (geri ileri).
-  if (controls.throttle && motion.reverse) {
-    if (motion.speedMps <= 0.65) {
-      motion.reverse = false;
-    } else {
+  // === İleri / geri harekette gaz ve fren ===
+  if (!motion.reverse) {
+    // İleri: gaz ivme verir, fren yavaşlatır.
+    if (brakeHeld && motion.speedMps > 0.01) {
+      longitudinalAcceleration -=
+        VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier;
+    }
+  } else {
+    // Geri: gaz geri ivme verir (speedMps artar = daha hızlı geri), fren geri harekette yavaşlatır (speedMps azalır).
+    if (controls.throttle) {
+      longitudinalAcceleration +=
+        VEHICLE_PHYSICS.reverseAccelerationMps2 * motion.tuning.brakingMultiplier;
+    }
+    if (brakeHeld && motion.speedMps > 0.01) {
       longitudinalAcceleration -=
         VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier;
     }
   }
-  if (brakeHeld) {
-    if (!motion.reverse && motion.speedMps > 0.01) {
-      longitudinalAcceleration -=
-        VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier;
-    } else {
-      motion.reverse = true;
-      longitudinalAcceleration += VEHICLE_PHYSICS.reverseAccelerationMps2;
-    }
-  }
+
   if (track && motion.finished) {
     motion.reverse = false;
     longitudinalAcceleration =
       -VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier;
-  }
-  if (motion.reverse && !brakeHeld) {
-    longitudinalAcceleration =
-      (controls.throttle
-        ? -VEHICLE_PHYSICS.brakeDecelerationMps2 * motion.tuning.brakingMultiplier
-        : 0) -
-      aerodynamicDrag -
-      rollingResistance;
   }
 
   const suspensionTarget = clamp(-longitudinalAcceleration * 0.004, -0.09, 0.09);

@@ -854,6 +854,7 @@ export function DrivingScreen() {
         w: { throttle: true },
         arrowdown: { brake: true },
         s: { brake: true },
+        r: { reverse: true },
         " ": { handbrake: true },
         shift: { nitro: true },
       };
@@ -1387,7 +1388,7 @@ export function DrivingScreen() {
           </View>
           {showKeyboardHelp ? (
             <View style={[styles.helpChip, compactLayout && styles.helpChipCompact]}>
-              <Text style={[styles.helpText, compactLayout && styles.helpTextCompact]}>W / ↑ GAZ · A / D DÖN · S / ↓ FREN</Text>
+              <Text style={[styles.helpText, compactLayout && styles.helpTextCompact]}>W / ↑ GAZ · A / D DÖN · S / ↓ FREN · R GERİ</Text>
               <Text style={[styles.helpText, compactLayout && styles.helpTextCompact]}>SPACE EL FRENİ · SHIFT NİTRO</Text>
             </View>
           ) : null}
@@ -1528,6 +1529,13 @@ export function DrivingScreen() {
               onChange={(pressed, source) => setButton("throttle", pressed, source)}
               dense={compactLayout}
               primary
+            />
+            <ControlButton
+              label="GERİ"
+              accessibilityLabel="Geri vites"
+              onChange={(pressed, source) => setButton("reverse", pressed, source)}
+              dense={compactLayout}
+              secondary
             />
           </View>
         </View>
