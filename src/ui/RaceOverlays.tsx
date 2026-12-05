@@ -50,10 +50,17 @@ type RaceOverlaysProps = {
   countdownValue: number | null;
   tutorialStep: number;
   tutorialStorageWarning: string | null;
+  compactLayout: boolean;
+  compactPortraitLayout: boolean;
+  gyroEnabled: boolean;
+  gyroUnavailable: boolean;
+  graphicsQualityLabel: string;
   summary: RaceSummary;
   onTutorialNext: () => void;
   onTutorialSkip: () => void;
   onResume: () => void;
+  onToggleGyro: () => void;
+  onCycleGraphicsQuality: () => void;
   onRestart: () => void;
   onMenu: () => void;
   careerMode: boolean;
@@ -87,10 +94,17 @@ export function RaceOverlays({
   countdownValue,
   tutorialStep,
   tutorialStorageWarning,
+  compactLayout,
+  compactPortraitLayout,
+  gyroEnabled,
+  gyroUnavailable,
+  graphicsQualityLabel,
   summary,
   onTutorialNext,
   onTutorialSkip,
   onResume,
+  onToggleGyro,
+  onCycleGraphicsQuality,
   onRestart,
   onMenu,
   careerMode,
@@ -117,6 +131,51 @@ export function RaceOverlays({
 
   const step = TUTORIAL_STEPS[tutorialStep] ?? TUTORIAL_STEPS[0]!;
   const lastTutorialStep = tutorialStep >= TUTORIAL_STEPS.length - 1;
+
+  if (phase === "tutorial" && compactLayout) {
+    return (
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.backdrop,
+          styles.tutorialCompactBackdrop,
+          compactPortraitLayout && styles.tutorialCompactBackdropPortrait,
+        ]}
+      >
+        <View style={styles.tutorialStrip}>
+          <View style={styles.tutorialCopy}>
+            <Text numberOfLines={1} style={styles.tutorialCompactKicker}>
+              {step.kicker}
+            </Text>
+            <Text numberOfLines={1} style={styles.tutorialCompactTitle}>
+              {step.title}
+            </Text>
+            <Text
+              numberOfLines={2}
+              ellipsizeMode="tail"
+              style={styles.tutorialCompactBody}
+            >
+              {step.body}
+            </Text>
+            {tutorialStorageWarning && (
+              <Text numberOfLines={1} style={styles.tutorialCompactWarning}>
+                {tutorialStorageWarning}
+              </Text>
+            )}
+          </View>
+          <View style={styles.tutorialCompactActions}>
+            <ActionButton
+              label={lastTutorialStep ? "HAZIRIM" : "İLERİ"}
+              onPress={onTutorialNext}
+              primary
+              compact
+            />
+            <ActionButton label="ATLA" onPress={onTutorialSkip} compact />
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.backdrop}>
@@ -149,6 +208,18 @@ export function RaceOverlays({
             <Text style={styles.body}>Hazır olduğunda kaldığın turdan devam edebilirsin.</Text>
             <View style={styles.actions}>
               <ActionButton label="SÜRÜŞE DEVAM ET" onPress={onResume} primary />
+              <ActionButton
+                label={
+                  gyroUnavailable
+                    ? "JİROSKOP · SENSÖR YOK"
+                    : `JİROSKOP · ${gyroEnabled ? "AÇIK" : "KAPALI"}`
+                }
+                onPress={onToggleGyro}
+              />
+              <ActionButton
+                label={`GRAFİK KALİTESİ · ${graphicsQualityLabel}`}
+                onPress={onCycleGraphicsQuality}
+              />
               <ActionButton label="YARIŞI YENİDEN BAŞLAT" onPress={onRestart} />
               <ActionButton label="MENÜYE DÖN" onPress={onMenu} />
             </View>
@@ -279,10 +350,12 @@ function ActionButton({
   label,
   onPress,
   primary = false,
+  compact = false,
 }: {
   label: string;
   onPress: () => void;
   primary?: boolean;
+  compact?: boolean;
 }) {
   return (
     <Pressable
@@ -290,11 +363,21 @@ function ActionButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        compact && styles.tutorialCompactButton,
         primary && styles.primaryButton,
         pressed && styles.pressed,
       ]}
     >
-      <Text style={[styles.buttonText, primary && styles.primaryButtonText]}>{label}</Text>
+      <Text
+        numberOfLines={1}
+        style={[
+          styles.buttonText,
+          compact && styles.tutorialCompactButtonText,
+          primary && styles.primaryButtonText,
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -307,6 +390,77 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 20,
     zIndex: 10,
+  },
+  tutorialCompactBackdrop: {
+    alignItems: "center",
+    backgroundColor: "transparent",
+    justifyContent: "flex-start",
+    paddingHorizontal: 12,
+    paddingTop: 48,
+  },
+  tutorialCompactBackdropPortrait: {
+    paddingTop: 80,
+  },
+  tutorialStrip: {
+    alignItems: "center",
+    backgroundColor: palette.panel,
+    borderColor: "#E4D6B6",
+    borderRadius: 15,
+    borderWidth: 1,
+    elevation: 8,
+    flexDirection: "row",
+    gap: 8,
+    maxWidth: 560,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    shadowColor: "#342A1B",
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    width: "100%",
+  },
+  tutorialCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  tutorialCompactKicker: {
+    color: palette.gold,
+    fontSize: 7,
+    fontWeight: "900",
+    letterSpacing: 1.1,
+  },
+  tutorialCompactTitle: {
+    color: palette.cream,
+    fontSize: 13,
+    fontWeight: "900",
+    marginTop: 2,
+  },
+  tutorialCompactBody: {
+    color: "#53616B",
+    fontSize: 8,
+    lineHeight: 11,
+    marginTop: 2,
+  },
+  tutorialCompactWarning: {
+    color: "#995124",
+    fontSize: 7,
+    marginTop: 2,
+  },
+  tutorialCompactActions: {
+    flexDirection: "column",
+    flexShrink: 0,
+    gap: 5,
+    width: 78,
+  },
+  tutorialCompactButton: {
+    borderRadius: 10,
+    minHeight: 44,
+    paddingHorizontal: 5,
+    width: "100%",
+  },
+  tutorialCompactButtonText: {
+    fontSize: 8,
+    letterSpacing: 0.5,
   },
   cardScroll: {
     flexGrow: 0,

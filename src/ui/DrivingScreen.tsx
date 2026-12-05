@@ -397,7 +397,10 @@ export function DrivingScreen() {
     touchStyles.textContent = `
       html, body, #root {
         width: 100%;
-        height: 100%;
+        height: 100vh;
+        height: 100dvh;
+        min-height: 100vh;
+        min-height: 100dvh;
         margin: 0;
         overflow: hidden;
         overscroll-behavior: none;
@@ -405,6 +408,17 @@ export function DrivingScreen() {
       body, #root {
         position: fixed;
         inset: 0;
+        touch-action: none;
+      }
+      #tulpar-drive-screen {
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: none;
       }
       #tulpar-drive-screen,
       #tulpar-drive-screen * {
@@ -415,10 +429,10 @@ export function DrivingScreen() {
         touch-action: none;
       }
       #tulpar-drive-overlay {
-        padding-top: max(8px, env(safe-area-inset-top));
-        padding-right: max(8px, env(safe-area-inset-right));
-        padding-bottom: max(8px, env(safe-area-inset-bottom));
-        padding-left: max(8px, env(safe-area-inset-left));
+        padding-top: max(12px, env(safe-area-inset-top, 0px));
+        padding-right: max(12px, env(safe-area-inset-right, 0px));
+        padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+        padding-left: max(12px, env(safe-area-inset-left, 0px));
       }
     `;
     document.head.appendChild(touchStyles);
@@ -428,11 +442,13 @@ export function DrivingScreen() {
     document.addEventListener("contextmenu", preventBrowserSelection, true);
     document.addEventListener("selectstart", preventBrowserSelection, true);
     document.addEventListener("gesturestart", preventBrowserSelection, true);
+    document.addEventListener("dblclick", preventBrowserSelection, true);
 
     return () => {
       document.removeEventListener("contextmenu", preventBrowserSelection, true);
       document.removeEventListener("selectstart", preventBrowserSelection, true);
       document.removeEventListener("gesturestart", preventBrowserSelection, true);
+      document.removeEventListener("dblclick", preventBrowserSelection, true);
       touchStyles.remove();
       if (originalViewportContent === null) viewport.remove();
       else viewport.content = originalViewportContent;
@@ -1085,7 +1101,7 @@ export function DrivingScreen() {
             ]}
           >
             <Text style={styles.backArrow}>‹</Text>
-            <Text style={styles.menuButtonText}>MENÜ</Text>
+              {!compactLayout && <Text style={styles.menuButtonText}>MENÜ</Text>}
           </Pressable>
 
           <View style={[styles.trackChip, compactLayout && styles.trackChipCompact]}>
@@ -1093,6 +1109,8 @@ export function DrivingScreen() {
             <View style={compactLayout && styles.trackChipCopyCompact}>
               <Text
                 numberOfLines={compactLayout ? 1 : undefined}
+                  ellipsizeMode="tail"
+                  adjustsFontSizeToFit={compactLayout}
                 style={[styles.trackTitle, compactLayout && styles.trackTitleCompact]}
               >
                 {track.name}
@@ -1100,6 +1118,8 @@ export function DrivingScreen() {
               {showHudDetails && (
                 <Text
                   numberOfLines={compactLayout ? 1 : undefined}
+                    ellipsizeMode="tail"
+                    adjustsFontSizeToFit={compactLayout}
                   style={[styles.trackSubtitle, compactLayout && styles.trackSubtitleCompact]}
                 >
                   {`${vehicle.name} · ${
@@ -1130,7 +1150,7 @@ export function DrivingScreen() {
               ]}
             >
               <Text style={styles.pauseSymbol}>Ⅱ</Text>
-              <Text style={styles.pauseText}>DURAKLAT</Text>
+                {!compactLayout && <Text style={styles.pauseText}>DURAKLAT</Text>}
             </Pressable>
           )}
 
@@ -1150,7 +1170,7 @@ export function DrivingScreen() {
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.headerActionText}>FOTO</Text>
+              <Text style={styles.headerActionText}>{compactLayout ? "▣" : "FOTO"}</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -1162,7 +1182,9 @@ export function DrivingScreen() {
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.headerActionText}>{audioMuted ? "SES ×" : "SES"}</Text>
+              <Text style={styles.headerActionText}>
+                {compactLayout ? (audioMuted ? "×" : "♪") : audioMuted ? "SES ×" : "SES"}
+              </Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -1174,11 +1196,22 @@ export function DrivingScreen() {
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.cameraCaption}>KAMERA</Text>
-              <Text style={styles.cameraName}>{currentCamera.label}</Text>
+              {!compactLayout && <Text style={styles.cameraCaption}>KAMERA</Text>}
+              <Text
+                numberOfLines={1}
+                style={[styles.cameraName, compactLayout && styles.cameraNameCompact]}
+              >
+                {compactLayout ? "◎" : currentCamera.label}
+              </Text>
             </Pressable>
           </View>
         </View>
+
+        {compactPortraitLayout && (
+          <View pointerEvents="none" style={styles.orientationNotice}>
+            <Text style={styles.orientationNoticeText}>↻ TELEFONU YATAY ÇEVİR</Text>
+          </View>
+        )}
 
         {Platform.OS !== "web" && (
           <TrackMinimap
@@ -1205,6 +1238,7 @@ export function DrivingScreen() {
             styles.speedPanel,
             compactLayout && styles.speedPanelCompact,
             compactPortraitLayout && styles.speedPanelPortrait,
+            racePhase === "tutorial" && styles.hiddenOverlay,
           ]}
         >
           <View style={styles.speedGaugeRow}>
@@ -1212,7 +1246,7 @@ export function DrivingScreen() {
               <Text style={styles.speedLabel}>HIZ</Text>
               <View style={styles.speedValueRow}>
                 <Text style={styles.speedValue}>{String(telemetry.speedKmh).padStart(3, "0")}</Text>
-                <Text style={styles.speedUnit}>KM/S</Text>
+                <Text style={styles.speedUnit}>KM/SA</Text>
               </View>
             </View>
             <AnalogSpeedometer
@@ -1259,12 +1293,20 @@ export function DrivingScreen() {
             styles.rightInfo,
             compactLayout && styles.rightInfoCompact,
             compactPortraitLayout && styles.rightInfoPortrait,
+            racePhase === "tutorial" && styles.hiddenOverlay,
           ]}
         >
           {showHudDetails && (
             <View style={[styles.modeChip, compactLayout && styles.modeChipCompact]}>
               <Text style={styles.modeChipTitle}>{telemetry.modeHud.title.toLocaleUpperCase("tr-TR")}</Text>
-              <Text numberOfLines={1} style={styles.modeChipObjective}>{telemetry.modeHud.objective}</Text>
+              <Text
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                adjustsFontSizeToFit={compactLayout}
+                style={styles.modeChipObjective}
+              >
+                {telemetry.modeHud.objective}
+              </Text>
             </View>
           )}
           <View style={[styles.racePanel, compactLayout && styles.racePanelCompact]}>
@@ -1272,11 +1314,7 @@ export function DrivingScreen() {
               <>
                 <View style={styles.racePanelHeader}>
                   <Text style={styles.raceLabel}>
-                    {compactPortraitLayout && !mobileHudDetailsVisible
-                      ? telemetry.modeHud.title.toLocaleUpperCase("tr-TR")
-                      : telemetry.finished
-                        ? "YARIŞ BİTTİ"
-                        : "TUR"}
+                    {telemetry.finished ? "YARIŞ BİTTİ" : "TUR"}
                   </Text>
                   <Text style={styles.raceLap}>
                     {String(
@@ -1294,20 +1332,24 @@ export function DrivingScreen() {
               <Text style={styles.raceMetaLabel}>GEÇEN SÜRE</Text>
               <Text style={styles.raceTime}>{formatRaceTime(telemetry.lapTimeSeconds)}</Text>
             </View>
-            {showHudDetails && (
-              <>
-                <View style={styles.raceTimeRow}>
-                  <Text style={styles.raceMetaLabel}>EN İYİ TUR</Text>
-                  <Text style={styles.raceTime}>{formatRaceTime(telemetry.bestLapTimeSeconds)}</Text>
-                </View>
-                <Text style={styles.checkpointText}>
-                  KONTROL{" "}
-                  {telemetry.finished
-                    ? raceTrack.checkpoints.length
-                    : Math.min(telemetry.checkpointIndex, raceTrack.checkpoints.length)}
-                  /{raceTrack.checkpoints.length}
-                </Text>
-              </>
+            {raceMode.id !== "elimination" && showHudDetails && (
+              <View style={styles.raceTimeRow}>
+                <Text style={styles.raceMetaLabel}>EN İYİ TUR</Text>
+                <Text style={styles.raceTime}>{formatRaceTime(telemetry.bestLapTimeSeconds)}</Text>
+              </View>
+            )}
+            {raceMode.id !== "elimination" && (
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit={compactLayout}
+                style={styles.checkpointText}
+              >
+                KONTROL{" "}
+                {telemetry.finished
+                  ? raceTrack.checkpoints.length
+                  : Math.min(telemetry.checkpointIndex, raceTrack.checkpoints.length)}
+                /{raceTrack.checkpoints.length}
+              </Text>
             )}
             <View style={styles.positionRow}>
               <Text style={styles.raceMetaLabel}>SIRA</Text>
@@ -1315,12 +1357,17 @@ export function DrivingScreen() {
                 {telemetry.position} / {telemetry.participantCount}
               </Text>
             </View>
-            {showHudDetails && telemetry.raceGap && (
+            {telemetry.raceGap && (
               <View style={styles.positionRow}>
                 <Text style={styles.raceMetaLabel}>
                   {telemetry.raceGap.kind === "to-ahead" ? "ÖNÜNDE" : "AVANTAJ"}
                 </Text>
-                <Text numberOfLines={1} style={styles.raceTime}>
+                <Text
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  adjustsFontSizeToFit
+                  style={[styles.raceTime, styles.raceGapValue]}
+                >
                   {telemetry.raceGap.racerName} · {telemetry.raceGap.seconds.toFixed(1)} sn
                 </Text>
               </View>
@@ -1343,50 +1390,27 @@ export function DrivingScreen() {
               <Text style={[styles.helpText, compactLayout && styles.helpTextCompact]}>W / ↑ GAZ · A / D DÖN · S / ↓ FREN</Text>
               <Text style={[styles.helpText, compactLayout && styles.helpTextCompact]}>SPACE EL FRENİ · SHIFT NİTRO</Text>
             </View>
-          ) : touchControls && showHudDetails ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={tiltEnabled ? "Jiroskop direksiyonunu kapat" : "Jiroskop direksiyonunu aç"}
-              accessibilityHint="Telefonu eğerek direksiyon kontrolünü kullan"
-              onPress={() => void toggleGyroSteering()}
-              style={({ pressed }) => [
-                styles.tiltButton,
-                tiltEnabled && styles.tiltButtonActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.tiltCaption}>AYAR · JİROSKOP</Text>
-              <Text style={styles.tiltValue}>
-                {gyroUnavailable ? "İZİN / SENSÖR YOK" : tiltEnabled ? "AÇIK" : "KAPALI"}
-              </Text>
-            </Pressable>
           ) : null}
-          <View
-            style={[
-              styles.performanceRow,
-              compactLayout && styles.performanceRowCompact,
-            ]}
-          >
-            {(!compactLayout || mobileHudDetailsVisible) && (
-              <FpsCounter compact={compactLayout} />
-            )}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Grafik kalitesi ${graphicsQualityMode === "auto" ? "otomatik" : "elle seçilmiş"}: ${getQualityLabel(graphicsQuality)}. Değiştirmek için dokun.`}
-              onPress={cycleGraphicsQuality}
-              style={({ pressed }) => [
-                styles.qualityButton,
-                compactLayout && styles.qualityButtonCompact,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.qualityLabel}>GRAFİK</Text>
-              <Text style={styles.qualityValue}>
-                {graphicsQualityMode === "auto" ? "OTO · " : ""}
-                {getQualityLabel(graphicsQuality)}
-              </Text>
-            </Pressable>
-          </View>
+          {!compactLayout && (
+            <View style={styles.performanceRow}>
+              <FpsCounter compact={false} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Grafik kalitesi ${graphicsQualityMode === "auto" ? "otomatik" : "elle seçilmiş"}: ${getQualityLabel(graphicsQuality)}. Değiştirmek için dokun.`}
+                onPress={cycleGraphicsQuality}
+                style={({ pressed }) => [
+                  styles.qualityButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.qualityLabel}>GRAFİK</Text>
+                <Text style={styles.qualityValue}>
+                  {graphicsQualityMode === "auto" ? "OTO · " : ""}
+                  {getQualityLabel(graphicsQuality)}
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </View>
 
         {telemetry.shortcutPulseSeconds > 0 && (
@@ -1546,6 +1570,13 @@ export function DrivingScreen() {
           onRestart={restartRace}
           onMenu={() => router.back()}
           careerMode={!!careerEvent}
+          compactLayout={compactLayout}
+          compactPortraitLayout={compactPortraitLayout}
+          gyroEnabled={tiltEnabled}
+          gyroUnavailable={gyroUnavailable}
+          graphicsQualityLabel={`${graphicsQualityMode === "auto" ? "OTO" : "ELLE"} · ${getQualityLabel(graphicsQuality)}`}
+          onToggleGyro={() => void toggleGyroSteering()}
+          onCycleGraphicsQuality={cycleGraphicsQuality}
         />
       )}
       <PhotoModePanel
@@ -1943,9 +1974,9 @@ const styles = StyleSheet.create({
     paddingTop: 16,
   },
   overlayCompact: {
-    paddingBottom: 9,
-    paddingHorizontal: 8,
-    paddingTop: 8,
+    paddingBottom: 12,
+    paddingHorizontal: 12,
+    paddingTop: 12,
   },
   hiddenOverlay: {
     display: "none",
@@ -1956,10 +1987,9 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   topBarCompact: {
-    alignContent: "flex-start",
     alignItems: "center",
-    flexWrap: "wrap",
-    gap: 4,
+    flexWrap: "nowrap",
+    gap: 3,
     justifyContent: "space-between",
   },
   menuButton: {
@@ -2003,9 +2033,9 @@ const styles = StyleSheet.create({
   trackChipCompact: {
     flexGrow: 1,
     flexShrink: 1,
-    maxWidth: "60%",
-    minWidth: 150,
-    paddingHorizontal: 7,
+    maxWidth: "55%",
+    minWidth: 0,
+    paddingHorizontal: 6,
     paddingVertical: 4,
   },
   trackChipCopyCompact: {
@@ -2018,7 +2048,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   topBarSecondaryCompact: {
-    gap: 4,
+    flexShrink: 0,
+    gap: 3,
   },
   liveDot: {
     backgroundColor: palette.red,
@@ -2057,6 +2088,24 @@ const styles = StyleSheet.create({
     marginTop: 3,
     textAlign: "center",
   },
+  orientationNotice: {
+    alignSelf: "center",
+    backgroundColor: "rgba(10, 22, 31, 0.86)",
+    borderColor: "rgba(231, 199, 124, 0.74)",
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    position: "absolute",
+    top: 48,
+    zIndex: 4,
+  },
+  orientationNoticeText: {
+    color: "#F2E4C4",
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 0.75,
+  },
   cameraButton: {
     alignItems: "flex-end",
     backgroundColor: "rgba(13, 25, 34, 0.86)",
@@ -2070,8 +2119,14 @@ const styles = StyleSheet.create({
   },
   cameraButtonCompact: {
     minHeight: 34,
-    minWidth: 48,
+    minWidth: 36,
+    width: 36,
     paddingHorizontal: 5,
+  },
+  cameraNameCompact: {
+    fontSize: 13,
+    letterSpacing: 0,
+    marginTop: 0,
   },
   cameraCaption: {
     color: "#B6C4C6",
@@ -2130,17 +2185,20 @@ const styles = StyleSheet.create({
   },
   speedPanelCompact: {
     left: 0,
+    maxWidth: 260,
+    minWidth: 188,
     paddingHorizontal: 9,
     paddingVertical: 8,
-    top: 100,
-    width: "45%",
+    top: 54,
+    width: "30%",
   },
   speedPanelPortrait: {
     borderRadius: 13,
+    minWidth: 0,
     paddingHorizontal: 8,
     paddingVertical: 7,
-    top: 116,
-    width: "44%",
+    top: 100,
+    width: "42%",
   },
   speedGaugeRow: {
     alignItems: "center",
@@ -2244,14 +2302,17 @@ const styles = StyleSheet.create({
   rightInfoCompact: {
     alignItems: "stretch",
     gap: 6,
+    maxWidth: 320,
+    minWidth: 190,
     right: 0,
-    top: 100,
-    width: "48%",
+    top: 54,
+    width: "34%",
   },
   rightInfoPortrait: {
     gap: 5,
-    top: 116,
-    width: "52%",
+    minWidth: 0,
+    top: 100,
+    width: "50%",
   },
   performanceRow: {
     alignItems: "center",
@@ -2261,9 +2322,6 @@ const styles = StyleSheet.create({
     right: 0,
     top: -22,
     zIndex: 12,
-  },
-  performanceRowCompact: {
-    top: -34,
   },
   qualityButton: {
     alignItems: "center",
@@ -2275,11 +2333,6 @@ const styles = StyleSheet.create({
     gap: 6,
     minHeight: 34,
     paddingHorizontal: 8,
-  },
-  qualityButtonCompact: {
-    borderRadius: 9,
-    minHeight: 30,
-    paddingHorizontal: 6,
   },
   qualityLabel: {
     color: palette.muted,
@@ -2415,6 +2468,12 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     fontWeight: "800",
   },
+  raceGapValue: {
+    flex: 1,
+    marginLeft: 6,
+    minWidth: 0,
+    textAlign: "right",
+  },
   checkpointText: {
     color: "#E7C77C",
     fontSize: 7,
@@ -2453,31 +2512,6 @@ const styles = StyleSheet.create({
   helpTextCompact: {
     fontSize: 6,
     letterSpacing: 0.15,
-  },
-  tiltButton: {
-    alignItems: "flex-end",
-    backgroundColor: "rgba(255, 255, 255, 0.94)",
-    borderColor: "#E3D8C2",
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  tiltButtonActive: {
-    borderColor: palette.gold,
-  },
-  tiltCaption: {
-    color: palette.muted,
-    fontSize: 7,
-    fontWeight: "800",
-    letterSpacing: 1.2,
-  },
-  tiltValue: {
-    color: palette.goldLight,
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 1,
-    marginTop: 3,
   },
   lapToast: {
     alignItems: "center",
@@ -2544,7 +2578,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     bottom: 12,
     justifyContent: "space-between",
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     zIndex: 8,
   },
   utilityGroup: {
@@ -2556,11 +2590,11 @@ const styles = StyleSheet.create({
     bottom: 104,
   },
   utilityGroupCompact: {
-    bottom: 12,
-    gap: 6,
+    bottom: 88,
+    gap: 8,
     left: "50%",
     right: undefined,
-    transform: [{ translateX: -72 }],
+    transform: [{ translateX: -76 }],
   },
   utilityGroupPortrait: {
     bottom: 160,
@@ -2711,7 +2745,7 @@ const styles = StyleSheet.create({
   },
   pedalGroupTouch: {
     flexDirection: "column",
-    gap: 7,
+    gap: 10,
   },
   controlButton: {
     alignItems: "center",
@@ -2731,7 +2765,7 @@ const styles = StyleSheet.create({
   },
   controlButtonDense: {
     borderRadius: 16,
-    height: 54,
+    height: 56,
     minWidth: 60,
     paddingHorizontal: 10,
   },
@@ -2765,9 +2799,9 @@ const styles = StyleSheet.create({
   },
   compactButton: {
     borderRadius: 11,
-    height: 41,
-    minWidth: 68,
-    paddingHorizontal: 10,
+    height: 56,
+    minWidth: 72,
+    paddingHorizontal: 7,
   },
   compactText: {
     fontSize: 8,
