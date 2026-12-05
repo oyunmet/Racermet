@@ -1,6 +1,6 @@
 # TULPAR – İlerleme Kaydı
-Son güncelleme: 2026-12-04 (Europe/Istanbul)
-Genel durum: Aşama 0–4 tamamlandı; Aşama 5 gerçek telefonda FPS ölçümü bekliyor; Aşama 6 mobil HUD/kamera cilası güncellendi
+Son güncelleme: 2026-12-05 (Europe/Istanbul)
+Genel durum: Aşama 0–4 tamamlandı; Aşama 5 gerçek telefonda FPS ölçümü bekliyor; Aşama 6 HUD/kamera cilası tamamlandı; yarış mantığı düzeltmeleri doğrulandı
 
 ## Aşama Durumu
 | # | Aşama | Durum: Bekliyor/Devam Ediyor/Tamamlandı | Notlar |
@@ -40,10 +40,12 @@ Aşama 3 denetimi tamamlandı: yedi AI yarışçısının farklı model dosyalar
 
 Aşama 4 denetimi tamamlandı: İstanbul Boğaz rotası 3.042 km ve 26 kontrol noktası/1.664 örnekle uzun düzlük, S virajı, hairpin ölçeğinde dönüşler ve hafif yükselti içeriyor. Geometri regresyonları saç tokası yarıçapını, S dönüş yönlerini, pist açıklığını ve kesişimsizliği doğruluyor. Web/native yol kenarına prosedürel İstanbul kubbe-minare silueti, lastik yığınları, tribünler ve hız tabelaları eklendi; düşük poligon seyirciler instanced olarak çiziliyor. Hareketli bulut/güneş, Boğaz suyu/vapur/iskele, gece cephe ve sokak lambası ışıkları, yağmur parçacıkları ve ıslak yol malzemesi mevcut sahnede denetlendi. Web sahnesinde model/doku yüklemesi tüm sahneyi askıya almıyor; dokular gelene kadar sahne düz renkli malzemelerle çiziliyor. 74/74 test, strict TypeScript, web ve Android dışa aktarımları geçti. Replit `/drive` önizlemesi ve üstten rota haritası açıldı; normal önizlemede ilk sürüş öğreticisi sahnenin bir kısmını kapatıyor. Önizleme tarayıcısının yazılım WebGL göstergesi 2 FPS'e kadar düştüğünden gerçek cihaz performansı ölçümü sayılmıyor.
 
+Yeni yarış mantığı talebi tamamlandı: Tulpar Prototip İstanbul pistinde 10 saniyede 150 km/saati ve altıncı vitesi görüyor; bariyer teması yinelenen hasar üretmiyor, beş saniye sıkışan araç piste toparlanıyor ve geçersiz sayısal durum güvenli harekete dönüyor. Kontrol kapıları yalnızca doğru sırada ve ileri yönde sayılıyor; kestirme kontrol kapısı veya finiş çizgisi atlatamıyor. Başlangıç gridi yarışçı sayısına uyuyor, sıra ve rakip farkı yumuşatılıyor. Geri sayımda kontroller kilitli; duraklat/devam yarış durumunu koruyor, yeni yarış sıfırlanıyor. Kariyer, garaj ve ekonomi kayıt akışları değiştirilmedi. Node 24 altında 88/88 test, strict TypeScript ve çalışan web önizlemesi doğrulandı; fiziksel telefon testi yapılmadı.
+
 ## Sıradaki Adım
 1. Aşama 5'te kalite kademesi, çizim yükü ve model yükleme akışını orta seviye gerçek telefonda ölç.
 2. Gerçek iPhone Safari çoklu dokunma/jiroskop testi ve Vercel yayını bu ortamda doğrulanmadı.
-3. Bu turun kodu kaydedildi; bu oturumda `git push` çalıştırılmadı.
+3. Yarış düzeltmeleri ve ilerleme kaydı yerel commit'lerde saklı; bu oturumda `git push` çalıştırılmadı.
 
 ## Tamamlanan Özellikler
 - Dikey yarış HUD'u iki satırlı üst çubuk, sade tur/süre/sıra paneli ve açılır yarış ayrıntılarıyla düzenlendi; yatay ekranda HUD panelleri küçültüldü.
@@ -74,6 +76,7 @@ Aşama 4 denetimi tamamlandı: İstanbul Boğaz rotası 3.042 km ve 26 kontrol n
 - Web/native yol mesh'lerinde asfalt UV'leri, ayrık yol/kerb/çizgi yükseklikleri, dışarı taşınmış korkuluklar, tam genişlik damalı çizgi ve TULPAR başlangıç kapısı bulunur.
 - `?debug=1` temiz üstten pist görünümünü açar; regresyon testleri kesişim ve yakın paralel bölüm hatalarını doğrular.
 - Native 3B ile web fallback pist çizgisi, başlangıç çizgisi, kerbler, bariyerler, köprü ve şehir siluetleri.
+- Tulpar hızlanması, geçerli tur/kontrol kapısı hesabı, kestirme koruması, dinamik yarış gridi, sıra/fark kararlılığı, sıkışma kurtarma ve yarış duraklatma/devam/sıfırlama davranışı doğrulandı.
 - Sürüş fiziği piste bağlandı; ıslak yol bölümü, bariyer çarpışması/hasarı, tur süresi, en iyi tur ve yarış bitişi.
 - Pist oluşturucu geçersiz yol genişliği, tur sayısı, yüzey aralığı ve rampa girdilerini açık hata ile reddeder.
 - İlk sürüş öğreticisi, AsyncStorage tamamlanma kaydı, 3-2-1/başla geri sayımı ve yarış kontrollerinin kilidi.
@@ -275,3 +278,4 @@ Aşama 4 denetimi tamamlandı: İstanbul Boğaz rotası 3.042 km ve 26 kontrol n
 - 2026-12-03 – Aşama 4 tamamlandı: 3.042 km rotaya S virajı ve hairpin dönüşleri eklendi; İstanbul skyline, lastik yığınları, tribünler ve hız tabelaları yapıldı; hareketli bulut/güneş, Boğaz suyu/vapur/iskele, gece ışıkları ve yağmur davranışı denetlendi. 74/74 test, strict TypeScript, web/Android dışa aktarımları ve Replit önizlemesi geçti. Gerçek cihaz FPS'i ölçülmedi; Aşama 5 sırada.
 - 2026-12-03 – Aşama 3 AI rakip denetimi tamamlandı: yedi farklı GLB/model kimliği, renk/numara/ad, 8 araçlık grid, geri sayım, sıra/fark HUD'u, sollama, bot ve oyuncu çarpışmaları, lastik izi/duman/kıvılcım ve native uzak LOD doğrulandı. Debug görünümünde araçlar çizilmediği halde kalan 0% yükleme kartı gizlendi. 67/67 test, strict TypeScript, web ve Android JS dışa aktarımları ve Replit web önizlemesi geçti; gerçek cihaz ve Vercel testi yapılmadı.
 - 2026-12-04 – Mobil yarış ekranı portre/yatay ölçülerde yeniden düzenlendi; oyuncu aracı yükleme göstergesi düzeltildi ve ilk kare kamera sıçraması giderildi. Taksi, sokak lambası ve bank için CC0 GLB'ler eklendi, yalnızca web pistlerinde kullanılıyor. 75/75 test, strict TypeScript, Android dışa aktarımı ve dokunmatik sürüşlü 402×874/1024×459 önizlemesi geçti; gerçek telefon ve Vercel doğrulanmadı.
+- 2026-12-05 – Yarış mantığı düzeltmeleri: Tulpar 10 saniyede 150 km/saati ve 6. vitesi görüyor; tur kapıları doğru sıra/yönle sayılıyor, kestirme kapı atlamıyor, sıkışma ve geçersiz fizik durumu güvenle toparlanıyor. Sıra/fark yumuşatıldı, grid yarışçı sayısına uyarlandı; duraklat/devam yarışı koruyor. 88/88 test, strict TypeScript ve Node 24 web önizlemesi geçti. `git push` çalıştırılmadı; fiziksel cihaz doğrulaması bekliyor.
