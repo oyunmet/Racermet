@@ -202,6 +202,44 @@ test("HUD race gap identifies the car ahead or the player's lead", () => {
   assert.equal(lead?.racerName, firstRacer.name);
 });
 
+test("starting-grid race gap skips a car in the same row", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const field = createRaceField(AI_RACERS, { racerCount: 7, trafficCount: 0 });
+  const player = createInitialTrackMotion({}, track, 7);
+  field.trackLength = track.length;
+  field.checkpointDistances = track.checkpoints.map(({ distance }) => distance);
+
+  assert.equal(getPlayerRacePosition(player, field), 8);
+  const gap = getPlayerRaceGap(player, field);
+  assert.ok(gap);
+  assert.ok(gap.seconds > 0);
+  assert.notEqual(gap.racerName, field.racers[6]?.name);
+});
+
+test("race-gap target stays stable until a new opponent is clearly closer", () => {
+  const track = ISTANBUL_BOGAZ_GECESI;
+  const field = createRaceField(AI_RACERS, { racerCount: 2, trafficCount: 0 });
+  const player = createVehicleMotion();
+  const [previousTarget, closerRacer] = field.racers;
+  assert.ok(previousTarget && closerRacer);
+  field.trackLength = track.length;
+  field.checkpointDistances = track.checkpoints.map(({ distance }) => distance);
+  player.startLineCrossed = true;
+  player.distanceAlongTrack = 100;
+  player.speedMps = 20;
+  previousTarget.distance = 115;
+  previousTarget.speedMps = 20;
+  closerRacer.distance = 113;
+  closerRacer.speedMps = 20;
+  field.playerGapRacerId = previousTarget.id;
+  field.playerGapKind = "to-ahead";
+
+  assert.equal(getPlayerRaceGap(player, field)?.racerName, previousTarget.name);
+
+  closerRacer.distance = 109;
+  assert.equal(getPlayerRaceGap(player, field)?.racerName, closerRacer.name);
+});
+
 test("standings use lap, checkpoint, and track progress with position hysteresis", () => {
   const track = ISTANBUL_BOGAZ_GECESI;
   const field = createRaceField(AI_RACERS, { racerCount: 1, trafficCount: 0 });

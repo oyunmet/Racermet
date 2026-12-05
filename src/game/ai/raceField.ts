@@ -82,6 +82,7 @@ const AI_TIRE_MARK_INTERVAL_S = 0.12;
 const PLAYER_DRAFT_MAX_DISTANCE_M = 20;
 const PLAYER_NEAR_MISS_COOLDOWN_S = 1.35;
 const PLAYER_NEAR_MISS_PULSE_S = 1.1;
+const RACE_GAP_SWITCH_HYSTERESIS_M = 3;
 
 const TRAFFIC_SEEDS: Omit<TrafficVehicleState, "collisionCooldownSeconds">[] = [
   {
@@ -749,35 +750,47 @@ function calculatePlayerRaceGap(
       kind = "to-ahead";
       target = activeRacers
         .filter(
-          (racer) =>
-            racer.finished ||
-            getRacerProgress(racer, field).score > progress.score - rankMargin,
+          (racer) => {
+            if (racer.finished) return true;
+            const difference = getRacerProgress(racer, field).score - progress.score;
+            return Math.abs(difference) > 0.001 && difference > -rankMargin;
+          },
         )
         .sort(
           (left, right) =>
             getRacerProgress(left, field).score - getRacerProgress(right, field).score,
         )[0];
-      if (!target) {
-        target = activeRacers
-          .filter(
-            (racer) => getRacerProgress(racer, field).score > progress.score,
-          )
-          .sort(
-            (left, right) =>
-              getRacerProgress(left, field).score - getRacerProgress(right, field).score,
-          )[0];
-      }
     } else {
       kind = "lead-over";
       target = activeRacers
         .filter(
-          (racer) =>
-            getRacerProgress(racer, field).score <= progress.score + rankMargin,
+          (racer) => {
+            const difference = getRacerProgress(racer, field).score - progress.score;
+            return Math.abs(difference) > 0.001 && difference <= rankMargin;
+          },
         )
         .sort(
           (left, right) =>
             getRacerProgress(right, field).score - getRacerProgress(left, field).score,
         )[0];
+    }
+
+    const previousTarget = activeRacers.find(
+      (racer) => racer.id === field.playerGapRacerId,
+    );
+    if (target && previousTarget && field.playerGapKind === kind && previousTarget.id !== target.id) {
+      const previousDifference =
+        getRacerProgress(previousTarget, field).score - progress.score;
+      const previousIsEligible =
+        Math.abs(previousDifference) > 0.001 &&
+        (kind === "to-ahead"
+          ? previousTarget.finished || previousDifference > -rankMargin
+          : previousDifference <= rankMargin);
+      const nearestGap = Math.abs(getRacerProgress(target, field).score - progress.score);
+      const previousGap = Math.abs(previousDifference);
+      if (previousIsEligible && previousGap <= nearestGap + RACE_GAP_SWITCH_HYSTERESIS_M) {
+        target = previousTarget;
+      }
     }
   }
   if (!target) return null;
