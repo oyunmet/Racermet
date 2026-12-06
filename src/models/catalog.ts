@@ -1,118 +1,87 @@
-export interface VehicleModel {
+export interface ModelEntry {
   id: string;
   label: string;
   path: string;
-}
-
-export type SceneryCategory = 'barrier' | 'cone' | 'pole' | 'tree' | 'building' | 'rock' | 'sign';
-
-export interface SceneryModel {
-  id: string;
-  label: string;
-  path: string;
-  category: SceneryCategory;
+  size: [number, number, number];
+  kb: number;
 }
 
 export interface SceneryCatalog {
-  barrier: SceneryModel[];
-  cone: SceneryModel[];
-  pole: SceneryModel[];
-  tree: SceneryModel[];
-  building: SceneryModel[];
-  rock: SceneryModel[];
-  sign: SceneryModel[];
+  buildings: ModelEntry[];
+  props: ModelEntry[];
+  characters: ModelEntry[];
 }
 
-const CAR_KEYWORDS = ['araba', 'car', 'vehicle', 'sedan', 'sport', 'race', 'taxi', 'truck'];
+interface ManifestEntry {
+  file: string;
+  size?: unknown;
+  kb?: unknown;
+}
 
-const CATEGORY_KEYWORDS: Record<SceneryCategory, string[]> = {
-  barrier: ['barrier', 'bariyer', 'guardrail', 'fence'],
-  cone: ['cone', 'koni', 'traffic'],
-  pole: ['pole', 'direk', 'light', 'lamp', 'streetlight', 'ışık'],
-  tree: ['tree', 'ağaç', 'oak', 'pine', 'leaf'],
-  building: ['building', 'bina', 'house', 'garage'],
-  rock: ['rock', 'kaya', 'stone', 'boulder'],
-  sign: ['sign', 'tabela', 'billboard'],
-};
+interface Manifest {
+  cars?: ManifestEntry[];
+  buildings?: ManifestEntry[];
+  props?: ManifestEntry[];
+  characters?: ManifestEntry[];
+}
 
-function parseModel(file: string) {
-  const base = file.split('/').pop()!.replace(/\.[^/.]+$/, '');
+let manifestPromise: Promise<Manifest> | null = null;
+
+async function loadManifest(): Promise<Manifest> {
+  if (!manifestPromise) {
+    manifestPromise = fetch('/models/manifest.json')
+      .then((res) => (res.ok ? res.json() : {}))
+      .catch(() => ({}));
+  }
+  return manifestPromise;
+}
+
+function toLabel(file: string): string {
+  return file
+    .replace(/\.glb$/i, '')
+    .replace(/[-_]/g, ' ')
+    .trim();
+}
+
+function toSize(size: unknown): [number, number, number] {
+  if (
+    Array.isArray(size) &&
+    size.length === 3 &&
+    size.every((n) => typeof n === 'number' && Number.isFinite(n))
+  ) {
+    return [size[0], size[1], size[2]];
+  }
+  return [1, 1, 1];
+}
+
+function toEntry(category: string, raw: ManifestEntry): ModelEntry {
+  const file = raw.file;
+  const kb = typeof raw.kb === 'number' && Number.isFinite(raw.kb) ? raw.kb : 0;
   return {
-    id: base,
-    label: base.replace(/[-_]/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase()),
+    id: file.replace(/\.glb$/i, ''),
+    label: toLabel(file),
+    path: `/models/${category}/${file}`,
+    size: toSize(raw.size),
+    kb,
   };
 }
 
-export async function loadVehicleCatalog(): Promise<VehicleModel[]> {
-  const res = await fetch('/models/manifest.json');
-  if (!res.ok) {
-    throw new Error('model manifesti yüklenemedi');
-  }
+function list(manifest: Manifest, key: keyof Manifest): ManifestEntry[] {
+  const value = manifest[key];
+  if (!Array.isArray(value)) return [];
+  return value.filter((e) => e && typeof e.file === 'string');
+}
 
-  const json = await res.json();
-  const cars: string[] = Array.isArray(json?.cars) ? json.cars : [];
-
-  return cars
-    .filter((file: string) =>
-      CAR_KEYWORDS.some((kw) => file.toLowerCase().includes(kw))
-    )
-    .map((file: string) => {
-      const { id, label } = parseModel(file);
-      return {
-        id,
-        label,
-        path: `/models/cars/${file}`,
-      };
-    });
+export async function loadVehicleCatalog(): Promise<ModelEntry[]> {
+  const manifest = await loadManifest();
+  return list(manifest, 'cars').map((e) => toEntry('cars', e));
 }
 
 export async function loadSceneryCatalog(): Promise<SceneryCatalog> {
-  const res = await fetch('/models/manifest.json');
-  if (!res.ok) {
-    throw new Error('model manifesti yüklenemedi');
-  }
-
-  const json = await res.json();
-
-  const catalog: SceneryCatalog = {
-    barrier: [],
-    cone: [],
-    pole: [],
-    tree: [],
-    building: [],
-    rock: [],
-    sign: [],
+  const manifest = await loadManifest();
+  return {
+    buildings: list(manifest, 'buildings').map((e) => toEntry('buildings', e)),
+    props: list(manifest, 'props').map((e) => toEntry('props', e)),
+    characters: list(manifest, 'characters').map((e) => toEntry('characters', e)),
   };
-
-  const sceneryGroups: Array<{ folder: string; files: string[] }> = [];
-  if (Array.isArray(json?.buildings)) {
-    sceneryGroups.push({ folder: 'buildings', files: json.buildings });
-  }
-  if (Array.isArray(json?.props)) {
-    sceneryGroups.push({ folder: 'props', files: json.props });
-  }
-
-  for (const { folder, files } of sceneryGroups) {
-    for (const file of files) {
-      const lower = file.toLowerCase();
-      let category: SceneryCategory | null = null;
-      for (const [cat, kws] of Object.entries(CATEGORY_KEYWORDS)) {
-        if (kws.some((kw) => lower.includes(kw))) {
-          category = cat as SceneryCategory;
-          break;
-        }
-      }
-      if (!category) continue;
-
-      const { id, label } = parseModel(file);
-      catalog[category].push({
-        id,
-        label,
-        path: `/models/${folder}/${file}`,
-        category,
-      });
-    }
-  }
-
-  return catalog;
 }
