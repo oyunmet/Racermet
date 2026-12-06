@@ -27,3 +27,23 @@ export const COLORS = {
   WINDOW: 0x222244,
   WHEEL: 0x111111,
 } as const;
+
+export const TRACK = {
+  CONTROL_POINTS: [
+    [0, 0, 0],
+    [25, 0, 30],
+    [55, 0, 20],
+    [80, 0, 50],
+    [70, 0, 90],
+    [40, 0, 110],
+    [0, 0, 100],
+    [-40, 0, 80],
+    [-60, 0, 50],
+    [-50, 0, 10],
+    [-30, 0, -20],
+    [0, 0, -40],
+  ],
+  WIDTH: 14,
+  CURB_WIDTH: 1,
+  BARRIER_OFFSET: 10,
+} as const;

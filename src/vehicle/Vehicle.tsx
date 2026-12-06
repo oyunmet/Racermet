@@ -13,14 +13,23 @@ export interface VehicleTarget {
 
 interface VehicleProps {
   targetRef: React.MutableRefObject<VehicleTarget>;
+  startPosition?: [number, number, number];
+  startYaw?: number;
 }
 
-export function Vehicle({ targetRef }: VehicleProps) {
+export function Vehicle({ targetRef, startPosition = [0, 1, 0], startYaw = 0 }: VehicleProps) {
   const groupRef = useRef<THREE.Group>(null!);
   const physicsRef = useRef(new CarPhysics());
   const physics = physicsRef.current;
+  const started = useRef(false);
 
   useFrame((state, delta) => {
+    if (!started.current) {
+      physics.state.position.set(startPosition[0], startPosition[1], startPosition[2]);
+      physics.state.yaw = startYaw;
+      started.current = true;
+    }
+
     const dt = Math.min(Math.max(delta, 0), 0.05);
     physics.update(dt);
 

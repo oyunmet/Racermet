@@ -6,6 +6,8 @@ import { DebugOverlay, GameErrorBoundary } from './debug';
 import { Vehicle } from './vehicle/Vehicle';
 import { FollowCam } from './camera/FollowCam';
 import { useInputListeners } from './input';
+import { Track } from './track/Track';
+import { getTrackStart } from './track/spline';
 
 function FpsText() {
   const [fps, setFps] = useState(0);
@@ -54,6 +56,10 @@ export default function App() {
     speed: 0,
   });
 
+  const start = getTrackStart();
+  const startPos = [start.position.x, start.position.y, start.position.z];
+  const startYaw = Math.atan2(start.tangent.x, start.tangent.z);
+
   return (
     <GameErrorBoundary>
       <DebugOverlay>
@@ -65,13 +71,9 @@ export default function App() {
           >
             <ambientLight intensity={0.6} />
             <directionalLight position={[10, 20, 10]} intensity={1} castShadow />
-            <mesh>
-              <planeGeometry args={[200, 200]} />
-              <meshStandardMaterial color="#333333" />
-            </mesh>
-            <gridHelper args={[200, 40]} />
             <Suspense fallback={null}>
-              <Vehicle targetRef={targetRef} />
+              <Track />
+              <Vehicle targetRef={targetRef} startPosition={startPos} startYaw={startYaw} />
               <FollowCam target={targetRef.current} />
             </Suspense>
             <FpsText />
