@@ -10,13 +10,18 @@ export type ModelEntry = VehicleModel;
 
 export type SceneryModel = VehicleModel;
 
-export type SceneryCategory = 'buildings' | 'props' | 'characters';
+export type SceneryCategory =
+  | 'buildings'
+  | 'props'
+  | 'characters'
+  | 'barrier'
+  | 'cone'
+  | 'pole'
+  | 'tree'
+  | 'building'
+  | 'rock';
 
-export interface SceneryCatalog {
-  buildings: SceneryModel[];
-  props: SceneryModel[];
-  characters: SceneryModel[];
-}
+export type SceneryCatalog = Record<SceneryCategory, SceneryModel[]>;
 
 interface ManifestEntry {
   file: string;
@@ -29,6 +34,12 @@ interface Manifest {
   buildings?: ManifestEntry[];
   props?: ManifestEntry[];
   characters?: ManifestEntry[];
+  barrier?: ManifestEntry[];
+  cone?: ManifestEntry[];
+  pole?: ManifestEntry[];
+  tree?: ManifestEntry[];
+  building?: ManifestEntry[];
+  rock?: ManifestEntry[];
 }
 
 let manifestPromise: Promise<Manifest> | null = null;
@@ -83,11 +94,23 @@ export async function loadVehicleCatalog(): Promise<VehicleModel[]> {
   return list(manifest, 'cars').map((e) => toEntry('cars', e));
 }
 
+const SCENERY_CATEGORIES: SceneryCategory[] = [
+  'buildings',
+  'props',
+  'characters',
+  'barrier',
+  'cone',
+  'pole',
+  'tree',
+  'building',
+  'rock',
+];
+
 export async function loadSceneryCatalog(): Promise<SceneryCatalog> {
   const manifest = await loadManifest();
-  return {
-    buildings: list(manifest, 'buildings').map((e) => toEntry('buildings', e)),
-    props: list(manifest, 'props').map((e) => toEntry('props', e)),
-    characters: list(manifest, 'characters').map((e) => toEntry('characters', e)),
-  };
+  const catalog = {} as SceneryCatalog;
+  for (const category of SCENERY_CATEGORIES) {
+    catalog[category] = list(manifest, category).map((e) => toEntry(category, e));
+  }
+  return catalog;
 }
