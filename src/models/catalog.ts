@@ -35,6 +35,14 @@ const CATEGORY_KEYWORDS: Record<SceneryCategory, string[]> = {
   sign: ['sign', 'tabela', 'billboard'],
 };
 
+function parseModel(file: string) {
+  const base = file.split('/').pop()!.replace(/\.[^/.]+$/, '');
+  return {
+    id: base,
+    label: base.replace(/[-_]/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase()),
+  };
+}
+
 export async function loadVehicleCatalog(): Promise<VehicleModel[]> {
   const res = await fetch('/models/manifest.json');
   if (!res.ok) {
@@ -42,30 +50,18 @@ export async function loadVehicleCatalog(): Promise<VehicleModel[]> {
   }
 
   const json = await res.json();
+  const cars: string[] = Array.isArray(json?.cars) ? json.cars : [];
 
-  let items: string[] = [];
-  if (Array.isArray(json)) {
-    items = json;
-  } else if (json && Array.isArray(json.models)) {
-    items = json.models;
-  } else if (json && Array.isArray(json.files)) {
-    items = json.files;
-  }
-
-  return items
+  return cars
     .filter((file: string) =>
       CAR_KEYWORDS.some((kw) => file.toLowerCase().includes(kw))
     )
     .map((file: string) => {
-      const base = file.split('/').pop()!.replace(/\.[^/.]+$/, '');
-      const id = base;
-      const label = base
-        .replace(/[-_]/g, ' ')
-        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+      const { id, label } = parseModel(file);
       return {
         id,
         label,
-        path: file.startsWith('/') ? file : `/models/${file}`,
+        path: `/models/cars/${file}`,
       };
     });
 }
@@ -78,15 +74,6 @@ export async function loadSceneryCatalog(): Promise<SceneryCatalog> {
 
   const json = await res.json();
 
-  let items: string[] = [];
-  if (Array.isArray(json)) {
-    items = json;
-  } else if (json && Array.isArray(json.models)) {
-    items = json.models;
-  } else if (json && Array.isArray(json.files)) {
-    items = json.files;
-  }
-
   const catalog: SceneryCatalog = {
     barrier: [],
     cone: [],
@@ -97,24 +84,34 @@ export async function loadSceneryCatalog(): Promise<SceneryCatalog> {
     sign: [],
   };
 
-  for (const file of items) {
-    const lower = file.toLowerCase();
-    let category: SceneryCategory | null = null;
-    for (const [cat, kws] of Object.entries(CATEGORY_KEYWORDS)) {
-      if (kws.some((kw) => lower.includes(kw))) {
-        category = cat as SceneryCategory;
-        break;
-      }
-    }
-    if (!category) continue;
+  const sceneryGroups: Array<{ folder: string; files: string[] }> = [];
+  if (Array.isArray(json?.buildings)) {
+    sceneryGroups.push({ folder: 'buildings', files: json.buildings });
+  }
+  if (Array.isArray(json?.props)) {
+    sceneryGroups.push({ folder: 'props', files: json.props });
+  }
 
-    const base = file.split('/').pop()!.replace(/\.[^/.]+$/, '');
-    catalog[category].push({
-      id: base,
-      label: base.replace(/[-_]/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase()),
-      path: file.startsWith('/') ? file : `/models/${file}`,
-      category,
-    });
+  for (const { folder, files } of sceneryGroups) {
+    for (const file of files) {
+      const lower = file.toLowerCase();
+      let category: SceneryCategory | null = null;
+      for (const [cat, kws] of Object.entries(CATEGORY_KEYWORDS)) {
+        if (kws.some((kw) => lower.includes(kw))) {
+          category = cat as SceneryCategory;
+          break;
+        }
+      }
+      if (!category) continue;
+
+      const { id, label } = parseModel(file);
+      catalog[category].push({
+        id,
+        label,
+        path: `/models/${folder}/${file}`,
+        category,
+      });
+    }
   }
 
   return catalog;
