@@ -66,7 +66,7 @@ function Sun({ targetRef }: { targetRef: React.MutableRefObject<{ position: THRE
     <directionalLight
       ref={lightRef}
       position={[10, 20, 10]}
-      intensity={1}
+      intensity={0.9}
       castShadow
       shadow-mapSize={[2048, 2048]}
       shadow-camera-left={-30}
@@ -147,18 +147,18 @@ export default function App() {
             shadows
             toneMapping={THREE.ACESFilmicToneMapping}
             camera={{ position: [0, 6, 12], fov: 60 }}
-            gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }}
+            gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance', outputColorSpace: THREE.SRGBColorSpace, toneMappingExposure: 0.9 }}
           >
-            <ambientLight intensity={0.6} />
+            <ambientLight intensity={0.25} />
             <Sun targetRef={targetRef} />
-            <Environment preset="sunset" />
+            <Environment preset="sunset" environmentIntensity={0.4} />
             <Suspense fallback={null}>
               <Track />
               <Vehicle targetRef={targetRef} startPosition={startPos} startYaw={startYaw} onUpdate={setGame} model={selected} />
               <FollowCam target={targetRef.current} />
             </Suspense>
             <EffectComposer>
-              <Bloom intensity={1.2} />
+              <Bloom intensity={0.2} luminanceThreshold={0.95} luminanceSmoothing={0.2} />
               <Vignette />
             </EffectComposer>
             <FpsText />
