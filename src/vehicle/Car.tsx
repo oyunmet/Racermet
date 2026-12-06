@@ -1,12 +1,11 @@
 import * as THREE from 'three';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Component, Suspense, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { COLORS } from '../config';
 import { VehicleModel } from '../models/catalog';
 import { applyColormap, loadColormap } from '../models/colormap';
-import { Component } from 'react';
-import type { ReactNode } from 'react';
 
 class ModelBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -117,10 +116,18 @@ function ProceduralCar({ steerAngle, wheelRotation, color }: ProceduralCarProps)
   );
 }
 
-function GltfCar({ model }: { model: VehicleModel }) {
+interface GltfCarProps {
+  model: VehicleModel;
+  steerAngle: number;
+  wheelRotation: number;
+}
+
+function GltfCar({ model, steerAngle, wheelRotation }: GltfCarProps) {
   const gltf = useGLTF(model.path);
   const [glbScene, setGlbScene] = useState<THREE.Group | null>(null);
   const [colormap, setColormap] = useState<THREE.Texture | null>(null);
+  const wheelsRef = useRef<THREE.Object3D[]>([]);
+  const frontWheelsRef = useRef<THREE.Object3D[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -161,6 +168,18 @@ function GltfCar({ model }: { model: VehicleModel }) {
         }
       });
 
+      wheelsRef.current = [];
+      frontWheelsRef.current = [];
+      scene.traverse((child: THREE.Object3D) => {
+        const name = (child.name || '').toLowerCase();
+        if (name.includes('wheel')) {
+          wheelsRef.current.push(child);
+          if (name.includes('front')) {
+            frontWheelsRef.current.push(child);
+          }
+        }
+      });
+
       applyColormap(scene, colormap);
 
       setGlbScene(scene);
@@ -169,6 +188,18 @@ function GltfCar({ model }: { model: VehicleModel }) {
       throw err;
     }
   }, [gltf.scene, colormap]);
+
+  useFrame(() => {
+    const steer = Number.isFinite(steerAngle) ? steerAngle : 0;
+    const rot = Number.isFinite(wheelRotation) ? wheelRotation : 0;
+
+    for (const wheel of frontWheelsRef.current) {
+      wheel.rotation.y = steer;
+    }
+    for (const wheel of wheelsRef.current) {
+      wheel.rotation.x += rot;
+    }
+  });
 
   if (!glbScene) return null;
   return <primitive object={glbScene} />;
@@ -186,9 +217,9 @@ export function Car({ steerAngle, wheelRotation, color = COLORS.BODY, model }: C
   );
 
   return (
-    <ModelBoundary fallback={fallback}>
+    <ModelBoundary key={model.path} fallback={fallback}>
       <Suspense fallback={fallback}>
-        <GltfCar model={model} />
+        <GltfCar model={model} steerAngle={steerAngle} wheelRotation={wheelRotation} />
       </Suspense>
     </ModelBoundary>
   );

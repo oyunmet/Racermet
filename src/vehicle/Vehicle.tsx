@@ -137,12 +137,15 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
     game.raceTime = raceTime.current;
   });
 
+  const steerAngle = Number.isFinite(physics.state.steerAngle) ? physics.state.steerAngle : 0;
+  const wheelRotation = Number.isFinite(physics.state.speed) ? physics.state.speed * 0.1 : 0;
+
   return (
     <group ref={groupRef}>
       <Car
         model={model}
-        steerAngle={Number.isFinite(physics.state.steerAngle) ? physics.state.steerAngle : 0}
-        wheelRotation={Number.isFinite(physics.state.speed) ? physics.state.speed * 0.1 : 0}
+        steerAngle={steerAngle}
+        wheelRotation={wheelRotation}
       />
     </group>
   );

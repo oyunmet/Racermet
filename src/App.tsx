@@ -12,6 +12,18 @@ import { getTrackStart } from './track/spline';
 import { Hud } from './ui/Hud';
 import { loadVehicleCatalog, VehicleModel } from './models/catalog';
 
+const PREFERRED_DEFAULT_IDS = ['race-future', 'sedan-sports', 'hatchback-sports'];
+const NON_DEFAULT_IDS = ['ambulance', 'firetruck', 'garbage', 'tractor', 'delivery'];
+
+function pickDefaultVehicle(list: VehicleModel[]): VehicleModel | null {
+  for (const id of PREFERRED_DEFAULT_IDS) {
+    const found = list.find((v) => v.id === id);
+    if (found) return found;
+  }
+  const firstAllowed = list.find((v) => !NON_DEFAULT_IDS.includes(v.id));
+  return firstAllowed ?? list[0] ?? null;
+}
+
 function FpsText() {
   const [fps, setFps] = useState(0);
   const last = useRef(performance.now());
@@ -112,7 +124,7 @@ export default function App() {
     loadVehicleCatalog()
       .then((list) => {
         setCatalog(list);
-        setSelected((prev) => prev ?? list[0] ?? null);
+        setSelected((prev) => prev ?? pickDefaultVehicle(list));
       })
       .catch(console.error);
   }, []);
