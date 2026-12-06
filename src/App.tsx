@@ -3,6 +3,8 @@ import React, { Suspense, useCallback, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, PerformanceMonitor } from '@react-three/drei';
 import { DebugOverlay, GameErrorBoundary } from './debug';
+import { Car } from './vehicle/Car';
+import { FollowCam } from './camera/FollowCam';
 
 function FpsText() {
   const [fps, setFps] = useState(0);
@@ -42,35 +44,13 @@ function FpsText() {
   );
 }
 
-function World() {
-  const cubeRef = useRef<THREE.Mesh>(null!);
-
-  useFrame((state) => {
-    const cube = cubeRef.current;
-    if (!cube) return;
-    cube.rotation.x += 0.01;
-    cube.rotation.y += 0.015;
+export default function App() {
+  const targetRef = useRef<{ position: THREE.Vector3; yaw: number; speed: number }>({
+    position: new THREE.Vector3(0, 1, 0),
+    yaw: 0,
+    speed: 0,
   });
 
-  return (
-    <>
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[10, 20, 10]} intensity={1} castShadow />
-      <mesh ref={cubeRef}>
-        <boxGeometry args={[2, 2, 2]} />
-        <meshStandardMaterial color="#ff3366" roughness={0.2} metalness={0.8} />
-      </mesh>
-      <mesh>
-        <planeGeometry args={[200, 200]} />
-        <meshStandardMaterial color="#333333" />
-      </mesh>
-      <gridHelper args={[200, 40]} />
-      <FpsText />
-    </>
-  );
-}
-
-export default function App() {
   return (
     <GameErrorBoundary>
       <DebugOverlay>
@@ -80,9 +60,18 @@ export default function App() {
             camera={{ position: [0, 6, 12], fov: 60 }}
             gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }}
           >
+            <ambientLight intensity={0.6} />
+            <directionalLight position={[10, 20, 10]} intensity={1} castShadow />
+            <mesh>
+              <planeGeometry args={[200, 200]} />
+              <meshStandardMaterial color="#333333" />
+            </mesh>
+            <gridHelper args={[200, 40]} />
             <Suspense fallback={null}>
-              <World />
+              <Car steerAngle={0} wheelRotation={0} />
+              <FollowCam target={targetRef.current} />
             </Suspense>
+            <FpsText />
             <PerformanceMonitor />
           </Canvas>
         </div>
