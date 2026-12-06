@@ -39,7 +39,7 @@ export const DebugOverlay: React.FC<{ children?: ReactNode }> = ({ children }) =
           boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
         }}>
           <div style={{ fontWeight: 'bold', marginBottom: '6px', color: '#ffcccc' }}>HATA / UYARI</div>
-          <ul style={{ margin: 0, paddingLeft: 16px }}>
+          <ul style={{ margin: 0, paddingLeft: 16 }}>
             {errors.map((err, i) => (
               <li key={i} style={{ marginBottom: '4px', whiteSpace: 'pre-wrap' }}>{err}</li>
             ))}

@@ -1,51 +1,50 @@
-GÖREV: Bu repodaki TÜM eski kodu sil (.git hariç) ve sıfırdan, mobil tarayıcıda çalışan, Asphalt 8 tarzı arcade bir 3D yarış oyunu kur. Eski oyun bozuktu; hiçbir eski dosyayı veya fikri referans alma.
+GÖREV: src/ klasöründeki mevcut oyun kodunu yok say ve tarayıcıda çalışan, yüksek çözünürlüklü, Asphalt 8 tarzı arcade 3D yarış oyununu SIFIRDAN yaz. index.html ve package.json dosyalarını koru; package.json'a gerekirse bağımlılık ekle.
+
+AİDER KURALLARI (çok önemli)
+- Her dosya en fazla 150 satır olsun. Büyük işi birçok küçük dosyaya böl.
+- Bir mesajda yalnızca istenen ADIMI yap, sonraki adıma geçme.
+- Her dosyayı eksiksiz yaz, "..." ile kısaltma.
+- Kod yorumları ve arayüz metinleri Türkçe.
+- Tüm sabitler src/config.ts içinde olsun.
 
 TEKNOLOJİ
-- Vite + TypeScript + React (yalnızca menü/HUD için) + Three.js (@react-three/fiber, @react-three/drei) + Rapier (@dimforge/rapier3d-compat) fizik + Zustand durum yönetimi.
-- Tamamen web: Vercel'e deploy edilebilir (build: npm run build, çıktı: dist). React Native/Expo KULLANMA.
-- Arayüz dili Türkçe. Kod yorumları Türkçe.
+Vite + TypeScript + React (sadece menü/HUD) + Three.js (@react-three/fiber, @react-three/drei) + @react-three/postprocessing + Zustand. Fizik için Rapier KULLANMA, kendi arcade raycast fiziğini yaz (daha az hata riski).
 
-HEDEF KALİTE
-- Mobilde 60 FPS hedefi, düşük cihazda otomatik kalite düşürme (gölge, parçacık, çözünürlük ölçeği). FPS göstergesi debug modunda.
-- Yatay (landscape) ekran zorunlu; dikeyde "Telefonu yatay çevir" uyarısı.
-- Her aşama sonunda npm run build hatasız geçmeli, çalışır halde git commit atılmalı.
+YÜKSEK ÇÖZÜNÜRLÜK VE GÖRSEL KALİTE
+- Canvas dpr={[1, 2]} olsun, antialias açık, toneMapping ACESFilmic, outputColorSpace sRGB.
+- Gölge: directionalLight, 2048x2048 shadow map, araca göre takip eden gölge kutusu.
+- Ortam: drei <Environment> (preset="sunset" veya "city"), gerçekçi yansımalar.
+- Araç boyası: MeshPhysicalMaterial (metalness, roughness, clearcoat).
+- Post-processing: Bloom (nitro ve farlar için), hafif vignette, hız arttıkça hareket bulanıklığı hissi (FOV + hız çizgileri).
+- Pist: asfalt dokusu CanvasTexture ile prosedürel üretilsin (dosya indirmek gerekmesin), anisotropy 16, tekrar eden dokular.
+- Kalite ayarı: Düşük / Orta / Yüksek. Yüksek: dpr 2, 2048 gölge, bloom. Düşük: dpr 1, 1024 gölge, bloom yok. Otomatik FPS düşüşünde kalite azalt (drei PerformanceMonitor).
+- Araç modeli: önce prosedürel (gövde, kabin, 4 tekerlek, arka kanat, farlar). Daha sonra src/models/ klasöründen .glb yükleme desteği ekle (useGLTF). Model dosyası uydurma, ben CC0 modeli kendim indirip koyacağım.
 
-AŞAMA 1 – İSKELET VE ARAÇ HİSSİ (en önemli)
-- Sahne, ışık, gökyüzü, sis, tek düz test pisti.
-- Arcade araç fiziği: raycast tabanlı süspansiyon, ivmelenme/fren eğrileri, yanal tutuş, hız arttıkça direksiyon azalması, el freniyle drift, drift sırasında nitro dolumu.
-- Nitro: basılı tutunca hız artışı, FOV genişlemesi, kamera sarsıntısı, hız çizgileri efekti, bitince soğuma.
-- Takip kamerası: yumuşak lerp, hıza göre uzaklaşma ve FOV, drift'te hafif yan açı.
-- Kontroller: mobilde sol altta dokunmatik direksiyon, sağ altta GAZ/FREN, NİTRO ve EL FRENİ butonları, isteğe bağlı eğim (gyro) sensörü. Masaüstünde WASD/ok tuşları + Boşluk (el freni) + Shift (nitro). Çoklu dokunuş sorunsuz çalışmalı.
-- Araç modeli: önce prosedürel (kutu+tekerlek) yer tutucu; model katmanı glTF ile değiştirilebilir olsun. Telifsiz (CC0) model kullanılacaksa kaynağını ve lisansını README'ye yaz, uydurma link verme.
+ADIMLAR (her biri ayrı mesajla istenecek)
 
-AŞAMA 2 – PİST SİSTEMİ
-- Pistler CatmullRom spline kontrol noktalarından üretilsin (yol mesh'i, kerb, bariyer, çizgiler otomatik).
-- Görünmez duvar yerine bariyer çarpışması: sürtünme ve hız kaybı, kamera sarsıntısı, kıvılcım.
-- Checkpoint sistemi, tur sayacı, yanlış yöne gidişi algılama, pistten çıkınca geri koyma (reset) butonu.
-- Optimizasyon: pist parçalarını chunk'la, görünmeyenleri çizme, instancing kullan.
-- İlk pist: "İstanbul Boğaz Sahil Yolu". Sonra Kapadokya, Pamukkale, Karadeniz yaylası eklenebilecek JSON tabanlı pist formatı kur.
+ADIM 0 – TEŞHİS
+- src/debug.tsx: window.onerror ve unhandledrejection hatalarını ekranın üstünde kırmızı bir kutuda gösteren bileşen. React ErrorBoundary da aynısını göstersin.
+- src/App.tsx: ErrorBoundary + Canvas + dönen bir küp, bir zemin, ışık. FPS yazısı sol üstte.
+- Siyah ekran olmamalı, olursa hata ekranda yazmalı.
 
-AŞAMA 3 – YAPAY ZEKA RAKİPLER
-- 7 AI rakip (toplam 8 araç): spline üzerinde racing line takibi, zorluk seviyesine göre hız/hata payı, hafif rastgele hat sapması, rubber-banding (çok açık farkta ayarlama), çarpışmada tepki.
-- Sıralama, önündeki rakip ve fark (sn) hesabı gerçek zamanlı.
+ADIM 1 – ARAÇ VE KONTROL
+- src/config.ts, src/input.ts (klavye WASD/ok, Boşluk el freni, Shift nitro; dokunmatik butonlar için de aynı input store), src/vehicle/physics.ts (ivme, fren, yanal tutuş, hızla azalan direksiyon, drift, nitro), src/vehicle/Car.tsx (görsel model), src/camera/FollowCam.tsx (yumuşak takip, hıza göre FOV, delta sınırlı, NaN koruması).
+- Fizik dosyasındaki tüm değerler NaN kontrolünden geçsin.
 
-AŞAMA 4 – OYUN DÖNGÜSÜ VE ARAYÜZ
-- Ana menü, garaj (araç seçimi, renk), pist/mod seçimi, ayarlar (kalite, ses, kontrol hassasiyeti).
-- Yarış başı 3-2-1 geri sayım; geri sayımda kontroller kilitli.
-- HUD: hız, vites, RPM, nitro çubuğu, tur, süre, sıra, minimap.
-- Yarış sonu ekranı: sıralama, en iyi tur, ödül puanı.
-- Kariyer: puanla araç açma ve geliştirme (motor, nitro, tutuş). localStorage'a kaydet.
-- Modlar: Tek yarış, Zamana karşı, Eleme.
+ADIM 2 – PİST
+- src/track/spline.ts: CatmullRom ile kapalı pist, kontrol noktaları config'de.
+- src/track/Track.tsx: yol mesh'i, kerb, bariyer, orta çizgi, çevre zemini, gökyüzü.
+- Bariyer çarpışması: yavaşlama ve kıvılcım. Checkpoint, tur sayacı, reset butonu (R tuşu).
 
-AŞAMA 5 – CİLA
-- Ses: WebAudio ile hıza/RPM'e bağlı motor sesi, lastik gıcırtısı, nitro, çarpma. Dosya gerekmeden sentezle.
-- Efektler: lastik izi, drift dumanı, nitro alevi, yağmur ve gece/gündüz seçeneği.
-- Yükleme ekranı, hata sınırı (error boundary), duraklatma menüsü.
+ADIM 3 – HUD VE MOBİL KONTROL
+- src/ui/Hud.tsx: hız, vites, nitro çubuğu, tur, süre. Yatay ekran uyarısı.
+- src/ui/TouchControls.tsx: direksiyon, GAZ, FREN, NİTRO, EL FRENİ; çoklu dokunuş.
 
-KURALLAR
-- Her aşamayı bitirmeden sonrakine geçme. Her aşamanın sonunda: ne yaptığını, nasıl test edeceğimi ve bilinen eksikleri kısaca yaz.
-- Gerçek bir oyun mantığı olmayan süslü ama çalışmayan arayüz yazma. Çalışmayan özelliği "yakında" diye bırakma, ya yap ya listele.
-- Tüm sabitleri (ivme, tutuş, nitro gücü) tek bir config dosyasında topla ki kolay ayarlayayım.
-- README'ye kurulum, kontroller, mimari ve Vercel deploy adımlarını yaz.
+ADIM 4 – AI RAKİPLER
+- src/ai/Racer.ts: 7 rakip, spline takibi, zorluk seviyesi, rubber-banding. Sıralama ve fark hesabı.
 
-Şimdi eski kodu sil, projeyi kur ve SADECE AŞAMA 1'i tamamla.
+ADIM 5 – MENÜ VE CİLA
+- Ana menü, 3-2-1 geri sayım, yarış sonu ekranı, WebAudio motor sesi, drift dumanı, lastik izi, nitro alevi.
+
+Her adım sonunda: yaptıklarını 3 satırda yaz, nasıl test edeceğimi söyle.
+Şimdi bütün adımları sıra sıra yap
