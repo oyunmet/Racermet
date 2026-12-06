@@ -77,7 +77,9 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
       started.current = true;
     }
 
-    const dt = Math.min(Math.max(delta, 0), 0.05);
+    const dt = Number.isFinite(delta)
+      ? Math.min(Math.max(delta, 0), 0.05)
+      : 0;
     physics.update(dt);
 
     const p = physics.state.position;
@@ -100,16 +102,12 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
     const distToTrack = p.distanceTo(nearest);
 
     let surface = 1;
-    let barrierHit = false;
-
     if (distToTrack > RADIUS + TRACK.BARRIER_OFFSET - 1) {
       surface = TRACK.BARRIER_SPEED_FACTOR;
-      barrierHit = true;
     } else if (distToTrack > RADIUS + TRACK.OFF_TRACK_MARGIN) {
       surface = TRACK.OFF_TRACK_SPEED_FACTOR;
     }
     physics.setSurface(surface);
-    if (barrierHit) physics.hitBarrier();
 
     const cpIndex = nextCp.current;
     const cp = checkpoints[cpIndex];
