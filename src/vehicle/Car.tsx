@@ -1,9 +1,18 @@
 import * as THREE from 'three';
-import { useRef, useState, useEffect } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { COLORS } from '../config';
 import { VehicleModel } from '../models/catalog';
+import { applyColormap, loadColormap } from '../models/colormap';
+import { Component } from 'react';
+import type { ReactNode } from 'react';
+
+class ModelBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
 
 interface CarProps {
   steerAngle: number;
@@ -12,17 +21,116 @@ interface CarProps {
   model?: VehicleModel;
 }
 
-export function Car({ steerAngle, wheelRotation, color = COLORS.BODY, model }: CarProps) {
-  const groupRef = useRef<THREE.Group>(null!);
-  const [glbScene, setGlbScene] = useState<THREE.Group | null>(null);
-  const [glbError, setGlbError] = useState(false);
+interface ProceduralCarProps {
+  steerAngle: number;
+  wheelRotation: number;
+  color: number;
+}
 
+function ProceduralCar({ steerAngle, wheelRotation, color }: ProceduralCarProps) {
   const wheelFLRef = useRef<THREE.Group>(null!);
   const wheelFRRef = useRef<THREE.Group>(null!);
   const wheelRLRef = useRef<THREE.Group>(null!);
   const wheelRRRef = useRef<THREE.Group>(null!);
 
-  const gltf = useGLTF(model ? model.path : '/models/car.glb');
+  useFrame(() => {
+    const steer = Number.isFinite(steerAngle) ? steerAngle : 0;
+    const rot = Number.isFinite(wheelRotation) ? wheelRotation : 0;
+
+    if (wheelFLRef.current) wheelFLRef.current.rotation.y = steer;
+    if (wheelFRRef.current) wheelFRRef.current.rotation.y = steer;
+    if (wheelRLRef.current) wheelRLRef.current.rotation.x += rot;
+    if (wheelRRRef.current) wheelRRRef.current.rotation.x += rot;
+  });
+
+  return (
+    <>
+      <mesh castShadow receiveShadow>
+        <boxGeometry args={[2.2, 0.9, 4.2]} />
+        <meshPhysicalMaterial
+          color={color}
+          metalness={0.8}
+          roughness={0.25}
+          clearcoat={1}
+          clearcoatRoughness={0.1}
+        />
+      </mesh>
+      <mesh position={[0, 0.6, -0.3]}>
+        <boxGeometry args={[1.6, 0.6, 1.4]} />
+        <meshStandardMaterial color={COLORS.WINDOW} roughness={0.1} metalness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.8, 1.8]} rotation={[-0.3, 0, 0]}>
+        <boxGeometry args={[2.4, 0.2, 0.6]} />
+        <meshStandardMaterial color={0x111111} />
+      </mesh>
+      <pointLight position={[1.1, 0.2, -1.9]} intensity={2} distance={10} color={0xffffff} />
+      <pointLight position={[-1.1, 0.2, -1.9]} intensity={2} distance={10} color={0xffffff} />
+      <mesh position={[1.1, 0.3, 1.9]}>
+        <boxGeometry args={[0.3, 0.2, 0.1]} />
+        <meshStandardMaterial color={0xff0000} emissive={0xff0000} emissiveIntensity={2} />
+      </mesh>
+      <mesh position={[-1.1, 0.3, 1.9]}>
+        <boxGeometry args={[0.3, 0.2, 0.1]} />
+        <meshStandardMaterial color={0xff0000} emissive={0xff0000} emissiveIntensity={2} />
+      </mesh>
+      <group ref={wheelFLRef} position={[1.2, 0.1, -1.2]}>
+        <mesh>
+          <cylinderGeometry args={[0.35, 0.35, 0.5, 16]} />
+          <meshStandardMaterial color={COLORS.WHEEL} roughness={0.8} />
+        </mesh>
+        <mesh>
+          <cylinderGeometry args={[0.2, 0.2, 0.48, 16]} />
+          <meshStandardMaterial color={0x888888} roughness={0.4} metalness={0.6} />
+        </mesh>
+      </group>
+      <group ref={wheelFRRef} position={[-1.2, 0.1, -1.2]}>
+        <mesh>
+          <cylinderGeometry args={[0.35, 0.35, 0.5, 16]} />
+          <meshStandardMaterial color={COLORS.WHEEL} roughness={0.8} />
+        </mesh>
+        <mesh>
+          <cylinderGeometry args={[0.2, 0.2, 0.48, 16]} />
+          <meshStandardMaterial color={0x888888} roughness={0.4} metalness={0.6} />
+        </mesh>
+      </group>
+      <group ref={wheelRLRef} position={[1.2, 0.1, 1.2]}>
+        <mesh>
+          <cylinderGeometry args={[0.35, 0.35, 0.5, 16]} />
+          <meshStandardMaterial color={COLORS.WHEEL} roughness={0.8} />
+        </mesh>
+        <mesh>
+          <cylinderGeometry args={[0.2, 0.2, 0.48, 16]} />
+          <meshStandardMaterial color={0x888888} roughness={0.4} metalness={0.6} />
+        </mesh>
+      </group>
+      <group ref={wheelRRRef} position={[-1.2, 0.1, 1.2]}>
+        <mesh>
+          <cylinderGeometry args={[0.35, 0.35, 0.5, 16]} />
+          <meshStandardMaterial color={COLORS.WHEEL} roughness={0.8} />
+        </mesh>
+        <mesh>
+          <cylinderGeometry args={[0.2, 0.2, 0.48, 16]} />
+          <meshStandardMaterial color={0x888888} roughness={0.4} metalness={0.6} />
+        </mesh>
+      </group>
+    </>
+  );
+}
+
+function GltfCar({ model }: { model: VehicleModel }) {
+  const gltf = useGLTF(model.path);
+  const [glbScene, setGlbScene] = useState<THREE.Group | null>(null);
+  const [colormap, setColormap] = useState<THREE.Texture | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadColormap().then((texture) => {
+      if (!cancelled) setColormap(texture);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!gltf.scene) return;
@@ -33,7 +141,7 @@ export function Car({ steerAngle, wheelRotation, color = COLORS.BODY, model }: C
       box.getSize(size);
 
       const targetLength = 4.2;
-      const s = targetLength / size.z;
+      const s = size.z > 0 ? targetLength / size.z : 1;
       scene.scale.set(s, s, s);
       scene.updateMatrixWorld();
 
@@ -45,109 +153,43 @@ export function Car({ steerAngle, wheelRotation, color = COLORS.BODY, model }: C
       const box3 = new THREE.Box3().setFromObject(scene);
       scene.position.y = -box3.min.y;
 
-      scene.traverse((child) => {
-        if (child.isMesh) {
-          child.castShadow = true;
-          child.receiveShadow = true;
+      scene.traverse((child: THREE.Object3D) => {
+        if ((child as THREE.Mesh).isMesh) {
+          const mesh = child as THREE.Mesh;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
         }
       });
 
+      applyColormap(scene, colormap);
+
       setGlbScene(scene);
-      setGlbError(false);
     } catch (err) {
       console.error('GLB işleme hatası:', err);
-      setGlbError(true);
+      throw err;
     }
-  }, [gltf.scene]);
+  }, [gltf.scene, colormap]);
 
-  useFrame(() => {
-    const steer = Number.isFinite(steerAngle) ? steerAngle : 0;
-    const rot = Number.isFinite(wheelRotation) ? wheelRotation : 0;
+  if (!glbScene) return null;
+  return <primitive object={glbScene} />;
+}
 
-    if (!glbScene) {
-      if (wheelFLRef.current) wheelFLRef.current.rotation.y = steer;
-      if (wheelFRRef.current) wheelFRRef.current.rotation.y = steer;
-      if (wheelRLRef.current) wheelRLRef.current.rotation.x += rot;
-      if (wheelRRRef.current) wheelRRRef.current.rotation.x += rot;
-    }
-  });
+export function Car({ steerAngle, wheelRotation, color = COLORS.BODY, model }: CarProps) {
+  if (!model) {
+    return (
+      <ProceduralCar steerAngle={steerAngle} wheelRotation={wheelRotation} color={color} />
+    );
+  }
+
+  const fallback = (
+    <ProceduralCar steerAngle={steerAngle} wheelRotation={wheelRotation} color={color} />
+  );
 
   return (
-    <group ref={groupRef}>
-      {glbScene && !glbError ? (
-        <primitive object={glbScene} />
-      ) : (
-        <>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[2.2, 0.9, 4.2]} />
-            <meshPhysicalMaterial
-              color={color}
-              metalness={0.8}
-              roughness={0.25}
-              clearcoat={1}
-              clearcoatRoughness={0.1}
-            />
-          </mesh>
-          <mesh position={[0, 0.6, -0.3]}>
-            <boxGeometry args={[1.6, 0.6, 1.4]} />
-            <meshStandardMaterial color={COLORS.WINDOW} roughness={0.1} metalness={0.9} />
-          </mesh>
-          <mesh position={[0, 0.8, 1.8]} rotation={[-0.3, 0, 0]}>
-            <boxGeometry args={[2.4, 0.2, 0.6]} />
-            <meshStandardMaterial color={0x111111} />
-          </mesh>
-          <pointLight position={[1.1, 0.2, -1.9]} intensity={2} distance={10} color={0xffffff} />
-          <pointLight position={[-1.1, 0.2, -1.9]} intensity={2} distance={10} color={0xffffff} />
-          <mesh position={[1.1, 0.3, 1.9]}>
-            <boxGeometry args={[0.3, 0.2, 0.1]} />
-            <meshStandardMaterial color={0xff0000} emissive={0xff0000} emissiveIntensity={2} />
-          </mesh>
-          <mesh position={[-1.1, 0.3, 1.9]}>
-            <boxGeometry args={[0.3, 0.2, 0.1]} />
-            <meshStandardMaterial color={0xff0000} emissive={0xff0000} emissiveIntensity={2} />
-          </mesh>
-          <group ref={wheelFLRef} position={[1.2, 0.1, -1.2]}>
-            <mesh>
-              <cylinderGeometry args={[0.35, 0.35, 0.5, 16]} />
-              <meshStandardMaterial color={COLORS.WHEEL} roughness={0.8} />
-            </mesh>
-            <mesh>
-              <cylinderGeometry args={[0.2, 0.2, 0.48, 16]} />
-              <meshStandardMaterial color={0x888888} roughness={0.4} metalness={0.6} />
-            </mesh>
-          </group>
-          <group ref={wheelFRRef} position={[-1.2, 0.1, -1.2]}>
-            <mesh>
-              <cylinderGeometry args={[0.35, 0.35, 0.5, 16]} />
-              <meshStandardMaterial color={COLORS.WHEEL} roughness={0.8} />
-            </mesh>
-            <mesh>
-              <cylinderGeometry args={[0.2, 0.2, 0.48, 16]} />
-              <meshStandardMaterial color={0x888888} roughness={0.4} metalness={0.6} />
-            </mesh>
-          </group>
-          <group ref={wheelRLRef} position={[1.2, 0.1, 1.2]}>
-            <mesh>
-              <cylinderGeometry args={[0.35, 0.35, 0.5, 16]} />
-              <meshStandardMaterial color={COLORS.WHEEL} roughness={0.8} />
-            </mesh>
-            <mesh>
-              <cylinderGeometry args={[0.2, 0.2, 0.48, 16]} />
-              <meshStandardMaterial color={0x888888} roughness={0.4} metalness={0.6} />
-            </mesh>
-          </group>
-          <group ref={wheelRRRef} position={[-1.2, 0.1, 1.2]}>
-            <mesh>
-              <cylinderGeometry args={[0.35, 0.35, 0.5, 16]} />
-              <meshStandardMaterial color={COLORS.WHEEL} roughness={0.8} />
-            </mesh>
-            <mesh>
-              <cylinderGeometry args={[0.2, 0.2, 0.48, 16]} />
-              <meshStandardMaterial color={0x888888} roughness={0.4} metalness={0.6} />
-            </mesh>
-          </group>
-        </>
-      )}
-    </group>
+    <ModelBoundary fallback={fallback}>
+      <Suspense fallback={fallback}>
+        <GltfCar model={model} />
+      </Suspense>
+    </ModelBoundary>
   );
 }
