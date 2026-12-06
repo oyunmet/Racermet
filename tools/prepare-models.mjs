@@ -14,15 +14,13 @@ const TEXTURE_DIRS = [
   path.join(ROOT, 'public', 'textures'),
 ];
 
-const CAR_KEYS = ['car', 'sedan', 'taxi', 'police', 'race', 'sport', 'suv', 'truck', 'van'];
-const BUILDING_KEYS = ['building', 'house', 'skyscraper', 'apartment', 'shop', 'tower', 'garage'];
-const PART_KEYS = ['wheel', 'character', 'box', 'tire'];
-
 function classify(fileName) {
   const lower = fileName.toLowerCase();
-  if (CAR_KEYS.some((k) => lower.includes(k))) return 'cars';
-  if (BUILDING_KEYS.some((k) => lower.includes(k))) return 'buildings';
-  if (PART_KEYS.some((k) => lower.includes(k))) return 'parts';
+  if (['wheel', 'tire', 'box'].some((k) => lower.includes(k))) return 'parts';
+  if (lower.includes('character')) return 'characters';
+  if (['debris', 'cone', 'tractor'].some((k) => lower.includes(k))) return 'props';
+  if (['car', 'sedan', 'taxi', 'police', 'race', 'suv', 'truck', 'van', 'hatchback', 'kart', 'ambulance', 'delivery', 'firetruck', 'garbage'].some((k) => lower.includes(k))) return 'cars';
+  if (['building', 'house', 'skyscraper', 'apartment', 'shop', 'tower', 'garage'].some((k) => lower.includes(k))) return 'buildings';
   return 'props';
 }
 
@@ -70,8 +68,8 @@ async function main() {
   const files = fs.readdirSync(RAW_DIR).filter((f) => f.toLowerCase().endsWith('.glb'));
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 
-  const manifest = { cars: [], buildings: [], props: [] };
-  const counts = { cars: 0, buildings: 0, parts: 0, props: 0 };
+  const manifest = { cars: [], buildings: [], props: [], characters: [] };
+  const counts = { cars: 0, buildings: 0, parts: 0, props: 0, characters: 0 };
   const skippedTextures = [];
   let processed = 0;
 
@@ -113,7 +111,7 @@ async function main() {
           Number((bounds.max[2] - bounds.min[2]).toFixed(3)),
         ];
         const kb = Number((fs.statSync(outPath).size / 1024).toFixed(1));
-        manifest[category].push({ file: `${category}/${file}`, size, kb });
+        manifest[category].push({ file, size, kb });
       }
     } catch (err) {
       console.warn(`⚠ ${file}: işlenirken hata oluştu (${err.message}), dosya atlanıyor.`);
@@ -129,7 +127,7 @@ async function main() {
   console.log('\n=== Özet ===');
   console.log(`İşlenen dosya sayısı: ${processed}`);
   console.log(
-    `Kategori sayıları: cars=${counts.cars}, buildings=${counts.buildings}, parts=${counts.parts}, props=${counts.props}`,
+    `Kategori sayıları: cars=${counts.cars}, buildings=${counts.buildings}, parts=${counts.parts}, props=${counts.props}, characters=${counts.characters}`,
   );
   console.log(`Doku bulunamayan dosya sayısı: ${skippedTextures.length}`);
   for (const item of skippedTextures) {
