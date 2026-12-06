@@ -105,7 +105,8 @@ async function main() {
       processed++;
 
       if (category !== 'parts') {
-        const bounds = getBounds(document);
+        const scene = document.getRoot().getDefaultScene() ?? document.getRoot().listScenes()[0];
+        const bounds = getBounds(scene);
         const size = [
           Number((bounds.max[0] - bounds.min[0]).toFixed(3)),
           Number((bounds.max[1] - bounds.min[1]).toFixed(3)),
