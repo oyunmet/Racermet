@@ -3,9 +3,9 @@ import React, { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Car } from './Car';
 import { CarPhysics } from './physics';
-import { input } from '../../input';
-import { trackCurve, getNearestT, getCheckpoints } from '../../track/spline';
-import { TRACK } from '../../config';
+import { input } from '../input';
+import { trackCurve, getNearestT, getCheckpoints } from '../track/spline';
+import { TRACK } from '../config';
 
 export interface VehicleTarget {
   position: THREE.Vector3;

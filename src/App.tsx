@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import React, { Suspense, useCallback, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, PerformanceMonitor, Environment } from '@react-three/drei';
-import { PostProcessing, Bloom, Vignette } from '@react-three/postprocessing';
+import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import { DebugOverlay, GameErrorBoundary } from './debug';
 import { Vehicle } from './vehicle/Vehicle';
 import { FollowCam } from './camera/FollowCam';
@@ -100,10 +100,10 @@ export default function App() {
               <Vehicle targetRef={targetRef} startPosition={startPos} startYaw={startYaw} onUpdate={setGame} />
               <FollowCam target={targetRef.current} />
             </Suspense>
-            <PostProcessing>
+            <EffectComposer>
               <Bloom intensity={1.2} />
               <Vignette />
-            </PostProcessing>
+            </EffectComposer>
             <FpsText />
             <PerformanceMonitor />
           </Canvas>

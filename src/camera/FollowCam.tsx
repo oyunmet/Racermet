@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CAMERA } from '../config';
-import { input } from '../../input';
+import { input } from '../input';
 
 interface FollowCamProps {
   target: { position: THREE.Vector3; yaw: number; speed: number };
