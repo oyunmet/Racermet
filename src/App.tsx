@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import React, { Suspense, useCallback, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Html, PerformanceMonitor } from '@react-three/drei';
+import { Html, PerformanceMonitor, Environment } from '@react-three/drei';
+import { PostProcessing, Bloom, Vignette } from '@react-three/postprocessing';
 import { DebugOverlay, GameErrorBoundary } from './debug';
 import { Vehicle } from './vehicle/Vehicle';
 import { FollowCam } from './camera/FollowCam';
@@ -56,26 +57,51 @@ export default function App() {
     speed: 0,
   });
 
+  const lightRef = useRef<THREE.DirectionalLight>(null!);
+
   const start = getTrackStart();
   const startPos = [start.position.x, start.position.y, start.position.z];
   const startYaw = Math.atan2(start.tangent.x, start.tangent.z);
+
+  useFrame(() => {
+    if (lightRef.current && targetRef.current) {
+      const p = targetRef.current.position;
+      lightRef.current.position.set(p.x + 10, p.y + 20, p.z + 10);
+      lightRef.current.target.position.set(p.x, p.y, p.z);
+      lightRef.current.target.updateMatrixWorld();
+    }
+  });
 
   return (
     <GameErrorBoundary>
       <DebugOverlay>
         <div style={{ width: '100vw', height: '100vh', background: '#000000' }}>
           <Canvas
+            dpr={[1, 2]}
             shadows
+            toneMapping={THREE.ACESFilmicToneMapping}
             camera={{ position: [0, 6, 12], fov: 60 }}
             gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }}
           >
             <ambientLight intensity={0.6} />
-            <directionalLight position={[10, 20, 10]} intensity={1} castShadow />
+            <directionalLight
+              ref={lightRef}
+              position={[10, 20, 10]}
+              intensity={1}
+              castShadow
+              shadow-mapSize={[2048, 2048]}
+              shadow-camera={{ left: -30, right: 30, top: 30, bottom: -30, near: 0.5, far: 100 }}
+            />
+            <Environment preset="sunset" />
             <Suspense fallback={null}>
               <Track />
               <Vehicle targetRef={targetRef} startPosition={startPos} startYaw={startYaw} />
               <FollowCam target={targetRef.current} />
             </Suspense>
+            <PostProcessing>
+              <Bloom intensity={1.2} />
+              <Vignette />
+            </PostProcessing>
             <FpsText />
             <PerformanceMonitor />
           </Canvas>
