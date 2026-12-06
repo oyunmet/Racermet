@@ -9,6 +9,7 @@ import { FollowCam } from './camera/FollowCam';
 import { useInputListeners } from './input';
 import { Track } from './track/Track';
 import { getTrackStart } from './track/spline';
+import { Hud } from './ui/Hud';
 
 function FpsText() {
   const [fps, setFps] = useState(0);
@@ -58,6 +59,7 @@ export default function App() {
   });
 
   const lightRef = useRef<THREE.DirectionalLight>(null!);
+  const [game, setGame] = useState({ speed: 0, lap: 1, lapTime: 0, raceTime: 0 });
 
   const start = getTrackStart();
   const startPos = [start.position.x, start.position.y, start.position.z];
@@ -75,7 +77,7 @@ export default function App() {
   return (
     <GameErrorBoundary>
       <DebugOverlay>
-        <div style={{ width: '100vw', height: '100vh', background: '#000000' }}>
+        <div style={{ width: '100vw', height: '100vh', background: '#000000', position: 'relative' }}>
           <Canvas
             dpr={[1, 2]}
             shadows
@@ -95,7 +97,7 @@ export default function App() {
             <Environment preset="sunset" />
             <Suspense fallback={null}>
               <Track />
-              <Vehicle targetRef={targetRef} startPosition={startPos} startYaw={startYaw} />
+              <Vehicle targetRef={targetRef} startPosition={startPos} startYaw={startYaw} onUpdate={setGame} />
               <FollowCam target={targetRef.current} />
             </Suspense>
             <PostProcessing>
@@ -105,6 +107,7 @@ export default function App() {
             <FpsText />
             <PerformanceMonitor />
           </Canvas>
+          <Hud speed={game.speed} lap={game.lap} lapTime={game.lapTime} raceTime={game.raceTime} />
         </div>
       </DebugOverlay>
     </GameErrorBoundary>

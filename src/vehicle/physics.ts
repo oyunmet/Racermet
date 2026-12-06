@@ -29,6 +29,16 @@ export class CarPhysics {
     nitro: 100,
   };
 
+  public surfaceFactor = 1;
+
+  public setSurface(factor: number) {
+    this.surfaceFactor = Math.max(0.1, Math.min(1, factor));
+  }
+
+  public hitBarrier() {
+    this.state.speed *= CAR.BARRIER_SPEED_FACTOR;
+  }
+
   public update(dt: number): void {
     if (!Number.isFinite(dt) || dt <= 0) return;
 
@@ -59,12 +69,12 @@ export class CarPhysics {
     const forward = new THREE.Vector3(Math.sin(this.state.yaw), 0, Math.cos(this.state.yaw));
     const right = new THREE.Vector3(-forward.z, 0, forward.x);
     const lateral = this.state.velocity.dot(right);
-    const grip = handbrake ? 0.4 : CAR.LATERAL_GRIP;
+    const grip = handbrake ? 0.4 : CAR.LATERAL_GRIP * this.surfaceFactor;
     const lateralForce = right.multiplyScalar(-lateral * grip * dt);
     this.state.velocity.add(lateralForce);
 
     this.state.velocity.add(forward.multiplyScalar(this.state.speed * dt));
-    this.state.velocity.multiplyScalar(CAR.FRICTION);
+    this.state.velocity.multiplyScalar(CAR.FRICTION * this.surfaceFactor);
 
     this.state.position.add(this.state.velocity.clone().multiplyScalar(dt));
 
@@ -83,5 +93,6 @@ export class CarPhysics {
     this.state.speed = 0;
     this.state.steerAngle = 0;
     this.state.nitro = 100;
+    this.surfaceFactor = 1;
   }
 }

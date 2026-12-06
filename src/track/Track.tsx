@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import React, { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
 import { Sky } from '@react-three/drei';
-import { trackCurve } from './spline';
+import { trackCurve, getCheckpoints } from './spline';
 import { TRACK } from '../config';
 
 const WIDTH = TRACK.WIDTH;
@@ -29,6 +29,7 @@ const roadTex = new THREE.CanvasTexture(canvas);
 
 export function Track() {
   const { scene } = useThree();
+  const checkpoints = getCheckpoints();
 
   useEffect(() => {
     scene.fog = new THREE.FogExp2(0x87ceeb, 0.015);
@@ -94,6 +95,12 @@ export function Track() {
       </mesh>
       {curbs}
       {barriers}
+      {checkpoints.map((cp, i) => (
+        <mesh key={`cp${i}`} position={cp.position} rotation={[Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[1.5, 2, 32]} />
+          <meshStandardMaterial color={0xffff00} emissive={0xffff00} emissiveIntensity={1} />
+        </mesh>
+      ))}
       <Sky distance={450000} sunPosition={[0, 0.5, 0]} inclination={0} azimuth={0.25} />
     </>
   );
