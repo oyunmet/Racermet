@@ -3,8 +3,9 @@ import React, { Suspense, useCallback, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, PerformanceMonitor } from '@react-three/drei';
 import { DebugOverlay, GameErrorBoundary } from './debug';
-import { Car } from './vehicle/Car';
+import { Vehicle } from './vehicle/Vehicle';
 import { FollowCam } from './camera/FollowCam';
+import { useInputListeners } from './input';
 
 function FpsText() {
   const [fps, setFps] = useState(0);
@@ -45,6 +46,8 @@ function FpsText() {
 }
 
 export default function App() {
+  useInputListeners();
+
   const targetRef = useRef<{ position: THREE.Vector3; yaw: number; speed: number }>({
     position: new THREE.Vector3(0, 1, 0),
     yaw: 0,
@@ -68,7 +71,7 @@ export default function App() {
             </mesh>
             <gridHelper args={[200, 40]} />
             <Suspense fallback={null}>
-              <Car steerAngle={0} wheelRotation={0} />
+              <Vehicle targetRef={targetRef} />
               <FollowCam target={targetRef.current} />
             </Suspense>
             <FpsText />

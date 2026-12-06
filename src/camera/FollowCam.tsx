@@ -14,15 +14,23 @@ export function FollowCam({ target }: FollowCamProps) {
     const cam = state.camera;
     if (!cam) return;
 
-    const forward = new THREE.Vector3(Math.sin(target.yaw), 0, Math.cos(target.yaw));
+    const yaw = Number.isFinite(target.yaw) ? target.yaw : 0;
+    const pos = target.position;
+
+    const lookX = Number.isFinite(pos.x) ? pos.x : 0;
+    const lookY = Number.isFinite(pos.y) ? pos.y : 0;
+    const lookZ = Number.isFinite(pos.z) ? pos.z : 0;
+
     offset.set(0, CAMERA.FOLLOW_HEIGHT, -CAMERA.FOLLOW_DISTANCE);
-    offset.applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, target.yaw, 0)));
+    offset.applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)));
 
-    const desired = target.position.clone().add(offset);
+    const desired = new THREE.Vector3(lookX, lookY, lookZ).add(offset);
+
     cam.position.lerp(desired, CAMERA.LERP);
-    cam.lookAt(target.position);
+    cam.lookAt(new THREE.Vector3(lookX, lookY, lookZ));
 
-    const fov = THREE.MathUtils.lerp(CAMERA.FOV_MIN, CAMERA.FOV_MAX, Math.min(target.speed / 60, 1));
+    const speed = Number.isFinite(target.speed) ? target.speed : 0;
+    const fov = THREE.MathUtils.lerp(CAMERA.FOV_MIN, CAMERA.FOV_MAX, Math.min(speed / 60, 1));
     cam.fov = THREE.MathUtils.lerp(cam.fov, fov, 0.1);
     cam.updateProjectionMatrix();
 

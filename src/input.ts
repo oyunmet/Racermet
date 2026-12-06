@@ -1,13 +1,10 @@
+import { useEffect } from 'react';
+
 type InputKey = 'left' | 'right' | 'up' | 'down' | 'space' | 'shift';
 
 export class InputStore {
   private keys = new Set<string>();
   public touch: Record<string, boolean> = {};
-
-  constructor() {
-    window.addEventListener('keydown', (e) => this.keys.add(e.key.toLowerCase()));
-    window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
-  }
 
   public is(key: InputKey): boolean {
     if (this.touch[key]) return true;
@@ -50,3 +47,18 @@ export class InputStore {
 }
 
 export const input = new InputStore();
+
+export function useInputListeners() {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => input.keys.add(e.key.toLowerCase());
+    const onKeyUp = (e: KeyboardEvent) => input.keys.delete(e.key.toLowerCase());
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
+}
