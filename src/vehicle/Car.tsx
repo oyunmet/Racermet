@@ -16,8 +16,6 @@ export function Car({ steerAngle, wheelRotation, color = COLORS.BODY, model }: C
   const groupRef = useRef<THREE.Group>(null!);
   const [glbScene, setGlbScene] = useState<THREE.Group | null>(null);
   const [glbError, setGlbError] = useState(false);
-  const wheelMeshes = useRef<THREE.Mesh[]>([]);
-  const steerMeshes = useRef<THREE.Mesh[]>([]);
 
   const wheelFLRef = useRef<THREE.Group>(null!);
   const wheelFRRef = useRef<THREE.Group>(null!);
@@ -49,18 +47,8 @@ export function Car({ steerAngle, wheelRotation, color = COLORS.BODY, model }: C
 
       scene.traverse((child) => {
         if (child.isMesh) {
-          const name = child.name.toLowerCase();
-          if (
-            name.includes('wheel') ||
-            name.includes('tyre') ||
-            name.includes('tire') ||
-            name.includes('jant')
-          ) {
-            wheelMeshes.current.push(child);
-          }
-          if (name.includes('front') || name.includes('steer') || name.includes('ön')) {
-            steerMeshes.current.push(child);
-          }
+          child.castShadow = true;
+          child.receiveShadow = true;
         }
       });
 
@@ -76,14 +64,7 @@ export function Car({ steerAngle, wheelRotation, color = COLORS.BODY, model }: C
     const steer = Number.isFinite(steerAngle) ? steerAngle : 0;
     const rot = Number.isFinite(wheelRotation) ? wheelRotation : 0;
 
-    if (glbScene) {
-      wheelMeshes.current.forEach((m) => {
-        m.rotation.x += rot;
-      });
-      steerMeshes.current.forEach((m) => {
-        m.rotation.y = steer;
-      });
-    } else {
+    if (!glbScene) {
       if (wheelFLRef.current) wheelFLRef.current.rotation.y = steer;
       if (wheelFRRef.current) wheelFRRef.current.rotation.y = steer;
       if (wheelRLRef.current) wheelRLRef.current.rotation.x += rot;
