@@ -1,4 +1,4 @@
-export interface ModelEntry {
+export interface VehicleModel {
   id: string;
   label: string;
   path: string;
@@ -6,10 +6,16 @@ export interface ModelEntry {
   kb: number;
 }
 
+export type ModelEntry = VehicleModel;
+
+export type SceneryModel = VehicleModel;
+
+export type SceneryCategory = 'buildings' | 'props' | 'characters';
+
 export interface SceneryCatalog {
-  buildings: ModelEntry[];
-  props: ModelEntry[];
-  characters: ModelEntry[];
+  buildings: SceneryModel[];
+  props: SceneryModel[];
+  characters: SceneryModel[];
 }
 
 interface ManifestEntry {
@@ -54,7 +60,7 @@ function toSize(size: unknown): [number, number, number] {
   return [1, 1, 1];
 }
 
-function toEntry(category: string, raw: ManifestEntry): ModelEntry {
+function toEntry(category: string, raw: ManifestEntry): VehicleModel {
   const file = raw.file;
   const kb = typeof raw.kb === 'number' && Number.isFinite(raw.kb) ? raw.kb : 0;
   return {
@@ -72,7 +78,7 @@ function list(manifest: Manifest, key: keyof Manifest): ManifestEntry[] {
   return value.filter((e) => e && typeof e.file === 'string');
 }
 
-export async function loadVehicleCatalog(): Promise<ModelEntry[]> {
+export async function loadVehicleCatalog(): Promise<VehicleModel[]> {
   const manifest = await loadManifest();
   return list(manifest, 'cars').map((e) => toEntry('cars', e));
 }
