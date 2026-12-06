@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import React, { Suspense, useCallback, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, PerformanceMonitor, Environment } from '@react-three/drei';
 import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
@@ -10,6 +10,7 @@ import { useInputListeners } from './input';
 import { Track } from './track/Track';
 import { getTrackStart } from './track/spline';
 import { Hud } from './ui/Hud';
+import { loadVehicleCatalog, VehicleModel } from './models/catalog';
 
 function FpsText() {
   const [fps, setFps] = useState(0);
@@ -81,6 +82,13 @@ function Sun({ targetRef }: { targetRef: React.MutableRefObject<{ position: THRE
 export default function App() {
   useInputListeners();
 
+  const [catalog, setCatalog] = useState<VehicleModel[]>([]);
+  const [selected, setSelected] = useState<VehicleModel | null>(null);
+
+  useEffect(() => {
+    loadVehicleCatalog().then(setCatalog).catch(console.error);
+  }, []);
+
   const targetRef = useRef<{ position: THREE.Vector3; yaw: number; speed: number }>({
     position: new THREE.Vector3(0, 1, 0),
     yaw: 0,
@@ -97,6 +105,43 @@ export default function App() {
     <GameErrorBoundary>
       <DebugOverlay>
         <div style={{ width: '100vw', height: '100vh', background: '#000000', position: 'relative' }}>
+          <div style={{
+            position: 'absolute',
+            bottom: 10,
+            left: 10,
+            background: 'rgba(0, 0, 0, 0.6)',
+            padding: '8px',
+            borderRadius: '6px',
+            color: '#fff',
+            fontFamily: 'sans-serif',
+            fontSize: '12px',
+            minWidth: '140px',
+          }}>
+            <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>Araç</div>
+            <select
+              value={selected?.id ?? ''}
+              onChange={(e) => {
+                const id = e.target.value;
+                const m = catalog.find((c) => c.id === id);
+                setSelected(m ?? null);
+              }}
+              style={{
+                width: '100%',
+                padding: '4px',
+                background: '#222',
+                color: '#fff',
+                border: '1px solid #555',
+                borderRadius: '4px',
+              }}
+            >
+              <option value="">Prosedürel</option>
+              {catalog.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </div>
           <Canvas
             dpr={[1, 2]}
             shadows
@@ -109,7 +154,7 @@ export default function App() {
             <Environment preset="sunset" />
             <Suspense fallback={null}>
               <Track />
-              <Vehicle targetRef={targetRef} startPosition={startPos} startYaw={startYaw} onUpdate={setGame} />
+              <Vehicle targetRef={targetRef} startPosition={startPos} startYaw={startYaw} onUpdate={setGame} model={selected} />
               <FollowCam target={targetRef.current} />
             </Suspense>
             <EffectComposer>

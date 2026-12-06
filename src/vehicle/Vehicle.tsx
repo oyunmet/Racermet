@@ -6,6 +6,7 @@ import { CarPhysics } from './physics';
 import { input } from '../input';
 import { trackCurve, getNearestT, getCheckpoints } from '../track/spline';
 import { TRACK } from '../config';
+import { VehicleModel } from '../models/catalog';
 
 export interface VehicleTarget {
   position: THREE.Vector3;
@@ -27,9 +28,10 @@ interface VehicleProps {
   onUpdate?: (game: GameState) => void;
   startPosition?: [number, number, number];
   startYaw?: number;
+  model?: VehicleModel;
 }
 
-export function Vehicle({ targetRef, onUpdate, startPosition = [0, 1, 0], startYaw = 0 }: VehicleProps) {
+export function Vehicle({ targetRef, onUpdate, startPosition = [0, 1, 0], startYaw = 0, model }: VehicleProps) {
   const groupRef = useRef<THREE.Group>(null!);
   const physicsRef = useRef(new CarPhysics());
   const physics = physicsRef.current;
@@ -138,6 +140,7 @@ export function Vehicle({ targetRef, onUpdate, startPosition = [0, 1, 0], startY
   return (
     <group ref={groupRef}>
       <Car
+        model={model}
         steerAngle={Number.isFinite(physics.state.steerAngle) ? physics.state.steerAngle : 0}
         wheelRotation={Number.isFinite(physics.state.speed) ? physics.state.speed * 0.1 : 0}
       />

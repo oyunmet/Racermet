@@ -3,14 +3,16 @@ import { useRef, useState, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { COLORS } from '../config';
+import { VehicleModel } from '../models/catalog';
 
 interface CarProps {
   steerAngle: number;
   wheelRotation: number;
   color?: number;
+  model?: VehicleModel;
 }
 
-export function Car({ steerAngle, wheelRotation, color = COLORS.BODY }: CarProps) {
+export function Car({ steerAngle, wheelRotation, color = COLORS.BODY, model }: CarProps) {
   const groupRef = useRef<THREE.Group>(null!);
   const [glbScene, setGlbScene] = useState<THREE.Group | null>(null);
   const [glbError, setGlbError] = useState(false);
@@ -22,7 +24,7 @@ export function Car({ steerAngle, wheelRotation, color = COLORS.BODY }: CarProps
   const wheelRLRef = useRef<THREE.Group>(null!);
   const wheelRRRef = useRef<THREE.Group>(null!);
 
-  const gltf = useGLTF('/models/car.glb');
+  const gltf = useGLTF(model ? model.path : '/models/car.glb');
 
   useEffect(() => {
     if (!gltf.scene) return;
@@ -31,18 +33,29 @@ export function Car({ steerAngle, wheelRotation, color = COLORS.BODY }: CarProps
       const box = new THREE.Box3().setFromObject(scene);
       const size = new THREE.Vector3();
       box.getSize(size);
-      const scale = Math.min(2.2 / size.x, 0.9 / size.y, 4.2 / size.z);
-      scene.scale.set(scale, scale, scale);
+
+      const targetLength = 4.2;
+      const s = targetLength / size.z;
+      scene.scale.set(s, s, s);
       scene.updateMatrixWorld();
+
       const box2 = new THREE.Box3().setFromObject(scene);
       const center = new THREE.Vector3();
       box2.getCenter(center);
       scene.position.sub(center);
 
+      const box3 = new THREE.Box3().setFromObject(scene);
+      scene.position.y = -box3.min.y;
+
       scene.traverse((child) => {
         if (child.isMesh) {
           const name = child.name.toLowerCase();
-          if (name.includes('wheel') || name.includes('tyre') || name.includes('tire') || name.includes('jant')) {
+          if (
+            name.includes('wheel') ||
+            name.includes('tyre') ||
+            name.includes('tire') ||
+            name.includes('jant')
+          ) {
             wheelMeshes.current.push(child);
           }
           if (name.includes('front') || name.includes('steer') || name.includes('ön')) {
