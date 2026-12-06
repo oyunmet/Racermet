@@ -7,6 +7,13 @@ import { COLORS } from '../config';
 import { VehicleModel } from '../models/catalog';
 import { applyColormap, loadColormap } from '../models/colormap';
 
+export interface DriveState {
+  speed: number;
+  steer: number;
+}
+
+const WHEEL_RADIUS = 0.35;
+
 class ModelBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
@@ -14,32 +21,44 @@ class ModelBoundary extends Component<{ children: ReactNode; fallback: ReactNode
 }
 
 interface CarProps {
-  steerAngle: number;
-  wheelRotation: number;
+  driveRef: React.MutableRefObject<DriveState>;
   color?: number;
   model?: VehicleModel;
 }
 
 interface ProceduralCarProps {
-  steerAngle: number;
-  wheelRotation: number;
+  driveRef: React.MutableRefObject<DriveState>;
   color: number;
 }
 
-function ProceduralCar({ steerAngle, wheelRotation, color }: ProceduralCarProps) {
+function ProceduralCar({ driveRef, color }: ProceduralCarProps) {
   const wheelFLRef = useRef<THREE.Group>(null!);
   const wheelFRRef = useRef<THREE.Group>(null!);
   const wheelRLRef = useRef<THREE.Group>(null!);
   const wheelRRRef = useRef<THREE.Group>(null!);
+  const wheelAngleRef = useRef(0);
 
-  useFrame(() => {
-    const steer = Number.isFinite(steerAngle) ? steerAngle : 0;
-    const rot = Number.isFinite(wheelRotation) ? wheelRotation : 0;
+  useFrame((_, delta) => {
+    const dt = Number.isFinite(delta) ? delta : 0;
+    const speed = Number.isFinite(driveRef.current.speed) ? driveRef.current.speed : 0;
+    const steer = Number.isFinite(driveRef.current.steer) ? driveRef.current.steer : 0;
 
-    if (wheelFLRef.current) wheelFLRef.current.rotation.y = steer;
-    if (wheelFRRef.current) wheelFRRef.current.rotation.y = steer;
-    if (wheelRLRef.current) wheelRLRef.current.rotation.x += rot;
-    if (wheelRRRef.current) wheelRRRef.current.rotation.x += rot;
+    wheelAngleRef.current += (speed * dt) / WHEEL_RADIUS;
+
+    if (wheelFLRef.current) {
+      wheelFLRef.current.rotation.y = steer;
+      wheelFLRef.current.rotation.x = wheelAngleRef.current;
+    }
+    if (wheelFRRef.current) {
+      wheelFRRef.current.rotation.y = steer;
+      wheelFRRef.current.rotation.x = wheelAngleRef.current;
+    }
+    if (wheelRLRef.current) {
+      wheelRLRef.current.rotation.x = wheelAngleRef.current;
+    }
+    if (wheelRRRef.current) {
+      wheelRRRef.current.rotation.x = wheelAngleRef.current;
+    }
   });
 
   return (
@@ -125,11 +144,10 @@ const WHEEL_NAMES = {
 
 interface GltfCarProps {
   model: VehicleModel;
-  steerAngle: number;
-  wheelRotation: number;
+  driveRef: React.MutableRefObject<DriveState>;
 }
 
-function GltfCar({ model, steerAngle, wheelRotation }: GltfCarProps) {
+function GltfCar({ model, driveRef }: GltfCarProps) {
   const gltf = useGLTF(model.path);
   const [colormap, setColormap] = useState<THREE.Texture | null>(null);
   const wheelsRef = useRef<THREE.Object3D[]>([]);
@@ -206,10 +224,12 @@ function GltfCar({ model, steerAngle, wheelRotation }: GltfCarProps) {
     applyColormap(scene, colormap);
   }, [scene, colormap]);
 
-  useFrame(() => {
-    const rot = Number.isFinite(wheelRotation) ? wheelRotation : 0;
-    wheelAngleRef.current += rot;
-    const steer = Number.isFinite(steerAngle) ? steerAngle : 0;
+  useFrame((_, delta) => {
+    const dt = Number.isFinite(delta) ? delta : 0;
+    const speed = Number.isFinite(driveRef.current.speed) ? driveRef.current.speed : 0;
+    const steer = Number.isFinite(driveRef.current.steer) ? driveRef.current.steer : 0;
+
+    wheelAngleRef.current += (speed * dt) / WHEEL_RADIUS;
 
     for (const wheel of wheelsRef.current) {
       wheel.rotation.x = wheelAngleRef.current;
@@ -223,21 +243,21 @@ function GltfCar({ model, steerAngle, wheelRotation }: GltfCarProps) {
   return <primitive object={scene} />;
 }
 
-export function Car({ steerAngle, wheelRotation, color = COLORS.BODY, model }: CarProps) {
+export function Car({ driveRef, color = COLORS.BODY, model }: CarProps) {
   if (!model) {
     return (
-      <ProceduralCar steerAngle={steerAngle} wheelRotation={wheelRotation} color={color} />
+      <ProceduralCar driveRef={driveRef} color={color} />
     );
   }
 
   const fallback = (
-    <ProceduralCar steerAngle={steerAngle} wheelRotation={wheelRotation} color={color} />
+    <ProceduralCar driveRef={driveRef} color={color} />
   );
 
   return (
     <ModelBoundary key={model.path} fallback={fallback}>
       <Suspense fallback={fallback}>
-        <GltfCar model={model} steerAngle={steerAngle} wheelRotation={wheelRotation} />
+        <GltfCar model={model} driveRef={driveRef} />
       </Suspense>
     </ModelBoundary>
   );

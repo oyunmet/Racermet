@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import React, { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Car } from './Car';
+import type { DriveState } from './Car';
 import { CarPhysics } from './physics';
 import { trackCurve, getNearestT, getCheckpoints } from '../track/spline';
 import { TRACK } from '../config';
@@ -21,7 +22,6 @@ export interface GameState {
 }
 
 const RADIUS = TRACK.WIDTH / 2;
-const WHEEL_RADIUS = 0.35;
 
 interface VehicleProps {
   targetRef: React.MutableRefObject<VehicleTarget>;
@@ -42,8 +42,7 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
   const lapTime = useRef(0);
   const raceTime = useRef(0);
   const startTime = useRef(performance.now());
-  const steerAngleRef = useRef(0);
-  const wheelRotationRef = useRef(0);
+  const driveRef = useRef<DriveState>({ speed: 0, steer: 0 });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -139,16 +138,15 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
     game.lapTime = lapTime.current;
     game.raceTime = raceTime.current;
 
-    steerAngleRef.current = Number.isFinite(physics.state.steerAngle) ? physics.state.steerAngle : 0;
-    wheelRotationRef.current = Number.isFinite(s) ? (s * dt) / WHEEL_RADIUS : 0;
+    driveRef.current.speed = Number.isFinite(s) ? s : 0;
+    driveRef.current.steer = Number.isFinite(physics.state.steerAngle) ? physics.state.steerAngle : 0;
   });
 
   return (
     <group ref={groupRef}>
       <Car
         model={model}
-        steerAngle={steerAngleRef.current}
-        wheelRotation={wheelRotationRef.current}
+        driveRef={driveRef}
       />
     </group>
   );

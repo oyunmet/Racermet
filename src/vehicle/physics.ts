@@ -78,6 +78,12 @@ export class CarPhysics {
       : maxSpeed;
 
     this.state.speed = safeNumber(this.state.speed + acceleration * dt);
+
+    if (throttle === 0) {
+      this.state.speed *= Math.pow(0.5, dt);
+      if (Math.abs(this.state.speed) < 0.01) this.state.speed = 0;
+    }
+
     this.state.speed = Math.max(
       -CAR.REVERSE_SPEED,
       Math.min(forwardLimit, this.state.speed)

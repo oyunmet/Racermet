@@ -2,21 +2,26 @@ import { useEffect } from 'react';
 
 type InputKey = 'left' | 'right' | 'up' | 'down' | 'space' | 'shift';
 
+const KEY_CODES: Record<InputKey, string[]> = {
+  left: ['ArrowLeft', 'KeyA'],
+  right: ['ArrowRight', 'KeyD'],
+  up: ['ArrowUp', 'KeyW'],
+  down: ['ArrowDown', 'KeyS'],
+  space: ['Space'],
+  shift: ['ShiftLeft', 'ShiftRight'],
+};
+
 export class InputStore {
-  private keys = new Set<string>();
+  public keys = new Set<string>();
   public touch: Record<string, boolean> = {};
 
   public is(key: InputKey): boolean {
     if (this.touch[key]) return true;
-    switch (key) {
-      case 'left': return this.keys.has('arrowleft') || this.keys.has('a');
-      case 'right': return this.keys.has('arrowright') || this.keys.has('d');
-      case 'up': return this.keys.has('arrowup') || this.keys.has('w');
-      case 'down': return this.keys.has('arrowdown') || this.keys.has('s');
-      case 'space': return this.keys.has(' ');
-      case 'shift': return this.keys.has('shift');
-    }
-    return false;
+    return KEY_CODES[key].some((code) => this.keys.has(code));
+  }
+
+  public clearKeys(): void {
+    this.keys.clear();
   }
 
   public setTouch(key: string, value: boolean) {
@@ -50,15 +55,23 @@ export const input = new InputStore();
 
 export function useInputListeners() {
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => input.keys.add(e.key.toLowerCase());
-    const onKeyUp = (e: KeyboardEvent) => input.keys.delete(e.key.toLowerCase());
+    const onKeyDown = (e: KeyboardEvent) => input.keys.add(e.code);
+    const onKeyUp = (e: KeyboardEvent) => input.keys.delete(e.code);
+    const onBlur = () => input.clearKeys();
+    const onVisibilityChange = () => {
+      if (document.hidden) input.clearKeys();
+    };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 }
