@@ -21,6 +21,7 @@ export interface GameState {
 }
 
 const RADIUS = TRACK.WIDTH / 2;
+const WHEEL_RADIUS = 0.35;
 
 interface VehicleProps {
   targetRef: React.MutableRefObject<VehicleTarget>;
@@ -41,6 +42,8 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
   const lapTime = useRef(0);
   const raceTime = useRef(0);
   const startTime = useRef(performance.now());
+  const steerAngleRef = useRef(0);
+  const wheelRotationRef = useRef(0);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -70,7 +73,7 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [startPosition, startYaw, targetRef, gameRef]);
 
-  useFrame((state, delta) => {
+  useFrame((_, delta) => {
     if (!started.current) {
       physics.state.position.set(startPosition[0], startPosition[1], startPosition[2]);
       physics.state.yaw = startYaw;
@@ -135,17 +138,17 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
     game.lap = lap.current;
     game.lapTime = lapTime.current;
     game.raceTime = raceTime.current;
-  });
 
-  const steerAngle = Number.isFinite(physics.state.steerAngle) ? physics.state.steerAngle : 0;
-  const wheelRotation = Number.isFinite(physics.state.speed) ? physics.state.speed * 0.1 : 0;
+    steerAngleRef.current = Number.isFinite(physics.state.steerAngle) ? physics.state.steerAngle : 0;
+    wheelRotationRef.current = Number.isFinite(s) ? (s * dt) / WHEEL_RADIUS : 0;
+  });
 
   return (
     <group ref={groupRef}>
       <Car
         model={model}
-        steerAngle={steerAngle}
-        wheelRotation={wheelRotation}
+        steerAngle={steerAngleRef.current}
+        wheelRotation={wheelRotationRef.current}
       />
     </group>
   );

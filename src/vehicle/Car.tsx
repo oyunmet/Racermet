@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Component, Suspense, useEffect, useRef, useState } from 'react';
+import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
@@ -116,6 +116,13 @@ function ProceduralCar({ steerAngle, wheelRotation, color }: ProceduralCarProps)
   );
 }
 
+const WHEEL_NAMES = {
+  frontLeft: 'wheel-front-left',
+  frontRight: 'wheel-front-right',
+  backLeft: 'wheel-back-left',
+  backRight: 'wheel-back-right',
+} as const;
+
 interface GltfCarProps {
   model: VehicleModel;
   steerAngle: number;
@@ -124,10 +131,10 @@ interface GltfCarProps {
 
 function GltfCar({ model, steerAngle, wheelRotation }: GltfCarProps) {
   const gltf = useGLTF(model.path);
-  const [glbScene, setGlbScene] = useState<THREE.Group | null>(null);
   const [colormap, setColormap] = useState<THREE.Texture | null>(null);
   const wheelsRef = useRef<THREE.Object3D[]>([]);
   const frontWheelsRef = useRef<THREE.Object3D[]>([]);
+  const wheelAngleRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -139,28 +146,28 @@ function GltfCar({ model, steerAngle, wheelRotation }: GltfCarProps) {
     };
   }, []);
 
-  useEffect(() => {
-    if (!gltf.scene) return;
+  const scene = useMemo(() => {
+    if (!gltf.scene) return null;
     try {
-      const scene = gltf.scene.clone();
-      const box = new THREE.Box3().setFromObject(scene);
+      const cloned = gltf.scene.clone();
+      const box = new THREE.Box3().setFromObject(cloned);
       const size = new THREE.Vector3();
       box.getSize(size);
 
       const targetLength = 4.2;
       const s = size.z > 0 ? targetLength / size.z : 1;
-      scene.scale.set(s, s, s);
-      scene.updateMatrixWorld();
+      cloned.scale.set(s, s, s);
+      cloned.updateMatrixWorld();
 
-      const box2 = new THREE.Box3().setFromObject(scene);
+      const box2 = new THREE.Box3().setFromObject(cloned);
       const center = new THREE.Vector3();
       box2.getCenter(center);
-      scene.position.sub(center);
+      cloned.position.sub(center);
 
-      const box3 = new THREE.Box3().setFromObject(scene);
-      scene.position.y = -box3.min.y;
+      const box3 = new THREE.Box3().setFromObject(cloned);
+      cloned.position.y = -box3.min.y;
 
-      scene.traverse((child: THREE.Object3D) => {
+      cloned.traverse((child: THREE.Object3D) => {
         if ((child as THREE.Mesh).isMesh) {
           const mesh = child as THREE.Mesh;
           mesh.castShadow = true;
@@ -168,41 +175,52 @@ function GltfCar({ model, steerAngle, wheelRotation }: GltfCarProps) {
         }
       });
 
-      wheelsRef.current = [];
-      frontWheelsRef.current = [];
-      scene.traverse((child: THREE.Object3D) => {
-        const name = (child.name || '').toLowerCase();
-        if (name.includes('wheel')) {
-          wheelsRef.current.push(child);
-          if (name.includes('front')) {
-            frontWheelsRef.current.push(child);
-          }
-        }
-      });
+      const frontLeft = cloned.getObjectByName(WHEEL_NAMES.frontLeft);
+      const frontRight = cloned.getObjectByName(WHEEL_NAMES.frontRight);
+      const backLeft = cloned.getObjectByName(WHEEL_NAMES.backLeft);
+      const backRight = cloned.getObjectByName(WHEEL_NAMES.backRight);
 
-      applyColormap(scene, colormap);
+      const all = [frontLeft, frontRight, backLeft, backRight].filter(
+        (o): o is THREE.Object3D => o !== undefined
+      );
+      wheelsRef.current = all;
+      frontWheelsRef.current = [frontLeft, frontRight].filter(
+        (o): o is THREE.Object3D => o !== undefined
+      );
+      for (const wheel of all) {
+        wheel.rotation.order = 'YXZ';
+      }
+      if (all.length > 0) {
+        console.log('wheels found', all.length);
+      }
 
-      setGlbScene(scene);
+      return cloned;
     } catch (err) {
       console.error('GLB işleme hatası:', err);
       throw err;
     }
-  }, [gltf.scene, colormap]);
+  }, [gltf.scene]);
+
+  useEffect(() => {
+    if (!scene) return;
+    applyColormap(scene, colormap);
+  }, [scene, colormap]);
 
   useFrame(() => {
-    const steer = Number.isFinite(steerAngle) ? steerAngle : 0;
     const rot = Number.isFinite(wheelRotation) ? wheelRotation : 0;
+    wheelAngleRef.current += rot;
+    const steer = Number.isFinite(steerAngle) ? steerAngle : 0;
 
+    for (const wheel of wheelsRef.current) {
+      wheel.rotation.x = wheelAngleRef.current;
+    }
     for (const wheel of frontWheelsRef.current) {
       wheel.rotation.y = steer;
     }
-    for (const wheel of wheelsRef.current) {
-      wheel.rotation.x += rot;
-    }
   });
 
-  if (!glbScene) return null;
-  return <primitive object={glbScene} />;
+  if (!scene) return null;
+  return <primitive object={scene} />;
 }
 
 export function Car({ steerAngle, wheelRotation, color = COLORS.BODY, model }: CarProps) {
