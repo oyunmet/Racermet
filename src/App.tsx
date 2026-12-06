@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, PerformanceMonitor, Environment } from '@react-three/drei';
-import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import { DebugOverlay, GameErrorBoundary } from './debug';
 import { Vehicle } from './vehicle/Vehicle';
+import type { GameState } from './vehicle/Vehicle';
 import { FollowCam } from './camera/FollowCam';
 import { useInputListeners } from './input';
 import { Track } from './track/Track';
@@ -68,13 +68,34 @@ function Sun({ targetRef }: { targetRef: React.MutableRefObject<{ position: THRE
       position={[10, 20, 10]}
       intensity={0.9}
       castShadow
-      shadow-mapSize={[2048, 2048]}
-      shadow-camera-left={-30}
-      shadow-camera-right={30}
-      shadow-camera-top={30}
-      shadow-camera-bottom={-30}
+      shadow-mapSize={[1024, 1024]}
+      shadow-camera-left={-12}
+      shadow-camera-right={12}
+      shadow-camera-top={12}
+      shadow-camera-bottom={-12}
       shadow-camera-near={0.5}
-      shadow-camera-far={100}
+      shadow-camera-far={50}
+    />
+  );
+}
+
+function GameHud({ gameRef }: { gameRef: React.MutableRefObject<GameState> }) {
+  const [game, setGame] = useState<GameState>(() => ({ ...gameRef.current }));
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setGame({ ...gameRef.current });
+    }, 100);
+
+    return () => window.clearInterval(interval);
+  }, [gameRef]);
+
+  return (
+    <Hud
+      speed={game.speed}
+      lap={game.lap}
+      lapTime={game.lapTime}
+      raceTime={game.raceTime}
     />
   );
 }
@@ -84,6 +105,8 @@ export default function App() {
 
   const [catalog, setCatalog] = useState<VehicleModel[]>([]);
   const [selected, setSelected] = useState<VehicleModel | null>(null);
+  const [canvasDpr, setCanvasDpr] = useState<number | [number, number]>([1, 1.5]);
+  const [shadowsEnabled, setShadowsEnabled] = useState(true);
 
   useEffect(() => {
     loadVehicleCatalog().then(setCatalog).catch(console.error);
@@ -95,10 +118,19 @@ export default function App() {
     speed: 0,
   });
 
-  const [game, setGame] = useState({ speed: 0, lap: 1, lapTime: 0, raceTime: 0 });
+  const gameRef = useRef<GameState>({
+    speed: 0,
+    lap: 1,
+    lapTime: 0,
+    raceTime: 0,
+  });
 
   const start = getTrackStart();
-  const startPos = [start.position.x, start.position.y, start.position.z];
+  const startPos: [number, number, number] = [
+    start.position.x,
+    start.position.y,
+    start.position.z,
+  ];
   const startYaw = Math.atan2(start.tangent.x, start.tangent.z);
 
   return (
@@ -143,8 +175,8 @@ export default function App() {
             </select>
           </div>
           <Canvas
-            dpr={[1, 2]}
-            shadows
+            dpr={canvasDpr}
+            shadows={shadowsEnabled}
             toneMapping={THREE.ACESFilmicToneMapping}
             camera={{ position: [0, 6, 12], fov: 60 }}
             gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance', outputColorSpace: THREE.SRGBColorSpace, toneMappingExposure: 0.9 }}
@@ -154,17 +186,25 @@ export default function App() {
             <Environment preset="sunset" environmentIntensity={0.4} />
             <Suspense fallback={null}>
               <Track />
-              <Vehicle targetRef={targetRef} startPosition={startPos} startYaw={startYaw} onUpdate={setGame} model={selected} />
+              <Vehicle
+                targetRef={targetRef}
+                gameRef={gameRef}
+                startPosition={startPos}
+                startYaw={startYaw}
+                model={selected ?? undefined}
+              />
               <FollowCam target={targetRef.current} />
             </Suspense>
-            <EffectComposer>
-              <Bloom intensity={0.2} luminanceThreshold={0.95} luminanceSmoothing={0.2} />
-              <Vignette />
-            </EffectComposer>
             <FpsText />
-            <PerformanceMonitor />
+            <PerformanceMonitor
+              bounds={() => [45, 60]}
+              onDecline={() => {
+                setCanvasDpr(1);
+                setShadowsEnabled(false);
+              }}
+            />
           </Canvas>
-          <Hud speed={game.speed} lap={game.lap} lapTime={game.lapTime} raceTime={game.raceTime} />
+          <GameHud gameRef={gameRef} />
         </div>
       </DebugOverlay>
     </GameErrorBoundary>

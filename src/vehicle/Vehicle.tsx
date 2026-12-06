@@ -3,7 +3,6 @@ import React, { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Car } from './Car';
 import { CarPhysics } from './physics';
-import { input } from '../input';
 import { trackCurve, getNearestT, getCheckpoints } from '../track/spline';
 import { TRACK } from '../config';
 import { VehicleModel } from '../models/catalog';
@@ -25,13 +24,13 @@ const RADIUS = TRACK.WIDTH / 2;
 
 interface VehicleProps {
   targetRef: React.MutableRefObject<VehicleTarget>;
-  onUpdate?: (game: GameState) => void;
+  gameRef: React.MutableRefObject<GameState>;
   startPosition?: [number, number, number];
   startYaw?: number;
   model?: VehicleModel;
 }
 
-export function Vehicle({ targetRef, onUpdate, startPosition = [0, 1, 0], startYaw = 0, model }: VehicleProps) {
+export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYaw = 0, model }: VehicleProps) {
   const groupRef = useRef<THREE.Group>(null!);
   const physicsRef = useRef(new CarPhysics());
   const physics = physicsRef.current;
@@ -54,6 +53,12 @@ export function Vehicle({ targetRef, onUpdate, startPosition = [0, 1, 0], startY
         lapTime.current = 0;
         raceTime.current = 0;
         startTime.current = performance.now();
+
+        gameRef.current.speed = 0;
+        gameRef.current.lap = 1;
+        gameRef.current.lapTime = 0;
+        gameRef.current.raceTime = 0;
+
         if (targetRef.current) {
           targetRef.current.position.set(startPosition[0], startPosition[1], startPosition[2]);
           targetRef.current.yaw = startYaw;
@@ -63,7 +68,7 @@ export function Vehicle({ targetRef, onUpdate, startPosition = [0, 1, 0], startY
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [startPosition, startYaw, targetRef]);
+  }, [startPosition, startYaw, targetRef, gameRef]);
 
   useFrame((state, delta) => {
     if (!started.current) {
@@ -127,14 +132,11 @@ export function Vehicle({ targetRef, onUpdate, startPosition = [0, 1, 0], startY
       targetRef.current.speed = Number.isFinite(s) ? s : 0;
     }
 
-    if (onUpdate) {
-      onUpdate({
-        speed: Number.isFinite(s) ? s : 0,
-        lap: lap.current,
-        lapTime: lapTime.current,
-        raceTime: raceTime.current,
-      });
-    }
+    const game = gameRef.current;
+    game.speed = Number.isFinite(s) ? s : 0;
+    game.lap = lap.current;
+    game.lapTime = lapTime.current;
+    game.raceTime = raceTime.current;
   });
 
   return (

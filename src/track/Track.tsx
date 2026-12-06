@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useThree } from '@react-three/fiber';
-import { Sky, primitive } from '@react-three/drei';
+import { Sky } from '@react-three/drei';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { trackCurve, getNearestT, getCheckpoints } from './spline';
 import { TRACK, SCENERY } from '../config';
-import { loadSceneryCatalog, SceneryModel, SceneryCategory } from '../models/catalog';
+import { loadSceneryCatalog } from '../models/catalog';
+import type { SceneryCatalog, SceneryModel, SceneryCategory } from '../models/catalog';
 
 const WIDTH = TRACK.WIDTH;
 const RADIUS = WIDTH / 2;
@@ -46,11 +47,89 @@ interface SceneryInstance {
 
 export function Track() {
   const { scene } = useThree();
-  const checkpoints = getCheckpoints();
-  const [scenery, setScenery] = useState<ReturnType<typeof loadSceneryCatalog> | null>(null);
+  const [scenery, setScenery] = useState<SceneryCatalog | null>(null);
   const loaded = useRef<Map<string, THREE.Group>>(new Map());
   const [ready, setReady] = useState(false);
   const [instances, setInstances] = useState<SceneryInstance[]>([]);
+
+  const staticTrack = useMemo(() => {
+    const group = new THREE.Group();
+    const checkpoints = getCheckpoints();
+    const trackSamples = 48;
+    const up = new THREE.Vector3(0, 1, 0);
+
+    const groundGeometry = new THREE.PlaneGeometry(1000, 1000);
+    const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x1f3b1f });
+    const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+    ground.rotation.x = -Math.PI / 2;
+    group.add(ground);
+
+    const roadGeometry = new THREE.TubeGeometry(
+      trackCurve,
+      trackSamples * 2,
+      RADIUS,
+      8,
+      false
+    );
+    const roadMaterial = new THREE.MeshStandardMaterial({
+      map: roadTex,
+      roughness: 0.9,
+    });
+    group.add(new THREE.Mesh(roadGeometry, roadMaterial));
+
+    const curbGeometry = new THREE.BoxGeometry(0.6, 0.1, 2);
+    const leftCurbMaterial = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+    const rightCurbMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    const barrierGeometry = new THREE.BoxGeometry(0.4, 2, 2);
+    const barrierMaterial = new THREE.MeshStandardMaterial({ color: 0x444444 });
+
+    for (let i = 0; i <= trackSamples; i++) {
+      const t = i / trackSamples;
+      const pos = trackCurve.getPoint(t);
+      const tan = trackCurve.getTangent(t).normalize();
+      const normal = new THREE.Vector3().crossVectors(tan, up).normalize();
+
+      const cLeft = pos.clone().add(normal.multiplyScalar(RADIUS + 0.3));
+      cLeft.y = 0.02;
+      const leftCurb = new THREE.Mesh(curbGeometry, leftCurbMaterial);
+      leftCurb.position.copy(cLeft);
+      group.add(leftCurb);
+
+      const cRight = pos.clone().add(normal.multiplyScalar(-(RADIUS + 0.3)));
+      cRight.y = 0.02;
+      const rightCurb = new THREE.Mesh(curbGeometry, rightCurbMaterial);
+      rightCurb.position.copy(cRight);
+      group.add(rightCurb);
+
+      const bLeft = pos.clone().add(normal.multiplyScalar(RADIUS + TRACK.BARRIER_OFFSET));
+      bLeft.y = 1;
+      const leftBarrier = new THREE.Mesh(barrierGeometry, barrierMaterial);
+      leftBarrier.position.copy(bLeft);
+      group.add(leftBarrier);
+
+      const bRight = pos.clone().add(normal.multiplyScalar(-(RADIUS + TRACK.BARRIER_OFFSET)));
+      bRight.y = 1;
+      const rightBarrier = new THREE.Mesh(barrierGeometry, barrierMaterial);
+      rightBarrier.position.copy(bRight);
+      group.add(rightBarrier);
+    }
+
+    const checkpointGeometry = new THREE.RingGeometry(1.5, 2, 32);
+    const checkpointMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffff00,
+      emissive: 0xffff00,
+      emissiveIntensity: 1,
+    });
+
+    for (const checkpoint of checkpoints) {
+      const mesh = new THREE.Mesh(checkpointGeometry, checkpointMaterial);
+      mesh.position.copy(checkpoint.position);
+      mesh.rotation.x = Math.PI / 2;
+      group.add(mesh);
+    }
+
+    return group;
+  }, []);
 
   useEffect(() => {
     scene.fog = new THREE.FogExp2(0x87ceeb, 0.015);
@@ -151,81 +230,29 @@ export function Track() {
     setInstances(inst.slice(0, SCENERY.MAX_OBJECTS));
   }, [ready, scenery]);
 
-  const trackSamples = 48;
-  const up = new THREE.Vector3(0, 1, 0);
-  const curbs: JSX.Element[] = [];
-  const trackBarriers: JSX.Element[] = [];
+  const sceneryObjects = useMemo(() => {
+    return instances.flatMap((inst, i) => {
+      const base = loaded.current.get(inst.path);
+      if (!base) return [];
 
-  for (let i = 0; i <= trackSamples; i++) {
-    const t = i / trackSamples;
-    const pos = trackCurve.getPoint(t);
-    const tan = trackCurve.getTangent(t).normalize();
-    const normal = new THREE.Vector3().crossVectors(tan, up).normalize();
+      const group = new THREE.Group();
+      group.position.set(...inst.position);
+      group.rotation.set(...inst.rotation);
+      group.add(base.clone());
 
-    const cLeft = pos.clone().add(normal.multiplyScalar(RADIUS + 0.3));
-    cLeft.y = 0.02;
-    curbs.push(
-      <mesh key={`cL${i}`} position={cLeft}>
-        <boxGeometry args={[0.6, 0.1, 2]} />
-        <meshStandardMaterial color={0xff0000} />
-      </mesh>
-    );
-
-    const cRight = pos.clone().add(normal.multiplyScalar(-(RADIUS + 0.3)));
-    cRight.y = 0.02;
-    curbs.push(
-      <mesh key={`cR${i}`} position={cRight}>
-        <boxGeometry args={[0.6, 0.1, 2]} />
-        <meshStandardMaterial color={0xffffff} />
-      </mesh>
-    );
-
-    const bLeft = pos.clone().add(normal.multiplyScalar(RADIUS + TRACK.BARRIER_OFFSET));
-    bLeft.y = 1;
-    trackBarriers.push(
-      <mesh key={`bL${i}`} position={bLeft}>
-        <boxGeometry args={[0.4, 2, 2]} />
-        <meshStandardMaterial color={0x444444} />
-      </mesh>
-    );
-
-    const bRight = pos.clone().add(normal.multiplyScalar(-(RADIUS + TRACK.BARRIER_OFFSET)));
-    bRight.y = 1;
-    trackBarriers.push(
-      <mesh key={`bR${i}`} position={bRight}>
-        <boxGeometry args={[0.4, 2, 2]} />
-        <meshStandardMaterial color={0x444444} />
-      </mesh>
-    );
-  }
+      return [{
+        key: `scenery-${i}`,
+        object: group,
+      }];
+    });
+  }, [instances]);
 
   return (
     <>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[1000, 1000]} />
-        <meshStandardMaterial color={0x1f3b1f} />
-      </mesh>
-      <mesh>
-        <tubeGeometry args={[trackCurve, trackSamples * 2, RADIUS, 8, false]} />
-        <meshStandardMaterial map={roadTex} roughness={0.9} />
-      </mesh>
-      {curbs}
-      {trackBarriers}
-      {checkpoints.map((cp, i) => (
-        <mesh key={`cp${i}`} position={cp.position} rotation={[Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[1.5, 2, 32]} />
-          <meshStandardMaterial color={0xffff00} emissive={0xffff00} emissiveIntensity={1} />
-        </mesh>
+      <primitive object={staticTrack} />
+      {sceneryObjects.map(({ key, object }) => (
+        <primitive key={key} object={object} />
       ))}
-      {instances.map((inst, i) => {
-        const base = loaded.current.get(inst.path);
-        if (!base) return null;
-        return (
-          <group key={`scenery-${i}`} position={inst.position} rotation={inst.rotation}>
-            <primitive object={base.clone()} />
-          </group>
-        );
-      })}
       <Sky distance={450000} sunPosition={[0, 0.5, 0]} inclination={0} azimuth={0.25} />
     </>
   );
