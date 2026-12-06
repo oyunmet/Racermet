@@ -128,7 +128,7 @@ export default function App() {
   const start = getTrackStart();
   const startPos: [number, number, number] = [
     start.position.x,
-    start.position.y,
+    0.05,
     start.position.z,
   ];
   const startYaw = Math.atan2(start.tangent.x, start.tangent.z);

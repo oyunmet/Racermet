@@ -54,7 +54,7 @@ export const TRACK = {
 } as const;
 
 export const SCENERY = {
-  MAX_OBJECTS: 150,
+  MAX_OBJECTS: 0,
   MIN_DISTANCE_FROM_TRACK: 12,
   SMALL_INTERVAL: 10,
   SEED: 12345,

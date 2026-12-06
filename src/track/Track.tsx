@@ -10,25 +10,184 @@ import type { SceneryCatalog, SceneryModel, SceneryCategory } from '../models/ca
 
 const WIDTH = TRACK.WIDTH;
 const RADIUS = WIDTH / 2;
+const ROAD_SAMPLES = 400;
+const ROAD_Y = 0.05;
+const GROUND_Y = -0.05;
+const CURB_Y = 0.08;
+const CENTER_LINE_Y = 0.065;
+const CENTER_LINE_WIDTH = 0.15;
 
-const canvas = document.createElement('canvas');
-canvas.width = 512;
-canvas.height = 512;
-const ctx = canvas.getContext('2d')!;
-ctx.fillStyle = '#1a1a1a';
-ctx.fillRect(0, 0, 512, 512);
-for (let i = 0; i < 3000; i++) {
-  ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`;
-  ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+interface TrackSample {
+  position: THREE.Vector3;
+  lateral: THREE.Vector3;
 }
-ctx.strokeStyle = '#ffffff';
-ctx.lineWidth = 12;
-ctx.setLineDash([40, 40]);
-ctx.beginPath();
-ctx.moveTo(0, 256);
-ctx.lineTo(512, 256);
-ctx.stroke();
-const roadTex = new THREE.CanvasTexture(canvas);
+
+function getTrackSamples(): TrackSample[] {
+  const samples: TrackSample[] = [];
+
+  for (let i = 0; i <= ROAD_SAMPLES; i++) {
+    const t = i / ROAD_SAMPLES;
+    const position = trackCurve.getPoint(t);
+    const tangent = trackCurve.getTangent(t);
+    tangent.y = 0;
+
+    if (tangent.lengthSq() < 0.000001) {
+      tangent.set(0, 0, 1);
+    }
+
+    tangent.normalize();
+    const lateral = new THREE.Vector3(
+      tangent.z,
+      0,
+      -tangent.x
+    ).normalize();
+
+    samples.push({ position, lateral });
+  }
+
+  return samples;
+}
+
+function createRoadGeometry(samples: TrackSample[]): THREE.BufferGeometry {
+  const positions = new Float32Array(samples.length * 2 * 3);
+  const normals = new Float32Array(samples.length * 2 * 3);
+  const indices: number[] = [];
+
+  for (let i = 0; i < samples.length; i++) {
+    const sample = samples[i];
+    const left = sample.position.clone().addScaledVector(sample.lateral, RADIUS);
+    const right = sample.position.clone().addScaledVector(sample.lateral, -RADIUS);
+    left.y = ROAD_Y;
+    right.y = ROAD_Y;
+
+    const offset = i * 6;
+    positions[offset] = left.x;
+    positions[offset + 1] = left.y;
+    positions[offset + 2] = left.z;
+    positions[offset + 3] = right.x;
+    positions[offset + 4] = right.y;
+    positions[offset + 5] = right.z;
+
+    normals[offset + 1] = 1;
+    normals[offset + 4] = 1;
+
+    if (i < samples.length - 1) {
+      const a = i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geometry.setIndex(indices);
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+function createCurbGeometry(
+  samples: TrackSample[],
+  direction: 1 | -1
+): THREE.BufferGeometry {
+  const segmentCount = samples.length - 1;
+  const positions = new Float32Array(segmentCount * 4 * 3);
+  const normals = new Float32Array(segmentCount * 4 * 3);
+  const colors = new Float32Array(segmentCount * 4 * 3);
+  const indices: number[] = [];
+  const color = new THREE.Color();
+
+  for (let i = 0; i < segmentCount; i++) {
+    const current = samples[i];
+    const next = samples[i + 1];
+    const inner0 = current.position.clone().addScaledVector(
+      current.lateral,
+      direction * RADIUS
+    );
+    const outer0 = current.position.clone().addScaledVector(
+      current.lateral,
+      direction * (RADIUS + TRACK.CURB_WIDTH)
+    );
+    const inner1 = next.position.clone().addScaledVector(
+      next.lateral,
+      direction * RADIUS
+    );
+    const outer1 = next.position.clone().addScaledVector(
+      next.lateral,
+      direction * (RADIUS + TRACK.CURB_WIDTH)
+    );
+    const vertices = [inner0, outer0, inner1, outer1];
+    const base = i * 4;
+
+    color.set(Math.floor(i / 4) % 2 === 0 ? 0xff0000 : 0xffffff);
+
+    for (let j = 0; j < vertices.length; j++) {
+      const vertex = vertices[j];
+      vertex.y = CURB_Y;
+      const positionOffset = (base + j) * 3;
+      positions[positionOffset] = vertex.x;
+      positions[positionOffset + 1] = vertex.y;
+      positions[positionOffset + 2] = vertex.z;
+      normals[positionOffset + 1] = 1;
+      colors[positionOffset] = color.r;
+      colors[positionOffset + 1] = color.g;
+      colors[positionOffset + 2] = color.b;
+    }
+
+    if (direction > 0) {
+      indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+    } else {
+      indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+function createCenterLineGeometry(samples: TrackSample[]): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  const halfWidth = CENTER_LINE_WIDTH / 2;
+
+  for (let start = 0; start < samples.length - 1; start += 8) {
+    const end = Math.min(start + 4, samples.length - 1);
+
+    for (let i = start; i < end; i++) {
+      const current = samples[i];
+      const next = samples[i + 1];
+      const left0 = current.position.clone().addScaledVector(current.lateral, halfWidth);
+      const right0 = current.position.clone().addScaledVector(current.lateral, -halfWidth);
+      const left1 = next.position.clone().addScaledVector(next.lateral, halfWidth);
+      const right1 = next.position.clone().addScaledVector(next.lateral, -halfWidth);
+      const vertices = [left0, right0, left1, right1];
+      const base = positions.length / 3;
+
+      for (const vertex of vertices) {
+        vertex.y = CENTER_LINE_Y;
+        positions.push(vertex.x, vertex.y, vertex.z);
+        normals.push(0, 1, 0);
+      }
+
+      indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setIndex(indices);
+  geometry.computeBoundingSphere();
+  return geometry;
+}
 
 function createSeededRandom(seed: number) {
   let s = seed;
@@ -54,65 +213,38 @@ export function Track() {
 
   const staticTrack = useMemo(() => {
     const group = new THREE.Group();
+    const samples = getTrackSamples();
     const checkpoints = getCheckpoints();
-    const trackSamples = 48;
-    const up = new THREE.Vector3(0, 1, 0);
 
     const groundGeometry = new THREE.PlaneGeometry(1000, 1000);
     const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x1f3b1f });
     const ground = new THREE.Mesh(groundGeometry, groundMaterial);
     ground.rotation.x = -Math.PI / 2;
+    ground.position.y = GROUND_Y;
     group.add(ground);
 
-    const roadGeometry = new THREE.TubeGeometry(
-      trackCurve,
-      trackSamples * 2,
-      RADIUS,
-      8,
-      false
-    );
+    const roadGeometry = createRoadGeometry(samples);
     const roadMaterial = new THREE.MeshStandardMaterial({
-      map: roadTex,
+      color: '#2b2b2b',
       roughness: 0.9,
+      side: THREE.DoubleSide,
     });
     group.add(new THREE.Mesh(roadGeometry, roadMaterial));
 
-    const curbGeometry = new THREE.BoxGeometry(0.6, 0.1, 2);
-    const leftCurbMaterial = new THREE.MeshStandardMaterial({ color: 0xff0000 });
-    const rightCurbMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
-    const barrierGeometry = new THREE.BoxGeometry(0.4, 2, 2);
-    const barrierMaterial = new THREE.MeshStandardMaterial({ color: 0x444444 });
+    const curbMaterial = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.8,
+      side: THREE.DoubleSide,
+    });
+    group.add(new THREE.Mesh(createCurbGeometry(samples, 1), curbMaterial));
+    group.add(new THREE.Mesh(createCurbGeometry(samples, -1), curbMaterial));
 
-    for (let i = 0; i <= trackSamples; i++) {
-      const t = i / trackSamples;
-      const pos = trackCurve.getPoint(t);
-      const tan = trackCurve.getTangent(t).normalize();
-      const normal = new THREE.Vector3().crossVectors(tan, up).normalize();
-
-      const cLeft = pos.clone().add(normal.multiplyScalar(RADIUS + 0.3));
-      cLeft.y = 0.02;
-      const leftCurb = new THREE.Mesh(curbGeometry, leftCurbMaterial);
-      leftCurb.position.copy(cLeft);
-      group.add(leftCurb);
-
-      const cRight = pos.clone().add(normal.multiplyScalar(-(RADIUS + 0.3)));
-      cRight.y = 0.02;
-      const rightCurb = new THREE.Mesh(curbGeometry, rightCurbMaterial);
-      rightCurb.position.copy(cRight);
-      group.add(rightCurb);
-
-      const bLeft = pos.clone().add(normal.multiplyScalar(RADIUS + TRACK.BARRIER_OFFSET));
-      bLeft.y = 1;
-      const leftBarrier = new THREE.Mesh(barrierGeometry, barrierMaterial);
-      leftBarrier.position.copy(bLeft);
-      group.add(leftBarrier);
-
-      const bRight = pos.clone().add(normal.multiplyScalar(-(RADIUS + TRACK.BARRIER_OFFSET)));
-      bRight.y = 1;
-      const rightBarrier = new THREE.Mesh(barrierGeometry, barrierMaterial);
-      rightBarrier.position.copy(bRight);
-      group.add(rightBarrier);
-    }
+    const centerLineMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.8,
+      side: THREE.DoubleSide,
+    });
+    group.add(new THREE.Mesh(createCenterLineGeometry(samples), centerLineMaterial));
 
     const checkpointGeometry = new THREE.RingGeometry(1.5, 2, 32);
     const checkpointMaterial = new THREE.MeshStandardMaterial({
