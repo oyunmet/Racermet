@@ -1,6 +1,6 @@
-import * as THREE from 'three';
-import React, { useRef, useFrame } from 'react';
-import { COLORS } from '../../config';
+import { useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { COLORS } from "../config";
 
 interface CarProps {
   steerAngle: number;

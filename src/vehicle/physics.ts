@@ -53,7 +53,7 @@ export class CarPhysics {
     this.state.steerAngle += (targetSteer - this.state.steerAngle) * CAR.STEER_SPEED * dt;
     this.state.steerAngle = safeNumber(this.state.steerAngle);
 
-    this.state.yaw += this.state.steerAngle * (this.state.speed / 10) * dt;
+    this.state.yaw -= this.state.steerAngle * (this.state.speed / 10) * dt;
     this.state.yaw = safeNumber(this.state.yaw);
 
     const forward = new THREE.Vector3(Math.sin(this.state.yaw), 0, Math.cos(this.state.yaw));
