@@ -109,7 +109,12 @@ export default function App() {
   const [shadowsEnabled, setShadowsEnabled] = useState(true);
 
   useEffect(() => {
-    loadVehicleCatalog().then(setCatalog).catch(console.error);
+    loadVehicleCatalog()
+      .then((list) => {
+        setCatalog(list);
+        setSelected((prev) => prev ?? list[0] ?? null);
+      })
+      .catch(console.error);
   }, []);
 
   const targetRef = useRef<{ position: THREE.Vector3; yaw: number; speed: number }>({
@@ -177,7 +182,6 @@ export default function App() {
           <Canvas
             dpr={canvasDpr}
             shadows={shadowsEnabled}
-            toneMapping={THREE.ACESFilmicToneMapping}
             camera={{ position: [0, 6, 12], fov: 60 }}
             gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance', outputColorSpace: THREE.SRGBColorSpace, toneMappingExposure: 0.9 }}
           >
