@@ -1,0 +1,29 @@
+export const CAR = {
+  MAX_SPEED: 60,
+  ACCELERATION: 25,
+  BRAKE: 40,
+  REVERSE_SPEED: 15,
+  STEER_MAX: 0.5,
+  STEER_SPEED: 2.5,
+  STEER_SPEED_FACTOR: 0.6,
+  DRIFT_FACTOR: 0.85,
+  NITRO_BOOST: 1.8,
+  NITRO_DURATION: 3,
+  MASS: 1200,
+  FRICTION: 0.92,
+  LATERAL_GRIP: 0.9,
+} as const;
+
+export const CAMERA = {
+  FOLLOW_DISTANCE: 7,
+  FOLLOW_HEIGHT: 3,
+  LERP: 0.1,
+  FOV_MIN: 45,
+  FOV_MAX: 70,
+} as const;
+
+export const COLORS = {
+  BODY: 0xff2244,
+  WINDOW: 0x222244,
+  WHEEL: 0x111111,
+} as const;
