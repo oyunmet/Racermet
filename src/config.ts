@@ -52,3 +52,10 @@ export const TRACK = {
   OFF_TRACK_SPEED_FACTOR: 0.96,
   BARRIER_SPEED_FACTOR: 0.5,
 } as const;
+
+export const SCENERY = {
+  MAX_OBJECTS: 150,
+  MIN_DISTANCE_FROM_TRACK: 12,
+  SMALL_INTERVAL: 10,
+  SEED: 12345,
+} as const;
