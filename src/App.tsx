@@ -49,21 +49,8 @@ function FpsText() {
   );
 }
 
-export default function App() {
-  useInputListeners();
-
-  const targetRef = useRef<{ position: THREE.Vector3; yaw: number; speed: number }>({
-    position: new THREE.Vector3(0, 1, 0),
-    yaw: 0,
-    speed: 0,
-  });
-
+function Sun({ targetRef }: { targetRef: React.MutableRefObject<{ position: THREE.Vector3; yaw: number; speed: number }> }) {
   const lightRef = useRef<THREE.DirectionalLight>(null!);
-  const [game, setGame] = useState({ speed: 0, lap: 1, lapTime: 0, raceTime: 0 });
-
-  const start = getTrackStart();
-  const startPos = [start.position.x, start.position.y, start.position.z];
-  const startYaw = Math.atan2(start.tangent.x, start.tangent.z);
 
   useFrame(() => {
     if (lightRef.current && targetRef.current) {
@@ -73,6 +60,38 @@ export default function App() {
       lightRef.current.target.updateMatrixWorld();
     }
   });
+
+  return (
+    <directionalLight
+      ref={lightRef}
+      position={[10, 20, 10]}
+      intensity={1}
+      castShadow
+      shadow-mapSize={[2048, 2048]}
+      shadow-camera-left={-30}
+      shadow-camera-right={30}
+      shadow-camera-top={30}
+      shadow-camera-bottom={-30}
+      shadow-camera-near={0.5}
+      shadow-camera-far={100}
+    />
+  );
+}
+
+export default function App() {
+  useInputListeners();
+
+  const targetRef = useRef<{ position: THREE.Vector3; yaw: number; speed: number }>({
+    position: new THREE.Vector3(0, 1, 0),
+    yaw: 0,
+    speed: 0,
+  });
+
+  const [game, setGame] = useState({ speed: 0, lap: 1, lapTime: 0, raceTime: 0 });
+
+  const start = getTrackStart();
+  const startPos = [start.position.x, start.position.y, start.position.z];
+  const startYaw = Math.atan2(start.tangent.x, start.tangent.z);
 
   return (
     <GameErrorBoundary>
@@ -86,14 +105,7 @@ export default function App() {
             gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }}
           >
             <ambientLight intensity={0.6} />
-            <directionalLight
-              ref={lightRef}
-              position={[10, 20, 10]}
-              intensity={1}
-              castShadow
-              shadow-mapSize={[2048, 2048]}
-              shadow-camera={{ left: -30, right: 30, top: 30, bottom: -30, near: 0.5, far: 100 }}
-            />
+            <Sun targetRef={targetRef} />
             <Environment preset="sunset" />
             <Suspense fallback={null}>
               <Track />
