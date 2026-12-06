@@ -1,6 +1,7 @@
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, prune, weld, flatten, textureResize, getBounds } from '@gltf-transform/functions';
+import { dedup, prune, weld, flatten, textureResize } from '@gltf-transform/functions';
+import { getBounds } from '@gltf-transform/core';
 import fs from 'node:fs';
 import path from 'node:path';
 
