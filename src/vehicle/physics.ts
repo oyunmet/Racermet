@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { input } from '../input';
 import { CAR } from '../config';
+import { useGameStore } from '../game/store';
 
 function safeNumber(value: number, fallback = 0): number {
   return Number.isFinite(value) ? value : fallback;
@@ -54,7 +55,8 @@ export class CarPhysics {
     this.surfaceFactor = Math.max(0.1, Math.min(1, safeNumber(this.surfaceFactor, 1)));
 
     const throttle = Math.max(-1, Math.min(1, safeNumber(input.throttle)));
-    const steer = Math.max(-1, Math.min(1, safeNumber(input.steer)));
+    const sensitivity = useGameStore.getState().controlSensitivity;
+    const steer = Math.max(-1, Math.min(1, safeNumber(input.steer) * sensitivity));
     const handbrake = input.handbrake;
 
     let acceleration = 0;

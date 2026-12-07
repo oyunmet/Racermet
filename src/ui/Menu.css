@@ -1,0 +1,122 @@
+.met-menu {
+  --met-orange: #fa6539;
+  --met-gold: #f3c45d;
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  pointer-events: auto;
+  display: grid;
+  grid-template: 72px 1fr 40px / 190px minmax(390px, 780px) 1fr;
+  color: #f3f0e9;
+  background: linear-gradient(90deg, rgba(10, 14, 17, .98) 0%, rgba(12, 16, 18, .92) 53%, rgba(8, 12, 14, .24) 100%);
+  font-family: "Bahnschrift", "Arial Narrow", sans-serif;
+  letter-spacing: 0;
+  overflow: hidden;
+}
+.met-menu::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .14; background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(255,255,255,.05) 4px); }
+.met-topbar, .met-nav, .met-content, .met-side-note, .met-footer { position: relative; z-index: 1; }
+.met-topbar { grid-column: 1 / 4; display: flex; align-items: center; justify-content: space-between; padding: 0 4.5vw; border-bottom: 1px solid rgba(255,255,255,.14); }
+.met-brand { display: flex; align-items: center; gap: 12px; color: inherit; background: none; border: 0; text-align: left; cursor: pointer; }
+.met-brand-mark { color: var(--met-orange); font-size: 25px; font-weight: 1000; font-style: italic; line-height: 1; }
+.met-brand-sub, .met-nav-label, .met-nav-bottom span, .met-kicker, .met-footer, .met-car-caption span, .met-side-note small { font-size: 10px; letter-spacing: 0; }
+.met-brand-sub { color: #a7aaa7; border-left: 1px solid #5d605f; padding-left: 12px; }
+.met-top-actions { display: flex; align-items: center; gap: 25px; }
+.met-wallet { font-size: 15px; font-weight: 700; }
+.coin-mark { display: inline-grid; place-items: center; width: 21px; height: 21px; margin-right: 8px; border: 1px solid var(--met-gold); border-radius: 50%; color: var(--met-gold); font-size: 11px; }
+.met-daily, .met-nav button, .met-footer button { color: inherit; border: 0; background: none; cursor: pointer; font: inherit; }
+.met-daily { padding: 9px 13px; border: 1px solid rgba(243,196,93,.65); color: var(--met-gold); font-size: 10px; letter-spacing: 0; }
+.met-daily:disabled { opacity: .65; cursor: default; }
+.met-daily b { margin-left: 12px; color: #fff; }
+.met-nav { grid-row: 2; display: flex; flex-direction: column; gap: 4px; padding: 40px 18px; border-right: 1px solid rgba(255,255,255,.12); }
+.met-nav-label { margin: 0 0 18px 12px; color: #777e7f; }
+.met-nav button { position: relative; padding: 13px 12px; color: #9da2a1; text-align: left; font-size: 13px; transition: color .18s ease, background .18s ease; }
+.met-nav button:hover, .met-nav button.active { color: #fff; background: rgba(255,255,255,.07); }
+.met-nav button.active::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; background: var(--met-orange); }
+.met-nav-bottom { display: grid; gap: 7px; margin: auto 0 0 12px; color: #7d8584; }
+.met-nav-bottom strong { color: #d8d6ce; font-size: 10px; }
+.met-content { grid-row: 2; align-self: center; max-height: calc(100vh - 135px); padding: 30px clamp(28px, 5vw, 78px); overflow: auto; animation: met-in .45s ease both; }
+.met-kicker { margin: 0 0 18px; color: var(--met-orange); }
+.met-content h1, .met-results h1 { margin: 0; font-size: clamp(42px, 6vw, 76px); line-height: .91; font-weight: 900; text-transform: uppercase; }
+.met-content h1 em, .met-results h1 em { color: var(--met-orange); font-style: normal; }
+.met-heading-row { display: flex; justify-content: space-between; align-items: end; }
+.met-chapter-count { margin: 0 0 5px 15px; color: var(--met-orange); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.met-chapter-count span { color: #747977; }
+.met-story-copy { max-width: 470px; margin: 22px 0 24px; color: #a9aeab; font-size: 13px; line-height: 1.65; }
+.met-chapters { display: grid; border-top: 1px solid rgba(255,255,255,.17); }
+.met-chapter { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; min-height: 60px; padding: 8px 10px; color: #d8dbd8; background: transparent; border: 0; border-bottom: 1px solid rgba(255,255,255,.12); text-align: left; cursor: pointer; }
+.met-chapter:hover, .met-chapter.selected { background: rgba(250,101,57,.09); }
+.chapter-index { color: #6d7473; font-size: 11px; }
+.chapter-copy, .met-vehicle div, .met-accessory div, .met-racer span { display: grid; gap: 4px; }
+.chapter-copy b, .met-vehicle b, .met-accessory b { font-size: 13px; font-weight: 700; }
+.chapter-copy small, .met-vehicle small, .met-accessory small, .met-racer small { color: #828a87; font-size: 9px; letter-spacing: 0; }
+.chapter-reward { color: var(--met-gold); font-size: 12px; font-weight: 700; }
+.chapter-reward small { font-size: 9px; }
+.met-bottom-row { display: flex; justify-content: space-between; align-items: end; gap: 15px; margin-top: 23px; }
+.met-start-actions { display: grid; justify-items: end; gap: 9px; }
+.met-mode-toggle, .met-segmented { display: flex; gap: 2px; padding: 2px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.13); }
+.met-mode-toggle button, .met-segmented button { padding: 7px 10px; color: #9da4a0; background: transparent; border: 0; font: 700 9px "Bahnschrift", sans-serif; cursor: pointer; }
+.met-mode-toggle button.active, .met-segmented button.active { color: #111; background: #f3c45d; }
+.met-car-caption { display: grid; gap: 7px; }
+.met-car-caption span { color: #7e8582; }
+.met-car-caption b { max-width: 200px; overflow: hidden; color: #e6e4de; font-size: 12px; text-overflow: ellipsis; text-transform: uppercase; }
+.met-primary { display: flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 46px; padding: 0 17px; color: #111; background: var(--met-orange); border: 0; font: 800 11px "Bahnschrift", sans-serif; letter-spacing: 0; cursor: pointer; transition: background .2s, transform .2s; }
+.met-primary:hover { background: #ff8059; transform: translateY(-2px); }
+.met-primary span { font-size: 17px; }
+.met-side-note { grid-column: 3; grid-row: 2; align-self: end; justify-self: end; display: grid; gap: 8px; width: min(230px, 80%); margin: 0 5vw 55px 0; color: #d5d9d4; text-align: right; text-transform: uppercase; }
+.side-line { width: 40px; height: 2px; justify-self: end; margin-bottom: 8px; background: var(--met-orange); }
+.met-side-note span:not(.side-line) { color: #a9aeaa; font-size: 10px; }
+.met-side-note b { font-size: 20px; }
+.met-side-note small { color: #8d9590; }
+.met-side-note .side-coordinates { margin-top: 18px; line-height: 1.7; }
+.met-footer { grid-column: 1 / 4; grid-row: 3; display: flex; align-items: center; justify-content: space-between; padding: 0 4.5vw; color: #77807d; border-top: 1px solid rgba(255,255,255,.12); }
+.met-footer button { color: #c4c8c4; font-size: 10px; letter-spacing: 0; }
+.met-inventory, .met-accessories, .met-leaderboard { display: grid; margin-top: 24px; border-top: 1px solid rgba(255,255,255,.17); }
+.met-vehicle, .met-accessory { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; min-height: 58px; border-bottom: 1px solid rgba(255,255,255,.12); }
+.vehicle-number { color: #727a77; font-size: 10px; }
+.met-vehicle button, .met-accessory button { min-width: 82px; padding: 8px; color: #f1eee8; background: transparent; border: 1px solid #555e5b; font: 700 10px "Bahnschrift", sans-serif; cursor: pointer; }
+.met-vehicle button:disabled, .met-accessory button:disabled { opacity: .45; cursor: not-allowed; }
+.met-vehicle.chosen { color: var(--met-orange); }
+.met-vehicle.chosen button { border-color: var(--met-orange); color: var(--met-orange); }
+.met-accessory { grid-template-columns: 34px 1fr auto; }
+.accessory-swatch { width: 22px; height: 22px; border: 1px solid rgba(255,255,255,.5); transform: rotate(45deg); }
+.met-racer { display: grid; grid-template-columns: 42px 1fr auto; align-items: center; min-height: 66px; border-bottom: 1px solid rgba(255,255,255,.12); }
+.met-racer > strong { color: var(--met-orange); font-size: 14px; }
+.met-racer b { font-size: 14px; }
+.met-racer i { color: var(--met-gold); font-size: 13px; font-style: normal; }
+.met-online-note { margin-top: 20px; color: #858d89; font-size: 11px; line-height: 1.5; }
+.met-results { padding: 35px 0; }
+.met-settings { display: grid; margin-top: 35px; border-top: 1px solid rgba(255,255,255,.17); }
+.met-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 76px; border-bottom: 1px solid rgba(255,255,255,.12); }
+.met-setting-row > span { display: grid; gap: 5px; }
+.met-setting-row b { color: #e8e9e3; font-size: 13px; }
+.met-setting-row small { color: #848d88; font-size: 10px; }
+.met-switch { min-width: 76px; padding: 8px; color: #aeb5b0; background: transparent; border: 1px solid #59615d; font: 700 9px "Bahnschrift", sans-serif; cursor: pointer; }
+.met-switch.on { color: #111; background: #66d0c3; border-color: #66d0c3; }
+.sensitivity-row input { width: 140px; accent-color: #fa6539; }
+.met-result-score { margin: 28px 0; color: var(--met-gold); font-size: 30px; font-weight: 800; }
+.met-result-score span { color: #929894; font-size: 10px; letter-spacing: 0; }
+@keyframes met-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 760px) {
+  .met-menu { grid-template: 62px 52px 1fr 34px / 1fr; background: rgba(10,14,17,.92); }
+  .met-topbar { grid-column: 1; padding: 0 16px; }
+  .met-brand-sub, .met-daily { display: none; }
+  .met-top-actions { gap: 0; }
+  .met-nav { grid-row: 2; flex-direction: row; gap: 0; padding: 0 10px; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.12); overflow-x: auto; }
+  .met-nav-label, .met-nav-bottom { display: none; }
+  .met-nav button { flex: 1; min-width: 74px; padding: 10px 6px; text-align: center; font-size: 11px; }
+  .met-nav button.active::before { left: 12px; right: 12px; top: auto; bottom: 0; width: auto; height: 2px; }
+  .met-content { grid-row: 3; align-self: start; max-height: 100%; padding: 25px 20px; }
+  .met-side-note { display: none; }
+  .met-footer { grid-column: 1; grid-row: 4; padding: 0 14px; font-size: 8px; }
+  .met-footer span:nth-child(2) { display: none; }
+  .met-content h1, .met-results h1 { font-size: clamp(38px, 12vw, 64px); }
+  .met-story-copy { font-size: 12px; }
+  .met-chapter { min-height: 54px; }
+  .met-bottom-row { align-items: center; }
+  .met-start-actions { gap: 7px; }
+  .met-mode-toggle button { padding: 6px; font-size: 8px; }
+  .met-setting-row { align-items: flex-start; flex-direction: column; justify-content: center; gap: 10px; padding: 12px 0; }
+  .sensitivity-row input { width: 100%; }
+  .met-segmented { width: 100%; }
+  .met-segmented button { flex: 1; padding-inline: 5px; }
+}

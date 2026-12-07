@@ -20,7 +20,8 @@ export function useRaceProgress({ active, gameRef, targetRef, physics, startPosi
   const lap = useRef(1);
   const lapTime = useRef(0);
   const raceTime = useRef(0);
-  const startedAt = useRef(performance.now());
+  const startedAt = useRef(performance.now() + 3000);
+  const countdownRemaining = useRef(3);
   const finished = useRef(false);
 
   const reset = useCallback(() => {
@@ -31,11 +32,13 @@ export function useRaceProgress({ active, gameRef, targetRef, physics, startPosi
     lap.current = 1;
     lapTime.current = 0;
     raceTime.current = 0;
-    startedAt.current = performance.now();
+    countdownRemaining.current = 3;
+    startedAt.current = performance.now() + 3000;
     finished.current = false;
     gameRef.current.nitroPickup = 0;
     gameRef.current.jumpTrigger = 0;
     gameRef.current.wrongWay = false;
+    gameRef.current.countdown = 3;
     gameRef.current.lap = 1;
     gameRef.current.lapTime = 0;
     gameRef.current.raceTime = 0;
@@ -57,6 +60,12 @@ export function useRaceProgress({ active, gameRef, targetRef, physics, startPosi
   }, [active, reset]);
 
   const update = useCallback((position: THREE.Vector3, delta: number) => {
+    if (countdownRemaining.current > 0) {
+      countdownRemaining.current = Math.max(0, countdownRemaining.current - delta);
+      gameRef.current.countdown = Math.ceil(countdownRemaining.current);
+      return;
+    }
+    gameRef.current.countdown = 0;
     const checkpoint = checkpoints[nextCheckpoint.current];
     if (checkpoint && position.distanceTo(checkpoint.position) < 3) {
       nextCheckpoint.current = (nextCheckpoint.current + 1) % checkpoints.length;
@@ -71,7 +80,7 @@ export function useRaceProgress({ active, gameRef, targetRef, physics, startPosi
       }
     }
     lapTime.current += delta;
-    raceTime.current = performance.now() - startedAt.current;
+    raceTime.current = Math.max(0, performance.now() - startedAt.current);
     gameRef.current.lap = lap.current;
     gameRef.current.lapTime = lapTime.current;
     gameRef.current.raceTime = raceTime.current;
