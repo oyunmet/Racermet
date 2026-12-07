@@ -6,6 +6,7 @@ const controlPoints = TRACK.CONTROL_POINTS.map((p) => new THREE.Vector3(p[0], p[
 export const trackCurve = new THREE.CatmullRomCurve3(controlPoints);
 trackCurve.curveType = 'catmullrom';
 trackCurve.closed = true;
+const nearestPointScratch = new THREE.Vector3();
 
 export function getTrackStart() {
   const position = trackCurve.getPoint(0);
@@ -18,7 +19,7 @@ export function getNearestT(position: THREE.Vector3, samples = 120): number {
   let bestDist = Infinity;
   for (let i = 0; i <= samples; i++) {
     const t = i / samples;
-    const p = trackCurve.getPoint(t);
+    const p = trackCurve.getPoint(t, nearestPointScratch);
     const d = p.distanceTo(position);
     if (d < bestDist) {
       bestDist = d;

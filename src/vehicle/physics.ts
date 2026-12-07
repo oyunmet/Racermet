@@ -76,9 +76,10 @@ export class CarPhysics {
 
     const maxSpeed = nitroActive ? CAR.MAX_SPEED * CAR.NITRO_BOOST : CAR.MAX_SPEED;
     const offTrack = this.surfaceFactor < 1;
-    const forwardLimit = offTrack
-      ? CAR.MAX_SPEED * CAR.OFF_TRACK_SPEED_FACTOR
-      : maxSpeed;
+    const surfaceLimit = this.surfaceFactor <= 0.5
+      ? this.surfaceFactor
+      : CAR.OFF_TRACK_SPEED_FACTOR;
+    const forwardLimit = offTrack ? CAR.MAX_SPEED * surfaceLimit : maxSpeed;
 
     this.state.speed = safeNumber(this.state.speed + acceleration * dt);
 

@@ -3,6 +3,7 @@
 .hud-topline strong { color: #fa6539; font-size: 16px; font-style: italic; }
 .hud-topline strong span { margin-left: 9px; color: #e9e9e2; font-size: 9px; font-style: normal; }
 .hud-topline > span { color: #f3c45d; }
+.wrong-way-alert { position: absolute; top: 78px; left: 0; padding: 8px 12px; color: #fff; background: rgba(209,48,38,.9); border-left: 3px solid #ffc24c; font-size: 11px; font-weight: 800; }
 .hud-dashboard { display: flex; align-items: center; gap: 16px; margin-top: 9px; }
 .hud-speed { display: flex; align-items: baseline; gap: 7px; }
 .hud-speed strong { color: #fff; font-size: 42px; line-height: 1; font-variant-numeric: tabular-nums; }

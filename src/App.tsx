@@ -116,6 +116,7 @@ function GameHud({ gameRef }: { gameRef: React.MutableRefObject<GameState> }) {
       raceTime={game.raceTime}
       nitro={game.nitro}
       score={score}
+      wrongWay={game.wrongWay}
     />
   );
 }
@@ -165,6 +166,7 @@ export default function App() {
     nitro: 100,
     nitroPickup: 0,
     jumpTrigger: 0,
+    wrongWay: false,
   });
   const racerPositions = useRef<THREE.Vector3[]>([]);
   const knockedOut = useRef<boolean[]>([]);

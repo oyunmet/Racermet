@@ -9,6 +9,7 @@ interface HudProps {
   raceTime: number;
   nitro: number;
   score: number;
+  wrongWay: boolean;
 }
 
 function TouchButton({ label, keyName }: { label: string; keyName: InputKey }) {
@@ -28,7 +29,7 @@ function TouchButton({ label, keyName }: { label: string; keyName: InputKey }) {
   >{label}</button>;
 }
 
-export function Hud({ speed, lap, lapTime, raceTime, nitro, score }: HudProps) {
+export function Hud({ speed, lap, lapTime, raceTime, nitro, score, wrongWay }: HudProps) {
   const kmh = Math.abs(speed) * 3.6;
   const lapMin = Math.floor(lapTime / 60);
   const lapSec = Math.floor(lapTime % 60);
@@ -38,6 +39,7 @@ export function Hud({ speed, lap, lapTime, raceTime, nitro, score }: HudProps) {
   return (
     <div className="race-hud">
       <div className="hud-topline"><strong>MET <span>RACE CONTROL</span></strong><span>PUAN {score.toLocaleString('tr-TR')}</span></div>
+      {wrongWay ? <div className="wrong-way-alert">YANLIŞ YÖN</div> : null}
       <div className="hud-dashboard">
         <div className="hud-speed"><strong>{Math.round(kmh)}</strong><span>KM/SA</span></div>
         <div className="hud-stats"><b>TUR {Math.min(lap, 3)} <small>/ 3</small></b><span>{lapMin}:{lapSec.toString().padStart(2, '0')} / {raceMin}:{raceSec.toString().padStart(2, '0')}</span><div className="nitro-label"><span>NITRO</span><span>{Math.round(nitro)}%</span></div><div className="nitro-track"><i style={{ width: `${Math.max(0, Math.min(100, nitro))}%` }} /></div></div>
