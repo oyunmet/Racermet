@@ -107,7 +107,7 @@ export class CarPhysics {
 
     const steeringSpeed = Math.max(Math.abs(this.state.speed), CAR.MIN_STEERING_SPEED);
     const steeringDirection = this.state.speed < 0 ? -1 : 1;
-    this.state.yaw += this.state.steerAngle
+    this.state.yaw -= this.state.steerAngle
       * steeringDirection
       * (steeringSpeed / 10)
       * dt;

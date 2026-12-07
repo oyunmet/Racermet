@@ -27,6 +27,7 @@ function RivalFallback({ color }: { color: string }) {
 interface RacersProps {
   active: boolean;
   positions: React.MutableRefObject<THREE.Vector3[]>;
+  previousPositions: React.MutableRefObject<THREE.Vector3[]>;
   progress: React.MutableRefObject<number[]>;
   playerProgress: React.MutableRefObject<number>;
   knockedOut: React.MutableRefObject<boolean[]>;
@@ -53,21 +54,34 @@ function RivalModel({ model }: { model: VehicleModel }) {
   return <primitive object={car} />;
 }
 
-export function Racers({ active, positions, progress: progressOutput, playerProgress, knockedOut, models }: RacersProps) {
+export function Racers({ active, positions, previousPositions, progress: progressOutput, playerProgress, knockedOut, models }: RacersProps) {
   const groups = useRef<(THREE.Group | null)[]>([]);
   const progress = useRef([...STARTS]);
+  const wreckTime = useRef(STARTS.map(() => -1));
   const trackLength = useMemo(() => trackCurve.getLength(), []);
   const availableCars = useMemo(() => models.filter((model) => !/ambulance|firetruck|garbage|tractor|delivery/i.test(model.id)), [models]);
 
   useEffect(() => {
-    if (active) knockedOut.current = Array(STARTS.length).fill(false);
+    if (active) {
+      knockedOut.current = Array(STARTS.length).fill(false);
+      wreckTime.current.fill(-1);
+    }
   }, [active, knockedOut]);
 
   useFrame((_, delta) => {
     const dt = Math.min(Math.max(delta, 0), 0.05);
     groups.current.forEach((group, index) => {
-      if (!group || knockedOut.current[index]) {
-        if (group) group.visible = false;
+      if (!group) return;
+      previousPositions.current[index]?.copy(group.position);
+      if (knockedOut.current[index]) {
+        if (wreckTime.current[index] < 0) wreckTime.current[index] = 0;
+        wreckTime.current[index] += dt;
+        group.visible = wreckTime.current[index] < 0.95;
+        if (group.visible) {
+          group.rotation.z += dt * 5;
+          group.position.y = Math.max(-1.2, 0.08 - wreckTime.current[index] * 1.4);
+        }
+        positions.current[index] = group.position;
         return;
       }
       group.visible = true;

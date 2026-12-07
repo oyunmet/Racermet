@@ -41,12 +41,13 @@ interface VehicleProps {
   model?: VehicleModel;
   active?: boolean;
   racerPositions?: React.MutableRefObject<THREE.Vector3[]>;
+  previousRacerPositions?: React.MutableRefObject<THREE.Vector3[]>;
   playerProgress?: React.MutableRefObject<number>;
   knockedOut?: React.MutableRefObject<boolean[]>;
   accessories?: string[];
 }
 
-export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYaw = 0, model, active = true, racerPositions, playerProgress, knockedOut, accessories = [] }: VehicleProps) {
+export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYaw = 0, model, active = true, racerPositions, previousRacerPositions, playerProgress, knockedOut, accessories = [] }: VehicleProps) {
   const groupRef = useRef<THREE.Group>(null!);
   const physicsRef = useRef(new CarPhysics());
   const physics = physicsRef.current;
@@ -55,7 +56,7 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
   const carForward = useRef(new THREE.Vector3());
   const started = useRef(false);
   const race = useRaceProgress({ active, gameRef, targetRef, physics, startPosition, startYaw });
-  const collisions = useVehicleCollisions({ active, physics, positions: racerPositions, knockedOut });
+  const collisions = useVehicleCollisions({ active, physics, positions: racerPositions, previousPositions: previousRacerPositions, knockedOut });
   const driveRef = useRef<DriveState>({ speed: 0, steer: 0 });
   const lastNitroPickup = useRef(0);
   const lastJumpTrigger = useRef(0);

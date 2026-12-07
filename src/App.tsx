@@ -65,6 +65,7 @@ export default function App() {
     nitroPickup: 0, jumpTrigger: 0, wrongWay: false, countdown: 0,
   });
   const racerPositions = useRef<THREE.Vector3[]>([]);
+  const racerPreviousPositions = useRef(Array.from({ length: 7 }, () => new THREE.Vector3()));
   const racerProgress = useRef<number[]>([]);
   const playerProgress = useRef(0);
   const knockedOut = useRef<boolean[]>([]);
@@ -83,8 +84,8 @@ export default function App() {
         <Suspense fallback={null}>
           <Track />
           <RaceItems targetRef={targetRef} gameRef={gameRef} />
-          {raceMode === 'race' ? <Racers active={screen === 'race'} positions={racerPositions} progress={racerProgress} playerProgress={playerProgress} knockedOut={knockedOut} models={catalog} /> : null}
-          <Vehicle targetRef={targetRef} gameRef={gameRef} startPosition={startPosition} startYaw={startYaw} model={selected ?? undefined} active={screen === 'race'} racerPositions={raceMode === 'race' ? racerPositions : undefined} playerProgress={playerProgress} knockedOut={raceMode === 'race' ? knockedOut : undefined} accessories={equippedAccessories} />
+          {raceMode === 'race' ? <Racers active={screen === 'race'} positions={racerPositions} previousPositions={racerPreviousPositions} progress={racerProgress} playerProgress={playerProgress} knockedOut={knockedOut} models={catalog} /> : null}
+          <Vehicle targetRef={targetRef} gameRef={gameRef} startPosition={startPosition} startYaw={startYaw} model={selected ?? undefined} active={screen === 'race'} racerPositions={raceMode === 'race' ? racerPositions : undefined} previousRacerPositions={raceMode === 'race' ? racerPreviousPositions : undefined} playerProgress={playerProgress} knockedOut={raceMode === 'race' ? knockedOut : undefined} accessories={equippedAccessories} />
           <FollowCam target={targetRef.current} />
         </Suspense>
         <FpsText />
