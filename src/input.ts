@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-type InputKey = 'left' | 'right' | 'up' | 'down' | 'space' | 'shift';
+export type InputKey = 'left' | 'right' | 'up' | 'down' | 'space' | 'shift';
 
 const KEY_CODES: Record<InputKey, string[]> = {
   left: ['ArrowLeft', 'KeyA'],
@@ -22,9 +22,10 @@ export class InputStore {
 
   public clearKeys(): void {
     this.keys.clear();
+    this.touch = {};
   }
 
-  public setTouch(key: string, value: boolean) {
+  public setTouch(key: InputKey, value: boolean) {
     this.touch[key] = value;
   }
 
