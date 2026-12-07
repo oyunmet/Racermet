@@ -7,10 +7,10 @@ import { CarPhysics } from './physics';
 import { trackCurve, getNearestT } from '../track/spline';
 import { TRACK } from '../config';
 import { VehicleModel } from '../models/catalog';
-import { useGameStore } from '../game/store';
 import { useRaceProgress } from './useRaceProgress';
 import { raceAudio } from '../game/RaceAudio';
 import { VehicleEffects } from './VehicleEffects';
+import { useVehicleCollisions } from './useVehicleCollisions';
 
 export interface VehicleTarget {
   position: THREE.Vector3;
@@ -31,6 +31,7 @@ export interface GameState {
 }
 
 const RADIUS = TRACK.WIDTH / 2;
+const BARRIER_LIMIT = RADIUS + TRACK.BARRIER_OFFSET - TRACK.BARRIER_CENTER_LIMIT_OFFSET;
 
 interface VehicleProps {
   targetRef: React.MutableRefObject<VehicleTarget>;
@@ -54,6 +55,7 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
   const carForward = useRef(new THREE.Vector3());
   const started = useRef(false);
   const race = useRaceProgress({ active, gameRef, targetRef, physics, startPosition, startYaw });
+  const collisions = useVehicleCollisions({ active, physics, positions: racerPositions, knockedOut });
   const driveRef = useRef<DriveState>({ speed: 0, steer: 0 });
   const lastNitroPickup = useRef(0);
   const lastJumpTrigger = useRef(0);
@@ -95,18 +97,7 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
       if (progress === 1) jumpTime.current = null;
     }
 
-    if (active && racerPositions && knockedOut) {
-      racerPositions.current.forEach((position, index) => {
-        if (knockedOut.current[index] || !position) return;
-        if (p.distanceTo(position) < 2.8 && Math.abs(physics.state.speed) > 8) {
-          knockedOut.current[index] = true;
-          physics.state.speed *= 0.58;
-          useGameStore.getState().addScore(500);
-          useGameStore.getState().addCoins(75);
-          raceAudio.impact();
-        }
-      });
-    }
+    collisions.resolveRacers(p);
     const y = physics.state.yaw;
 
     const g = groupRef.current;
@@ -124,7 +115,7 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
     if (playerProgress) playerProgress.current = Math.max(0, gameRef.current.lap - 1 + t);
     const nearest = trackCurve.getPoint(t, nearestPoint.current);
     const distToTrack = p.distanceTo(nearest);
-    const barrierContact = active && distToTrack > RADIUS + TRACK.BARRIER_OFFSET - 1;
+    const barrierContact = active && distToTrack > BARRIER_LIMIT - 0.2;
     if (barrierContact && !touchingBarrier.current) {
       physics.state.speed *= TRACK.BARRIER_SPEED_FACTOR;
       raceAudio.impact();
@@ -135,6 +126,9 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
       }
     }
     touchingBarrier.current = barrierContact;
+    if (active && distToTrack > BARRIER_LIMIT) {
+      collisions.confine(p, nearest, BARRIER_LIMIT);
+    }
     if (sparkTime.current > 0) {
       sparkTime.current = Math.max(0, sparkTime.current - dt);
       if (sparkRef.current) {
@@ -153,7 +147,7 @@ export function Vehicle({ targetRef, gameRef, startPosition = [0, 1, 0], startYa
     gameRef.current.wrongWay = active && Math.abs(currentSpeed) > 5 && travelAlignment < -0.25;
 
     let surface = 1;
-    if (distToTrack > RADIUS + TRACK.BARRIER_OFFSET - 1) {
+    if (distToTrack > BARRIER_LIMIT - 0.2) {
       surface = TRACK.BARRIER_SPEED_FACTOR;
     } else if (distToTrack > RADIUS + TRACK.OFF_TRACK_MARGIN) {
       surface = TRACK.OFF_TRACK_SPEED_FACTOR;

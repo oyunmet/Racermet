@@ -83,7 +83,7 @@ export default function App() {
         <Suspense fallback={null}>
           <Track />
           <RaceItems targetRef={targetRef} gameRef={gameRef} />
-          {raceMode === 'race' ? <Racers active={screen === 'race'} positions={racerPositions} progress={racerProgress} playerProgress={playerProgress} knockedOut={knockedOut} /> : null}
+          {raceMode === 'race' ? <Racers active={screen === 'race'} positions={racerPositions} progress={racerProgress} playerProgress={playerProgress} knockedOut={knockedOut} models={catalog} /> : null}
           <Vehicle targetRef={targetRef} gameRef={gameRef} startPosition={startPosition} startYaw={startYaw} model={selected ?? undefined} active={screen === 'race'} racerPositions={raceMode === 'race' ? racerPositions : undefined} playerProgress={playerProgress} knockedOut={raceMode === 'race' ? knockedOut : undefined} accessories={equippedAccessories} />
           <FollowCam target={targetRef.current} />
         </Suspense>

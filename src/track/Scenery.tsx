@@ -29,17 +29,70 @@ function colorCharacter(object: THREE.Object3D, palette: Record<string, number>)
 function makeProceduralBuilding(instance: SceneryInstance): THREE.Group {
   const [width, height, depth] = instance.size ?? [8, 10, 8];
   const group = new THREE.Group();
+  const facadeColor = instance.color ?? 0x657077;
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(width, height, depth),
-    new THREE.MeshStandardMaterial({ color: instance.color ?? 0x999999, roughness: 0.9 })
+    new THREE.MeshStandardMaterial({ color: facadeColor, roughness: 0.82, metalness: 0.08 })
   );
   body.position.y = height / 2;
-  const roof = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.55, 0.6, depth * 0.55),
-    new THREE.MeshStandardMaterial({ color: 0x2f2f2f, roughness: 0.9 })
+  const base = new THREE.Mesh(
+    new THREE.BoxGeometry(width + 0.45, 0.45, depth + 0.45),
+    new THREE.MeshStandardMaterial({ color: 0x252c30, roughness: 0.75 })
   );
-  roof.position.y = height + 0.3;
-  group.add(body, roof);
+  base.position.y = 0.225;
+  const roof = new THREE.Mesh(
+    new THREE.BoxGeometry(width + 0.55, 0.35, depth + 0.55),
+    new THREE.MeshStandardMaterial({ color: 0x303a3e, roughness: 0.68, metalness: 0.16 })
+  );
+  roof.position.y = height + 0.175;
+  const parapet = new THREE.Mesh(
+    new THREE.BoxGeometry(width * 0.72, 0.9, depth * 0.72),
+    new THREE.MeshStandardMaterial({ color: 0x333d41, roughness: 0.72 })
+  );
+  parapet.position.y = height + 0.78;
+  group.add(body, base, roof, parapet);
+
+  const columns = Math.max(2, Math.floor(width / 2.5));
+  const rows = Math.max(2, Math.floor((height - 2) / 3));
+  const windowCount = columns * rows * 2;
+  const windows = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1.05, 1.4, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x25383d, emissive: 0xc36a3a, emissiveIntensity: 0.26, roughness: 0.32, metalness: 0.28 }),
+    windowCount
+  );
+  const dummy = new THREE.Object3D();
+  let windowIndex = 0;
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const x = -width / 2 + (column + 0.5) * (width / columns);
+      const y = 2 + row * 2.6;
+      dummy.position.set(x, y, depth / 2 + 0.06);
+      dummy.rotation.y = 0;
+      dummy.updateMatrix();
+      windows.setMatrixAt(windowIndex++, dummy.matrix);
+      dummy.position.z = -depth / 2 - 0.06;
+      dummy.rotation.y = Math.PI;
+      dummy.updateMatrix();
+      windows.setMatrixAt(windowIndex++, dummy.matrix);
+    }
+  }
+  windows.instanceMatrix.needsUpdate = true;
+  group.add(windows);
+
+  const storefront = new THREE.Mesh(
+    new THREE.BoxGeometry(width * 0.68, 0.35, 0.6),
+    new THREE.MeshStandardMaterial({ color: 0xf0b65a, emissive: 0xc36a3a, emissiveIntensity: 0.75, roughness: 0.3 })
+  );
+  storefront.position.set(0, 1.8, depth / 2 + 0.32);
+  group.add(storefront);
+
+  const door = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 1.9, 0.12),
+    new THREE.MeshStandardMaterial({ color: 0x182428, metalness: 0.45, roughness: 0.24 })
+  );
+  door.position.set(0, 1.05, depth / 2 + 0.08);
+  group.add(door);
+
   group.position.set(...instance.position);
   group.rotation.y = instance.rotationY;
   return group;

@@ -1,5 +1,7 @@
+import { useRef, useState } from 'react';
 import { input } from '../input';
 import type { InputKey } from '../input';
+import type { PointerEvent } from 'react';
 import { MiniMap } from './MiniMap';
 import './Hud.css';
 
@@ -34,6 +36,37 @@ function TouchButton({ label, keyName }: { label: string; keyName: InputKey }) {
   >{label}</button>;
 }
 
+function SteeringJoystick() {
+  const [axis, setAxis] = useState(0);
+  const baseRef = useRef<HTMLDivElement>(null);
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const bounds = baseRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    const radius = bounds.width * 0.36;
+    const value = Math.max(-1, Math.min(1, (event.clientX - (bounds.left + bounds.width / 2)) / radius));
+    setAxis(value);
+    input.setTouchSteer(value);
+  };
+  const release = () => { setAxis(0); input.setTouchSteer(0); };
+  return <div
+    ref={baseRef}
+    className="joystick-base"
+    onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); move(event); }}
+    onPointerMove={(event) => { if (event.buttons > 0) move(event); }}
+    onPointerUp={release}
+    onPointerCancel={release}
+    onLostPointerCapture={release}
+    role="slider"
+    aria-label="Direksiyon"
+    aria-valuemin={-1}
+    aria-valuemax={1}
+    aria-valuenow={Number(axis.toFixed(1))}
+  >
+    <span className="joystick-axis"><i /><i /><i /></span>
+    <span className="joystick-thumb" style={{ transform: `translateX(${axis * 46}px)` }}><b /><b /><b /></span>
+  </div>;
+}
+
 export function Hud({ speed, lap, lapTime, raceTime, nitro, score, wrongWay, countdown, rank, progress, fieldSize }: HudProps) {
   const kmh = Math.abs(speed) * 3.6;
   const gear = Math.abs(speed) < 1 ? 'N' : String(Math.min(6, Math.floor(Math.abs(speed) / 14) + 1));
@@ -54,8 +87,8 @@ export function Hud({ speed, lap, lapTime, raceTime, nitro, score, wrongWay, cou
       </div>
       <MiniMap progress={progress} />
       <div className="orientation-warning"><strong>EKRANI YATAY ÇEVİR</strong><span>MET RACING</span></div>
-      <div className="race-touch-controls" aria-label="Dokunmatik surus kontrolleri">
-        <div className="touch-steering"><TouchButton label="◀" keyName="left" /><TouchButton label="▶" keyName="right" /></div>
+      <div className="race-touch-controls" aria-label="Dokunmatik sürüş kontrolleri">
+        <div className="touch-steering"><SteeringJoystick /></div>
         <div className="touch-pedals"><TouchButton label="FREN" keyName="down" /><TouchButton label="GAZ" keyName="up" /><TouchButton label="NOS" keyName="shift" /><TouchButton label="EL FRENİ" keyName="space" /></div>
       </div>
     </div>

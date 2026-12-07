@@ -14,6 +14,7 @@ const KEY_CODES: Record<InputKey, string[]> = {
 export class InputStore {
   public keys = new Set<string>();
   public touch: Record<string, boolean> = {};
+  private touchSteer = 0;
 
   public is(key: InputKey): boolean {
     if (this.touch[key]) return true;
@@ -23,17 +24,22 @@ export class InputStore {
   public clearKeys(): void {
     this.keys.clear();
     this.touch = {};
+    this.touchSteer = 0;
   }
 
   public setTouch(key: InputKey, value: boolean) {
     this.touch[key] = value;
   }
 
+  public setTouchSteer(value: number): void {
+    this.touchSteer = Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0;
+  }
+
   public get steer(): number {
-    let v = 0;
-    if (this.is('left')) v -= 1;
-    if (this.is('right')) v += 1;
-    return v;
+    const keyboard = Number(this.keys.has('ArrowRight') || this.keys.has('KeyD'))
+      - Number(this.keys.has('ArrowLeft') || this.keys.has('KeyA'));
+    const buttons = Number(this.touch.right === true) - Number(this.touch.left === true);
+    return Math.max(-1, Math.min(1, keyboard + buttons + this.touchSteer));
   }
 
   public get throttle(): number {
