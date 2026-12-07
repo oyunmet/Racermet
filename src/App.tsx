@@ -11,6 +11,11 @@ import { Track } from './track/Track';
 import { getTrackStart } from './track/spline';
 import { Hud } from './ui/Hud';
 import { loadVehicleCatalog, VehicleModel } from './models/catalog';
+import { useGameStore } from './game/store';
+import Intro from './ui/Intro';
+import { Menu } from './ui/Menu';
+import { RaceItems } from './game/RaceItems';
+import { Racers } from './ai/Racers';
 
 const PREFERRED_DEFAULT_IDS = ['race-future', 'sedan-sports', 'hatchback-sports'];
 const NON_DEFAULT_IDS = ['ambulance', 'firetruck', 'garbage', 'tractor', 'delivery'];
@@ -93,6 +98,7 @@ function Sun({ targetRef }: { targetRef: React.MutableRefObject<{ position: THRE
 
 function GameHud({ gameRef }: { gameRef: React.MutableRefObject<GameState> }) {
   const [game, setGame] = useState<GameState>(() => ({ ...gameRef.current }));
+  const score = useGameStore((state) => state.score);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -108,6 +114,8 @@ function GameHud({ gameRef }: { gameRef: React.MutableRefObject<GameState> }) {
       lap={game.lap}
       lapTime={game.lapTime}
       raceTime={game.raceTime}
+      nitro={game.nitro}
+      score={score}
     />
   );
 }
@@ -115,19 +123,33 @@ function GameHud({ gameRef }: { gameRef: React.MutableRefObject<GameState> }) {
 export default function App() {
   useInputListeners();
 
+  const screen = useGameStore((s) => s.screen);
+  const selectVehicle = useGameStore((s) => s.selectVehicle);
+  const equippedAccessories = useGameStore((s) => s.equippedAccessories);
   const [catalog, setCatalog] = useState<VehicleModel[]>([]);
   const [selected, setSelected] = useState<VehicleModel | null>(null);
   const [canvasDpr, setCanvasDpr] = useState<number | [number, number]>([1, 1.5]);
   const [shadowsEnabled, setShadowsEnabled] = useState(true);
 
   useEffect(() => {
+    try {
+      if (sessionStorage.getItem('metracing-intro-seen')) {
+        useGameStore.getState().setScreen('menu');
+      }
+    } catch {
+      // sessionStorage kullanılamıyor
+    }
+  }, []);
+
+  useEffect(() => {
     loadVehicleCatalog()
       .then((list) => {
         setCatalog(list);
-        setSelected((prev) => prev ?? pickDefaultVehicle(list));
+          const savedVehicleId = useGameStore.getState().selectedVehicleId;
+          setSelected((prev) => prev ?? list.find((vehicle) => vehicle.id === savedVehicleId) ?? pickDefaultVehicle(list));
       })
       .catch(console.error);
-  }, []);
+    }, []);
 
   const targetRef = useRef<{ position: THREE.Vector3; yaw: number; speed: number }>({
     position: new THREE.Vector3(0, 1, 0),
@@ -140,7 +162,12 @@ export default function App() {
     lap: 1,
     lapTime: 0,
     raceTime: 0,
+    nitro: 100,
+    nitroPickup: 0,
+    jumpTrigger: 0,
   });
+  const racerPositions = useRef<THREE.Vector3[]>([]);
+  const knockedOut = useRef<boolean[]>([]);
 
   const start = getTrackStart();
   const startPos: [number, number, number] = [
@@ -150,6 +177,10 @@ export default function App() {
   ];
   const startYaw = Math.atan2(start.tangent.x, start.tangent.z);
 
+  if (screen === 'intro') {
+    return <Intro />;
+  }
+
   return (
     <GameErrorBoundary>
       <DebugOverlay>
@@ -158,6 +189,7 @@ export default function App() {
             position: 'absolute',
             bottom: 10,
             left: 10,
+            pointerEvents: 'auto',
             background: 'rgba(0, 0, 0, 0.6)',
             padding: '8px',
             borderRadius: '6px',
@@ -173,9 +205,11 @@ export default function App() {
                 const id = e.target.value;
                 const m = catalog.find((c) => c.id === id);
                 setSelected(m ?? null);
+                if (m) selectVehicle(m.id);
               }}
               style={{
                 width: '100%',
+                pointerEvents: 'auto',
                 padding: '4px',
                 background: '#222',
                 color: '#fff',
@@ -202,12 +236,18 @@ export default function App() {
             <Environment preset="sunset" environmentIntensity={0.4} />
             <Suspense fallback={null}>
               <Track />
+              <RaceItems targetRef={targetRef} gameRef={gameRef} />
+              <Racers active={screen === 'race'} positions={racerPositions} knockedOut={knockedOut} />
               <Vehicle
                 targetRef={targetRef}
                 gameRef={gameRef}
                 startPosition={startPos}
                 startYaw={startYaw}
                 model={selected ?? undefined}
+                active={screen === 'race'}
+                racerPositions={racerPositions}
+                knockedOut={knockedOut}
+                accessories={equippedAccessories}
               />
               <FollowCam target={targetRef.current} />
             </Suspense>
@@ -220,7 +260,17 @@ export default function App() {
               }}
             />
           </Canvas>
-          <GameHud gameRef={gameRef} />
+          {screen === 'race' ? <GameHud gameRef={gameRef} /> : null}
+          {screen !== 'race' ? (
+            <Menu
+              catalog={catalog}
+              selected={selected}
+              onSelect={(vehicle) => {
+                setSelected(vehicle);
+                selectVehicle(vehicle.id);
+              }}
+            />
+          ) : null}
         </div>
       </DebugOverlay>
     </GameErrorBoundary>

@@ -1,4 +1,5 @@
 export const CAR = {
+  MODEL_LENGTH: 4.2,
   MAX_SPEED: 90,
   ACCELERATION: 40,
   BRAKE: 40,
