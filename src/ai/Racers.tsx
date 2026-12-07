@@ -38,19 +38,30 @@ function RivalModel({ model }: { model: VehicleModel }) {
   const gltf = useGLTF(model.path);
   const car = useMemo(() => {
     const clone = gltf.scene.clone(true);
-    const bounds = new THREE.Box3().setFromObject(clone);
-    const size = bounds.getSize(new THREE.Vector3());
-    clone.scale.multiplyScalar(CAR.MODEL_LENGTH / Math.max(size.z, 0.001));
+    const length = model.size[2] > 0.001 ? model.size[2] : 1;
+    clone.scale.setScalar(CAR.MODEL_LENGTH / length);
     clone.updateMatrixWorld(true);
     const normalized = new THREE.Box3().setFromObject(clone);
     const center = normalized.getCenter(new THREE.Vector3());
     clone.position.set(-center.x, -normalized.min.y, -center.z);
     clone.traverse((part) => {
       const mesh = part as THREE.Mesh;
-      if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of materials) {
+        const map = (material as THREE.MeshStandardMaterial).map;
+        if (!map) continue;
+        map.magFilter = THREE.NearestFilter;
+        map.minFilter = THREE.NearestFilter;
+        map.generateMipmaps = false;
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.needsUpdate = true;
+      }
     });
     return clone;
-  }, [gltf.scene]);
+  }, [gltf.scene, model.size]);
   return <primitive object={car} />;
 }
 

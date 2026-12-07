@@ -43,9 +43,7 @@ function ProceduralCar({ driveRef, color, accessories }: ProceduralCarProps) {
     const dt = Number.isFinite(delta) ? delta : 0;
     const speed = Number.isFinite(driveRef.current.speed) ? driveRef.current.speed : 0;
     const steer = Number.isFinite(driveRef.current.steer) ? driveRef.current.steer : 0;
-
     wheelAngleRef.current += (speed * dt) / WHEEL_RADIUS;
-
     if (wheelFLRef.current) {
       wheelFLRef.current.rotation.y = steer;
       wheelFLRef.current.rotation.x = wheelAngleRef.current;
@@ -54,25 +52,15 @@ function ProceduralCar({ driveRef, color, accessories }: ProceduralCarProps) {
       wheelFRRef.current.rotation.y = steer;
       wheelFRRef.current.rotation.x = wheelAngleRef.current;
     }
-    if (wheelRLRef.current) {
-      wheelRLRef.current.rotation.x = wheelAngleRef.current;
-    }
-    if (wheelRRRef.current) {
-      wheelRRRef.current.rotation.x = wheelAngleRef.current;
-    }
+    if (wheelRLRef.current) wheelRLRef.current.rotation.x = wheelAngleRef.current;
+    if (wheelRRRef.current) wheelRRRef.current.rotation.x = wheelAngleRef.current;
   });
 
   return (
     <>
       <mesh castShadow receiveShadow>
         <boxGeometry args={[2.2, 0.9, 4.2]} />
-        <meshPhysicalMaterial
-          color={color}
-          metalness={0.8}
-          roughness={0.25}
-          clearcoat={1}
-          clearcoatRoughness={0.1}
-        />
+        <meshPhysicalMaterial color={color} metalness={0.8} roughness={0.25} clearcoat={1} clearcoatRoughness={0.1} />
       </mesh>
       <mesh position={[0, 0.6, -0.3]}>
         <boxGeometry args={[1.6, 0.6, 1.4]} />
@@ -88,48 +76,44 @@ function ProceduralCar({ driveRef, color, accessories }: ProceduralCarProps) {
         <boxGeometry args={[0.3, 0.2, 0.1]} />
         <meshStandardMaterial color={0xff0000} emissive={0xff0000} emissiveIntensity={2} />
       </mesh>
-      <group ref={wheelFLRef} position={[1.2, 0.1, -1.2]}>
-        <mesh>
-          <cylinderGeometry args={[0.35, 0.35, 0.5, 16]} />
-          <meshStandardMaterial color={COLORS.WHEEL} roughness={0.8} />
-        </mesh>
-        <mesh>
-          <cylinderGeometry args={[0.2, 0.2, 0.48, 16]} />
-          <meshStandardMaterial color={accessories.includes('rims') ? 0xf5c64c : 0x888888} roughness={0.4} metalness={0.6} />
-        </mesh>
-      </group>
-      <group ref={wheelFRRef} position={[-1.2, 0.1, -1.2]}>
-        <mesh>
-          <cylinderGeometry args={[0.35, 0.35, 0.5, 16]} />
-          <meshStandardMaterial color={COLORS.WHEEL} roughness={0.8} />
-        </mesh>
-        <mesh>
-          <cylinderGeometry args={[0.2, 0.2, 0.48, 16]} />
-          <meshStandardMaterial color={accessories.includes('rims') ? 0xf5c64c : 0x888888} roughness={0.4} metalness={0.6} />
-        </mesh>
-      </group>
-      <group ref={wheelRLRef} position={[1.2, 0.1, 1.2]}>
-        <mesh>
-          <cylinderGeometry args={[0.35, 0.35, 0.5, 16]} />
-          <meshStandardMaterial color={COLORS.WHEEL} roughness={0.8} />
-        </mesh>
-        <mesh>
-          <cylinderGeometry args={[0.2, 0.2, 0.48, 16]} />
-          <meshStandardMaterial color={accessories.includes('rims') ? 0xf5c64c : 0x888888} roughness={0.4} metalness={0.6} />
-        </mesh>
-      </group>
-      <group ref={wheelRRRef} position={[-1.2, 0.1, 1.2]}>
-        <mesh>
-          <cylinderGeometry args={[0.35, 0.35, 0.5, 16]} />
-          <meshStandardMaterial color={COLORS.WHEEL} roughness={0.8} />
-        </mesh>
-        <mesh>
-          <cylinderGeometry args={[0.2, 0.2, 0.48, 16]} />
-          <meshStandardMaterial color={accessories.includes('rims') ? 0xf5c64c : 0x888888} roughness={0.4} metalness={0.6} />
-        </mesh>
-      </group>
+      {([[1.2, -1.2], [-1.2, -1.2], [1.2, 1.2], [-1.2, 1.2]] as const).map(([x, z], index) => {
+        const refs = [wheelFLRef, wheelFRRef, wheelRLRef, wheelRRRef];
+        return (
+          <group key={`${x}-${z}`} ref={refs[index]} position={[x, 0.1, z]}>
+            <mesh>
+              <cylinderGeometry args={[0.35, 0.35, 0.5, 16]} />
+              <meshStandardMaterial color={COLORS.WHEEL} roughness={0.8} />
+            </mesh>
+            <mesh>
+              <cylinderGeometry args={[0.2, 0.2, 0.48, 16]} />
+              <meshStandardMaterial color={accessories.includes('rims') ? 0xf5c64c : 0x888888} roughness={0.4} metalness={0.6} />
+            </mesh>
+          </group>
+        );
+      })}
     </>
   );
+}
+
+/** Kenney colormap atlas için en yakın komşu örnekleme; malzeme rengi ezilmez. */
+function prepareKenneyMaps(root: THREE.Object3D) {
+  root.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) {
+      const standard = material as THREE.MeshStandardMaterial;
+      if (!standard?.map) continue;
+      standard.map.magFilter = THREE.NearestFilter;
+      standard.map.minFilter = THREE.NearestFilter;
+      standard.map.generateMipmaps = false;
+      standard.map.colorSpace = THREE.SRGBColorSpace;
+      standard.map.needsUpdate = true;
+      standard.needsUpdate = true;
+    }
+  });
 }
 
 interface GltfCarProps { model: VehicleModel; }
@@ -140,64 +124,66 @@ function GltfCar({ model }: GltfCarProps) {
   const scene = useMemo(() => {
     if (!gltf.scene) return null;
     try {
-      const cloned = gltf.scene.clone();
-      const bounds = new THREE.Box3().setFromObject(cloned);
-      const size = bounds.getSize(new THREE.Vector3());
-      const length = Number.isFinite(size.z) && size.z > 0.001 ? size.z : 1;
-      cloned.scale.multiplyScalar(CAR.MODEL_LENGTH / length);
-      cloned.updateMatrixWorld();
+      const cloned = gltf.scene.clone(true);
+      const length = model.size[2] > 0.001 ? model.size[2] : 1;
+      const scale = CAR.MODEL_LENGTH / length;
+      if (!Number.isFinite(scale) || scale <= 0) throw new Error('Geçersiz araç ölçeği');
+      cloned.scale.setScalar(scale);
+      cloned.updateMatrixWorld(true);
 
-      const scaledBounds = new THREE.Box3().setFromObject(cloned);
-      const center = scaledBounds.getCenter(new THREE.Vector3());
+      const bounds = new THREE.Box3().setFromObject(cloned);
+      const center = bounds.getCenter(new THREE.Vector3());
       cloned.position.x -= center.x;
       cloned.position.z -= center.z;
-      cloned.position.y -= scaledBounds.min.y;
+      cloned.position.y -= bounds.min.y;
 
-      cloned.traverse((child) => {
-        if ((child as THREE.Mesh).isMesh) {
-          const mesh = child as THREE.Mesh;
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-        }
-      });
+      prepareKenneyMaps(cloned);
       return cloned;
     } catch (err) {
       console.error('GLB işleme hatası:', err);
       throw err;
     }
-  }, [gltf.scene]);
+  }, [gltf.scene, model.size]);
 
   if (!scene) return null;
   return <primitive object={scene} />;
 }
 
 function AccessoryParts({ accessories }: { accessories: string[] }) {
-  return <group>
-    {accessories.includes('spoiler') ? <mesh position={[0, 0.8, 1.8]} rotation={[-0.3, 0, 0]}>
-      <boxGeometry args={[2.4, 0.2, 0.6]} />
-      <meshStandardMaterial color="#15191b" metalness={0.8} roughness={0.2} />
-    </mesh> : null}
-    {accessories.includes('neon') ? <pointLight position={[0, -0.15, 0]} color="#40d8e1" intensity={2.2} distance={7} /> : null}
-    {accessories.includes('rims') ? [-1, 1].flatMap((side) => [-1, 1].map((front) => (
-      <mesh key={`${side}-${front}`} position={[side * 1.23, 0.3, front * 1.2]} rotation={[0, Math.PI / 2, 0]}>
-        <torusGeometry args={[0.2, 0.045, 8, 16]} />
-        <meshStandardMaterial color="#f5c64c" metalness={0.9} roughness={0.2} />
-      </mesh>
-    ))) : null}
-  </group>;
+  return (
+    <group>
+      {accessories.includes('spoiler') ? (
+        <mesh position={[0, 0.8, 1.8]} rotation={[-0.3, 0, 0]}>
+          <boxGeometry args={[2.4, 0.2, 0.6]} />
+          <meshStandardMaterial color="#15191b" metalness={0.8} roughness={0.2} />
+        </mesh>
+      ) : null}
+      {accessories.includes('neon') ? (
+        <pointLight position={[0, -0.15, 0]} color="#40d8e1" intensity={2.2} distance={7} />
+      ) : null}
+      {accessories.includes('rims')
+        ? [-1, 1].flatMap((side) => [-1, 1].map((front) => (
+          <mesh key={`${side}-${front}`} position={[side * 1.23, 0.3, front * 1.2]} rotation={[0, Math.PI / 2, 0]}>
+            <torusGeometry args={[0.2, 0.045, 8, 16]} />
+            <meshStandardMaterial color="#f5c64c" metalness={0.9} roughness={0.2} />
+          </mesh>
+        )))
+        : null}
+    </group>
+  );
 }
 
 export function Car({ driveRef, color = COLORS.BODY, model, accessories = [] }: CarProps) {
   if (!model) {
-    return <group>
-      <ProceduralCar driveRef={driveRef} color={color} accessories={accessories} />
-      <AccessoryParts accessories={accessories} />
-    </group>;
+    return (
+      <group>
+        <ProceduralCar driveRef={driveRef} color={color} accessories={accessories} />
+        <AccessoryParts accessories={accessories} />
+      </group>
+    );
   }
 
-  const fallback = (
-    <ProceduralCar driveRef={driveRef} color={color} accessories={accessories} />
-  );
+  const fallback = <ProceduralCar driveRef={driveRef} color={color} accessories={accessories} />;
 
   return (
     <group>

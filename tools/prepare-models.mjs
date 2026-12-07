@@ -7,14 +7,27 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const MODELS_DIR = path.join(ROOT, 'public', 'models');
 const RAW_DIR = path.join(ROOT, 'public', 'models-raw');
-const TEXTURE_ROOTS = [RAW_DIR, path.join(ROOT, 'public', 'textures'), MODELS_DIR];
+const PUBLIC_TEXTURES = path.join(ROOT, 'public', 'textures');
+const TEXTURE_ROOTS = [
+  path.join(RAW_DIR, 'Textures'),
+  RAW_DIR,
+  PUBLIC_TEXTURES,
+  path.join(MODELS_DIR, 'textures'),
+  MODELS_DIR,
+];
 const CATEGORIES = ['cars', 'buildings', 'props', 'parts'];
 
 function classify(fileName) {
   const name = fileName.toLowerCase();
-  if (['wheel', 'character', 'box', 'tire', 'door', 'window'].some((word) => name.includes(word))) return 'parts';
-  if (['car', 'sedan', 'taxi', 'police', 'race', 'sport', 'suv', 'truck', 'van', 'hatchback', 'wagon', 'kart', 'ambulance', 'firetruck', 'delivery'].some((word) => name.includes(word))) return 'cars';
-  if (['building', 'house', 'skyscraper', 'apartment', 'shop', 'store', 'tower', 'garage', 'suburban'].some((word) => name.includes(word))) return 'buildings';
+  if (['wheel', 'character', 'box', 'tire', 'door', 'window'].some((word) => name.includes(word))) {
+    return 'parts';
+  }
+  if (['car', 'sedan', 'taxi', 'police', 'race', 'sport', 'suv', 'truck', 'van', 'hatchback', 'wagon', 'kart', 'ambulance', 'firetruck', 'delivery', 'tractor', 'garbage'].some((word) => name.includes(word))) {
+    return 'cars';
+  }
+  if (['building', 'house', 'skyscraper', 'apartment', 'shop', 'store', 'tower', 'garage', 'suburban'].some((word) => name.includes(word))) {
+    return 'buildings';
+  }
   return 'props';
 }
 
@@ -22,17 +35,49 @@ function walkFiles(directory, extension) {
   if (!fs.existsSync(directory)) return [];
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const fullPath = path.join(directory, entry.name);
-    return entry.isDirectory() ? walkFiles(fullPath, extension) : entry.name.toLowerCase().endsWith(extension) ? [fullPath] : [];
+    if (entry.isDirectory()) return walkFiles(fullPath, extension);
+    return entry.name.toLowerCase().endsWith(extension) ? [fullPath] : [];
   });
 }
 
+/** Ham GLB'leri models-raw altına toplar; kök ve alt klasörlerden taşır. */
 function ensureRawDir() {
   fs.mkdirSync(RAW_DIR, { recursive: true });
-  for (const file of fs.readdirSync(MODELS_DIR, { withFileTypes: true })) {
-    if (!file.isFile() || !file.name.toLowerCase().endsWith('.glb')) continue;
-    const source = path.join(MODELS_DIR, file.name);
-    const backup = path.join(RAW_DIR, file.name);
-    if (!fs.existsSync(backup)) fs.renameSync(source, backup);
+  fs.mkdirSync(path.join(RAW_DIR, 'Textures'), { recursive: true });
+
+  // public/textures ve models/textures içindeki colormap'i raw Textures'a kopyala
+  for (const source of [
+    path.join(PUBLIC_TEXTURES, 'colormap.png'),
+    path.join(MODELS_DIR, 'textures', 'colormap.png'),
+    path.join(MODELS_DIR, 'Textures', 'colormap.png'),
+  ]) {
+    const target = path.join(RAW_DIR, 'Textures', 'colormap.png');
+    if (fs.existsSync(source) && !fs.existsSync(target)) {
+      fs.copyFileSync(source, target);
+    }
+  }
+
+  for (const file of walkFiles(MODELS_DIR, '.glb')) {
+    // models-raw içine düşmesin
+    if (file.startsWith(RAW_DIR + path.sep)) continue;
+    const backup = path.join(RAW_DIR, path.basename(file));
+    if (fs.existsSync(backup)) continue;
+    fs.renameSync(file, backup);
+  }
+}
+
+function clearOutputDirs() {
+  for (const category of CATEGORIES) {
+    const dir = path.join(MODELS_DIR, category);
+    fs.mkdirSync(dir, { recursive: true });
+    for (const entry of fs.readdirSync(dir)) {
+      if (entry.toLowerCase().endsWith('.glb')) fs.unlinkSync(path.join(dir, entry));
+    }
+  }
+  // Eski tekil klasör artıkları
+  for (const legacy of ['building', 'characters']) {
+    const dir = path.join(MODELS_DIR, legacy);
+    if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
@@ -48,12 +93,17 @@ function makeTextureIndex() {
 }
 
 function findTexture(uri, sourcePath, textureIndex) {
-  const cleanUri = decodeURIComponent(uri.split(/[?#]/, 1)[0].replaceAll('\\', '/'));
+  const cleanUri = decodeURIComponent(uri.split(/[?#]/, 1)[0]).replaceAll('\\', '/');
   const candidates = [
     path.resolve(path.dirname(sourcePath), cleanUri),
+    path.resolve(RAW_DIR, cleanUri),
+    path.resolve(path.dirname(sourcePath), 'Textures', path.basename(cleanUri)),
+    ...TEXTURE_ROOTS.map((root) => path.resolve(root, path.basename(cleanUri))),
     ...TEXTURE_ROOTS.map((root) => path.resolve(root, cleanUri)),
   ];
-  for (const candidate of candidates) if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+  }
   return textureIndex.get(path.basename(cleanUri).toLowerCase()) ?? null;
 }
 
@@ -65,6 +115,11 @@ async function embedTextures(document, sourcePath, textureIndex) {
   const missing = [];
   for (const texture of document.getRoot().listTextures()) {
     const uri = texture.getURI();
+    const existing = texture.getImage();
+    if (existing && existing.byteLength > 0 && (!uri || uri.startsWith('data:'))) {
+      texture.setURI('');
+      continue;
+    }
     if (!uri || uri.startsWith('data:')) continue;
     const file = findTexture(uri, sourcePath, textureIndex);
     if (!file) {
@@ -73,6 +128,7 @@ async function embedTextures(document, sourcePath, textureIndex) {
     }
     texture.setImage(fs.readFileSync(file));
     texture.setMimeType(mimeType(file));
+    texture.setURI('');
   }
   return missing;
 }
@@ -86,6 +142,7 @@ function getModelSize(document) {
 
 async function main() {
   ensureRawDir();
+  clearOutputDirs();
   const files = walkFiles(RAW_DIR, '.glb');
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
   const textureIndex = makeTextureIndex();
@@ -104,13 +161,20 @@ async function main() {
         console.warn(`Doku eksik: ${file} (${missing.join(', ')})`);
         continue;
       }
-      await document.transform(dedup(), prune(), flatten(), textureResize({ size: [512, 512] }));
+
+      await document.transform(
+        dedup(),
+        prune(),
+        flatten(),
+        textureResize({ size: [512, 512] }),
+      );
 
       const category = classify(file);
       const outputDirectory = path.join(MODELS_DIR, category);
       fs.mkdirSync(outputDirectory, { recursive: true });
       const outputPath = path.join(outputDirectory, file);
       await io.write(outputPath, document);
+
       const bytes = fs.statSync(outputPath).size;
       totalBytes += bytes;
       counts[category]++;
@@ -122,6 +186,10 @@ async function main() {
     } catch (error) {
       console.warn(`Model işlenemedi: ${file} (${error.message})`);
     }
+  }
+
+  for (const category of CATEGORIES) {
+    manifest[category].sort((a, b) => a.file.localeCompare(b.file));
   }
 
   fs.mkdirSync(MODELS_DIR, { recursive: true });
