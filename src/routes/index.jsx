@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router"; import { useState } from "react";
+import Intro from "@/components/Intro";
 import { motion } from "framer-motion";
 import { Trophy, Flag, Wrench, Settings, ChevronRight, Coins, Star, Gauge } from "lucide-react";
 import AppShell from "@/components/AppShell";
@@ -21,12 +22,25 @@ export const Route = createFileRoute("/")({
 });
 
 function MenuPage() {
+ const [showIntro, setShowIntro] = useState(
+ () => typeof window !== "undefined" && !sessionStorage.getItem("apexIntroSeen")
+ );
+ const dismissIntro = () => {
+ try {
+ sessionStorage.setItem("apexIntroSeen", "1");
+ } catch {
+ /* ignore */
+ }
+ setShowIntro(false);
+ };
+
   const profile = useProfile();
   const car = getCar(profile.selectedCar);
   const paint = getPaint(profile.paints?.[car.id] || car.defaultPaint);
 
   return (
     <AppShell wide>
+      {showIntro && <Intro onDone={dismissIntro} />}
       <div className="relative flex flex-1 flex-col">
         <header className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">

@@ -4,6 +4,7 @@ import { createCarModel } from "./carModel";
 import { ParticlePool } from "./particles";
 import { carPerformance, getCar, getPaint } from "./cars";
 import { createEnvMap } from "./environment";
+import { effectiveStats } from "./upgrades";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -52,7 +53,7 @@ export class RaceEngine {
     this.pickups = 0;
     this.t = 0;
     this.autoAccel = settings?.autoAccel === true;
-
+this.playerUpgrades = settings?.playerUpgrades || null;
     this.input = { steer: 0, brake: false, nitro: false, throttle: 0 };
 
     this._initScene();
@@ -148,8 +149,12 @@ export class RaceEngine {
       const model = createCarModel({ body: cp.body, accent: cp.accent, detail: !!entry.isPlayer });
       this.scene.add(model.group);
 
-      const perf = carPerformance(car);
-      const c = {
+      let statCar = car;
+      if (entry.isPlayer && this.playerUpgrades) {
+        statCar = { ...car, stats: effectiveStats(car.stats, this.playerUpgrades) };
+      }
+      const perf = carPerformance(statCar);
+const c = {
         id: i,
         name: entry.name,
         carId: car.id,
@@ -191,6 +196,10 @@ export class RaceEngine {
         _takedownCd: 0,
         _nearMissCd: 0,
         _hazardCd: 0,
+        health: 100,
+        wrecked: false,
+        damageFlash: 0,
+
       };
       this.cars.push(c);
     });
@@ -247,14 +256,22 @@ export class RaceEngine {
   resume() {
     this.paused = false;
     this.clock.getDelta();
-  }
+  }repair() {
+ if (!this.player) return;
+ this.player.health = 100;
+ this.player.wrecked = false;
+ if (this.phase === "wrecked") this.phase = "race";
+ }
+ forceFinish() {
+ this.finishDelay = 0.1;
+ }
 
   dispose() {
     this.running = false;
     cancelAnimationFrame(this._raf);
     window.removeEventListener("resize", this._onResize);
     window.removeEventListener("orientationchange", this._onResize);
-    this.scene.traverse((obj) => {
+  document.removeEventListener("visibilitychange", this._onVisibility);  this.scene.traverse((obj) => {
       if (obj.geometry) obj.geometry.dispose?.();
       if (obj.material) {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -270,7 +287,10 @@ export class RaceEngine {
   _loop() {
     if (!this.running) return;
     this._raf = requestAnimationFrame(this._loop);
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+   this._onVisibility = () => {
+ if (document.hidden) this.pause();
+ };
+ document.addEventListener("visibilitychange", this._onVisibility); const dt = Math.min(this.clock.getDelta(), 0.05);
     if (!this.paused) this._update(dt);
     this.renderer.render(this.scene, this.camera);
   }
@@ -324,39 +344,36 @@ export class RaceEngine {
     this.message = { text, sub, t: 1.7 };
   }
 
-  /* -------------------------------------------------- car physics */
-
-  _updateAI(c, dt) {
-    c.aiTimer -= dt;
-    if (c.aiTimer <= 0) {
-      c.aiTimer = 2.2 + Math.random() * 3;
-      const room = this.track.halfWidth - 3.4;
-      c.targetLateral = (Math.random() * 2 - 1) * room;
-      const pd = this.player.lateral;
-      if (Math.abs(pd - c.lateral) < 4) {
-        c.targetLateral = clamp(pd + (c.lateral > pd ? 5 : -5), -room, room);
-      }
-    }
-    const err = c.targetLateral - c.lateral;
-    c.aiSteer = clamp(err * 0.5, -1, 1);
-    c.nitro = Math.min(100, c.nitro + 5 * dt);
-    c.aiNitro = c.nitro > 55 && Math.sin(this.elapsed * 0.8 + c.seed) > 0.72;
-  }
-
-  _updateCar(c, dt) {
-    const isRace = this.phase === "race";
-    const active = isRace && !c.finished;
-    const input = c.isPlayer
-      ? this.input
-      : { steer: c.aiSteer, brake: false, nitro: c.aiNitro };
-
-    if (c.stun > 0) c.stun -= dt;
-    if (c._takedownCd > 0) c._takedownCd -= dt;
-    if (c._nearMissCd > 0) c._nearMissCd -= dt;
-
-    c.s = c.startS + c.dist;
-    const smp = this.track.sampleAt(c.s);
-
+ _updateAI(c, dt) {
+ const room = this.track.halfWidth - 3.2;
+ // viraj okuma: ilerideki eğriye göre ideal çizgi
+ const ahead = this.track.sampleAt(c.s + 18);
+ const racingLine = clamp(
+ -Math.sign(ahead.curv || 0) * Math.min(Math.abs(ahead.curv || 0) * 2600, room),
+ -room,
+ room
+ );
+ // sollama / savunma: yakın rakipten yana kaç
+ let avoid = 0;
+ for (const o of this.cars) {
+ if (o === c) continue;
+ const gap = o.dist - c.dist;
+ if (gap > 0 && gap < 13 && Math.abs(o.lateral - c.lateral) < 3) {
+ avoid += (c.lateral >= o.lateral ? 1 : -1) * 4;
+ }
+ }
+ // oyuncuya baskı: yakınsa önünü kesmeye çalış
+ let block = 0;
+ if (c.skillFactor > 0.97 && this.player) {
+ const pd = this.player.dist - c.dist;
+ if (Math.abs(pd) < 18) block = (this.player.lateral - c.lateral) * 0.25;
+ }
+ c.targetLateral = clamp(racingLine + avoid + block, -room, room);
+ c.aiSteer = clamp((c.targetLateral - c.lateral) * 0.5, -1, 1);
+ c.nitro = Math.min(100, c.nitro + 6 * dt);
+ const straight = Math.abs(ahead.curv || 0) < 0.0009;
+ c.aiNitro = c.nitro > 45 && straight && Math.sin(this.elapsed * 0.7 + c.seed) > 0.4;
+ }
     // ---- nitro
     const wantNitro = input.nitro && c.nitro > 1 && !c.airborne && active;
     c.nitroActive = wantNitro;
@@ -517,18 +534,23 @@ export class RaceEngine {
     } else if (onRamp) {
       const k = clamp((c.s - onRamp.s0) / (onRamp.s1 - onRamp.s0), 0, 1);
       c.airY = onRamp.height * Math.pow(k, 1.5);
-      c.rampRef = onRamp;
-    } else if (c.rampRef && c.airY > 0.4 && c.speed > 6) {
-      c.airborne = true;
-      c.airVy = 4.2 + c.speed * 0.15;
-      c.rollDur = c.speed > 30 ? 1.15 : 0;
-      c.rollT = 0;
-      c.rollAngle = 0;
-      c.rampRef = null;
-    } else {
-      c.airY = 0;
-      c.rampRef = null;
-    }
+     const k = clamp((c.s - onRamp.s0) / (onRamp.s1 - onRamp.s0), 0, 1);
+ c.airY = onRamp.height * Math.pow(k, 1.5);
+ c.rampRef = onRamp;
+ if (k > 0.9 && c.speed > 4 && !c.airborne) {
+ c.airborne = true;
+ const slope = onRamp.slope || 0.35;
+ c.airVy = c.speed * slope * (onRamp.launchBoost || 1.15) + 2.5;
+ c.rollDur = c.speed > 30 ? 1.1 : 0;
+ c.rollT = 0;
+ c.rollAngle = 0;
+ c.airY = onRamp.height;
+ c.rampRef = null;
+ }
+ } else {
+ c.airY = 0;
+ c.rampRef = null;
+ }
 
     // ---- nitro from drifting
     if (c.drifting) {
@@ -675,6 +697,19 @@ export class RaceEngine {
           const push = (2.05 - dl) * 0.55;
           a.lateral += dir * push;
           b.lateral -= dir * push;
+          const closing = Math.abs(a.speed - b.speed);
+ const dmg = Math.min(14, closing * 0.25 + 3);
+ a.health = Math.max(0, a.health - dmg * 0.4);
+ b.health = Math.max(0, b.health - dmg * 0.4);
+ a.damageFlash = b.damageFlash = 0.22;
+ const striker = a.isPlayer ? a : b.isPlayer ? b : null;
+ const victim = striker === a ? b : a;
+ if (striker && striker._takedownCd <= 0 && striker.speed > victim.speed) {
+ striker.nitro = Math.min(100, striker.nitro + 18);
+ striker._takedownCd = 1.4;
+ this.driftScore += 120;
+ this._say("TAKEDOWN!", "+nitro");
+ }
 
           let attacker = null;
           let victim = null;
@@ -835,7 +870,9 @@ export class RaceEngine {
       phase: this.phase,
       message: this.message ? { ...this.message } : null,
       finished: this.player.finished,
-      pickups: this.pickups,
+      pickups: this.pickups, health: Math.round(this.player.health),
+ wrecked: !!this.player.wrecked,
+
     });
   }
 

@@ -6,16 +6,20 @@ import RaceHud from "@/components/game/RaceHud";
 import Minimap from "@/components/game/Minimap";
 import TouchControls from "@/components/game/TouchControls";
 import { ResultsOverlay, PauseOverlay, RotateNotice } from "@/components/game/RaceOverlays";
+import { spendGold } from "@/lib/gameStore";
+import WreckOverlay from "@/components/game/WreckOverlay";
 
 export default function RaceGame({ trackId, mode, event, onExit }) {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
+  const finishedOnce = useRef(false);
   const finishRef = useRef(null);
   const profile = useProfile();
   const setupRef = useRef({
     carId: profile.selectedCar,
     paintId: profile.paints?.[profile.selectedCar],
-    settings: profile.settings,
+settings: { ...profile.settings, playerUpgrades: profile.upgrades?.
+[profile.selectedCar] || null },
   });
 
   const [state, setState] = useState(null);
@@ -27,6 +31,10 @@ export default function RaceGame({ trackId, mode, event, onExit }) {
   const track = getTrack(trackId);
 
   finishRef.current = (r) => {
+    const finishedOnce = useRef(false); 
+   
+    if (finishedOnce.current) return;
+ finishedOnce.current = true;
     const stars = r.position === 1 ? 3 : r.position === 2 ? 2 : r.position === 3 ? 1 : 0;
     const base = event?.reward ?? 650;
     const mult = r.position === 1 ? 1 : r.position === 2 ? 0.7 : r.position === 3 ? 0.5 : 0.3;
@@ -192,7 +200,17 @@ export default function RaceGame({ trackId, mode, event, onExit }) {
       )}
 
       <RaceHud state={state} onPause={togglePause} />
-
+{state?.wrecked && !result && (
+ <WreckOverlay
+ health={state.health || 0}
+ coins={profile.coins}
+ onRepair={() => {
+ const cost = Math.max(60, Math.round((1 - (state.health || 0) / 100) * 300));
+ if (spendGold(cost)) engineRef.current?.repair();
+ }}
+ onFinish={() => engineRef.current?.forceFinish?.()}
+ />
+ )}
       <div className="pointer-events-none absolute right-3 top-14 z-20">
         <Minimap engineRef={engineRef} size={84} />
       </div>

@@ -333,12 +333,21 @@ export function buildTrack(def, quality = "medium") {
     group.add(glow);
   }
 
-  // ---------- ramps ----------
-  const ramps = (def.ramps || []).map((frac, i) => {
-    const s0 = frac * length;
-    const len = 20;
-    return { s0, s1: s0 + len, height: 2.9, id: i };
-  });
+const ramps = (def.ramps || []).map((frac, i) => {
+ const s0 = frac * length;
+ const len = 22;
+ const height = 3.2;
+ return {
+ s0,
+ s1: s0 + len,
+ length: len,
+ height,
+ slope: (height / len) * 1.5,
+ launchBoost: def.rampBoost || 1.15,
+ id: i,
+ };
+ });
+
 
   for (const ramp of ramps) {
     const segs = 8;

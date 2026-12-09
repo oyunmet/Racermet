@@ -7,6 +7,9 @@ import CarPreview from "@/components/game/CarPreview";
 import StatBar from "@/components/game/StatBar";
 import { CARS, PAINTS, getCar, getPaint } from "@/game/cars";
 import { buyCar, selectCar, setPaint, useProfile } from "@/lib/gameStore";
+import { UPGRADE_DEFS, upgradeCost, carUpgrades } from "@/game/upgrades";
+import { buyUpgrade } from "@/lib/gameStore";
+
 
 export const Route = createFileRoute("/garaj")({
   ssr: false,
@@ -19,6 +22,14 @@ function GaragePage() {
   const car = getCar(profile.selectedCar);
   const paint = getPaint(profile.paints?.[car.id] || car.defaultPaint);
   const owned = profile.ownedCars.includes(car.id);
+ const ups = carUpgrades(profile, car.id);
+ const handleUpgrade = (key) => {
+ const cur = ups[key] || 0;
+ if (cur >= 5) return toast.error("Maksimum seviye");
+ if (buyUpgrade(car.id, key)) toast.success(`${UPGRADE_DEFS.find((u) => u.key ===
+key).name} Sv ${cur + 1}`);
+ else toast.error("Yeterli altın yok");
+ };
 
   const handleBuy = () => {
     if (owned) return;
@@ -85,6 +96,51 @@ function GaragePage() {
               ))}
             </div>
           </div>
+{owned && (
+ <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-4">
+ <h3 className="mb-3 font-display text-sm font-bold uppercase tracking-widest
+text-white/80">
+ Yükseltmeler
+ </h3>
+ <div className="grid gap-2.5">
+ {UPGRADE_DEFS.map((u) => {
+ const lvl = ups[u.key] || 0;
+ const maxed = lvl >= 5;
+ return (
+ <button
+ key={u.key}
+ onClick={() => handleUpgrade(u.key)}
+ disabled={maxed}
+ className="flex items-center gap-3 rounded-2xl border border-white/10
+bg-white/[0.04] p-3 text-left transition hover:border-white/25 disabled:opacity-50"
+ >
+ <div className="flex-1">
+ <div className="flex items-center justify-between">
+ <span className="font-display text-sm font-bold uppercase trackingwide text-white">
+ {u.name}
+ </span>
+ <span className="font-display text-xs text-white/45">Sv
+{lvl}/5</span>
+ </div>
+ <div className="mt-1.5 flex gap-1">
+ {[1, 2, 3, 4, 5].map((i) => (
+ <div
+ key={i}
+ className={`h-1.5 flex-1 rounded-full ${i <= lvl ? "bg-
+[#2de1c2]" : "bg-white/10"}`}
+ />
+ ))}
+ </div>
+ </div>
+ <span className="font-display text-sm font-bold text-[#ffc93c]">
+ {maxed ? "MAX" : upgradeCost(lvl)}
+ </span>
+ </button>
+ );
+ })}
+ </div>
+ </div>
+ )}
 
           {owned ? (
             <div className="flex items-center justify-center gap-2 rounded-xl border border-accent/40 bg-accent/10 py-3 font-display text-sm font-bold uppercase tracking-widest text-accent">

@@ -3,13 +3,15 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "scripts": {
-    "dev": "vite dev",
-    "build": "vite build",
-    "lint": "eslint . --quiet",
-    "lint:fix": "eslint . --fix",
-    "preview": "vite preview"
-  },
+ "scripts": {
+ "dev": "vite dev",
+ "build": "vite build",
+ "preview": "vite preview",
+ "lint": "eslint . --quiet",
+ "lint:fix": "eslint . --fix",
+ "check": "npm run lint && npm run build"
+ },
+
   "dependencies": {
     "@base44/sdk": "^0.8.64",
     "@base44/vite-plugin": "^1.0.56",
