@@ -58,3 +58,15 @@ export const requireUserRoute = createMiddleware({ type: "request" }).server(asy
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
   return next({ context: { user } });
 });
+
+// Routes under src/routes/api/public-routes/ answer anyone, even on a Private app (webhooks, calendar
+// feeds, OAuth callbacks, unsubscribe links), so one whose caller can prove itself uses this middleware.
+// `verify({ request, context })` checks a signature, shared secret or signed token on a copy of
+// the request (the body stays readable) and returns the verified caller, or null for a 401:
+//   server: { middleware: [verifyCaller(verifyStripeSignature)], handlers }  // handlers read context.caller
+export const verifyCaller = (verify) =>
+  createMiddleware({ type: "request" }).server(async ({ next, request, context }) => {
+    const caller = await verify({ request: request.clone(), context });
+    if (!caller) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    return next({ context: { caller } });
+  });

@@ -1,0 +1,82 @@
+{
+  "name": "PlayerProfile",
+  "type": "object",
+  "properties": {
+    "display_name": {
+      "type": "string",
+      "description": "Oyuncunun g\u00f6r\u00fcnen ad\u0131"
+    },
+    "gold": {
+      "type": "number",
+      "default": 9000,
+      "description": "Alt\u0131n bakiyesi"
+    },
+    "gems": {
+      "type": "number",
+      "default": 25,
+      "description": "Elmas bakiyesi"
+    },
+    "level": {
+      "type": "number",
+      "default": 1
+    },
+    "xp": {
+      "type": "number",
+      "default": 0
+    },
+    "owned_cars": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Sahip olunan ara\u00e7 kimlikleri"
+    },
+    "active_car": {
+      "type": "string",
+      "description": "Se\u00e7ili ara\u00e7 kimli\u011fi"
+    },
+    "upgrades": {
+      "type": "object",
+      "description": "Ara\u00e7 bazl\u0131 y\u00fckseltme seviyeleri"
+    },
+    "damage": {
+      "type": "object",
+      "description": "Ara\u00e7 bazl\u0131 hasar y\u00fczdesi"
+    },
+    "chapter_index": {
+      "type": "number",
+      "default": 0,
+      "description": "A\u00e7\u0131lan hik\u00e2ye b\u00f6l\u00fcm\u00fc"
+    },
+    "best_distance": {
+      "type": "number",
+      "default": 0
+    },
+    "total_races": {
+      "type": "number",
+      "default": 0
+    },
+    "total_score": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "gold",
+    "level"
+  ],
+  "rls": {
+    "read": {
+      "created_by_id": "{{user.id}}"
+    },
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "created_by_id": "{{user.id}}"
+    },
+    "delete": {
+      "created_by_id": "{{user.id}}"
+    }
+  }
+}

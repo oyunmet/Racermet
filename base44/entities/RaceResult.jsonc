@@ -1,0 +1,47 @@
+{
+  "name": "RaceResult",
+  "type": "object",
+  "properties": {
+    "player_name": {
+      "type": "string",
+      "description": "Oyuncu ad\u0131"
+    },
+    "car_name": {
+      "type": "string"
+    },
+    "chapter": {
+      "type": "string"
+    },
+    "score": {
+      "type": "number",
+      "default": 0
+    },
+    "distance": {
+      "type": "number",
+      "default": 0
+    },
+    "top_speed": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "score"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
