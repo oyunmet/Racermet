@@ -195,8 +195,8 @@ export function buildCar(spec, opts = {}) {
       fog.position.set(s.L * 0.51, 0.34, side * s.W * 0.32);
       group.add(fog);
 
-      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.02, s.H * 0.28, 0.02), darkMat);
-      seam.position.set(-s.L * 0.06, s.H * 0.34, side * s.W * 0.472);
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.02, s.H * 0.28, s.W * 0.04), darkMat);
+      seam.position.set(-s.L * 0.06, s.H * 0.34, side * s.W * 0.49);
       group.add(seam);
     });
 
@@ -231,12 +231,12 @@ export function buildCar(spec, opts = {}) {
     // kapı kolları + krom bel çizgisi
     [-1, 1].forEach((side) => {
       [s.L * 0.02, -s.L * 0.17].forEach((hx) => {
-        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.045, 0.05), chromeMat);
-        handle.position.set(hx, s.H * 0.6, side * s.W * 0.474);
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.045, s.W * 0.05), chromeMat);
+        handle.position.set(hx, s.H * 0.6, side * s.W * 0.49);
         group.add(handle);
       });
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(s.L * 0.52, 0.022, 0.022), chromeMat);
-      trim.position.set(-s.L * 0.02, s.H * 0.648, side * s.W * 0.47);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(s.L * 0.52, 0.022, s.W * 0.04), chromeMat);
+      trim.position.set(-s.L * 0.02, s.H * 0.648, side * s.W * 0.49);
       group.add(trim);
     });
 
@@ -246,19 +246,6 @@ export function buildCar(spec, opts = {}) {
       intake.position.set(s.L * 0.515, 0.3, side * s.W * 0.36);
       group.add(intake);
     });
-
-    // far lensi (cam kapak)
-    [-1, 1].forEach((side) => {
-      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.19, s.W * 0.28), glassMat);
-      lens.position.set(s.L * 0.548, s.H * 0.52, side * s.W * 0.28);
-      group.add(lens);
-    });
-
-    // kaput amblemi
-    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 12), chromeMat);
-    badge.rotation.z = Math.PI / 2;
-    badge.position.set(s.L * 0.47, s.H * 0.47, 0);
-    group.add(badge);
 
     // geri vites lambası
     const reverse = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, s.W * 0.12), plateMat);
@@ -274,8 +261,8 @@ export function buildCar(spec, opts = {}) {
       metalness: 0.6,
     });
     [-1, 1].forEach((side) => {
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(s.L * 0.62, 0.03, 0.03), accentMat);
-      stripe.position.set(0, s.H * 0.46, side * s.W * 0.465);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(s.L * 0.62, 0.03, s.W * 0.04), accentMat);
+      stripe.position.set(0, s.H * 0.46, side * s.W * 0.49);
       group.add(stripe);
     });
 
