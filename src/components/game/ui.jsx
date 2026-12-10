@@ -10,7 +10,7 @@ const VARIANTS = {
 const SIZES = {
   sm: "h-10 px-4 text-[13px] gap-2 rounded-2xl",
   md: "h-12 px-5 text-sm gap-2.5 rounded-2xl",
-  lg: "h-16 px-7 text-base gap-3.5 rounded-[22px]",
+  lg: "h-14 px-5 text-[15px] gap-3 rounded-[20px] sm:h-16 sm:px-7 sm:text-base sm:gap-3.5 sm:rounded-[22px]",
 };
 
 export function GameButton({ children, icon: Icon, variant = "glass", size = "md", className, ...rest }) {
@@ -18,7 +18,7 @@ export function GameButton({ children, icon: Icon, variant = "glass", size = "md
     <button
       type="button"
       className={cn(
-        "group relative inline-flex items-center justify-center overflow-hidden border font-semibold tracking-tight transition-all duration-300 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-45",
+        "group relative inline-flex touch-manipulation items-center justify-center overflow-hidden border font-semibold tracking-tight transition-[transform,filter,background-color,border-color,box-shadow] duration-300 ease-out hover:-translate-y-px active:translate-y-0 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-45",
         VARIANTS[variant],
         SIZES[size],
         className,

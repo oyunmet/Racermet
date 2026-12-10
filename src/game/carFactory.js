@@ -99,11 +99,15 @@ function buildWheel(radius, width, simple) {
   spin.add(rim);
 
   if (!simple) {
-    for (let i = 0; i < 6; i++) {
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.02, radius * 0.11, width * 0.2), rimMat);
-      spoke.rotation.z = (i / 6) * Math.PI * 2;
+    for (let i = 0; i < 10; i++) {
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.0, radius * 0.075, width * 0.18), rimMat);
+      spoke.rotation.z = (i / 10) * Math.PI * 2;
       spin.add(spoke);
     }
+    // jant dudak (krom çember)
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.655, radius * 0.042, 8, 26), rimMat);
+    lip.position.z = width * 0.5;
+    spin.add(lip);
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.52, radius * 0.52, width * 0.16, 18), discMat);
     disc.rotation.x = Math.PI / 2;
     spin.add(disc);
@@ -223,6 +227,43 @@ export function buildCar(spec, opts = {}) {
     const diffuser = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, s.W * 0.86), darkMat);
     diffuser.position.set(-s.L * 0.48, 0.16, 0);
     group.add(diffuser);
+
+    // kapı kolları + krom bel çizgisi
+    [-1, 1].forEach((side) => {
+      [s.L * 0.02, -s.L * 0.17].forEach((hx) => {
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.045, 0.05), chromeMat);
+        handle.position.set(hx, s.H * 0.6, side * s.W * 0.474);
+        group.add(handle);
+      });
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(s.L * 0.52, 0.022, 0.022), chromeMat);
+      trim.position.set(-s.L * 0.02, s.H * 0.648, side * s.W * 0.47);
+      group.add(trim);
+    });
+
+    // ön tampon havalandırmaları
+    [-1, 1].forEach((side) => {
+      const intake = new THREE.Mesh(new THREE.BoxGeometry(0.1, s.H * 0.11, s.W * 0.16), darkMat);
+      intake.position.set(s.L * 0.515, 0.3, side * s.W * 0.36);
+      group.add(intake);
+    });
+
+    // far lensi (cam kapak)
+    [-1, 1].forEach((side) => {
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.19, s.W * 0.28), glassMat);
+      lens.position.set(s.L * 0.548, s.H * 0.52, side * s.W * 0.28);
+      group.add(lens);
+    });
+
+    // kaput amblemi
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 12), chromeMat);
+    badge.rotation.z = Math.PI / 2;
+    badge.position.set(s.L * 0.47, s.H * 0.47, 0);
+    group.add(badge);
+
+    // geri vites lambası
+    const reverse = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, s.W * 0.12), plateMat);
+    reverse.position.set(-s.L * 0.525, s.H * 0.42, 0);
+    group.add(reverse);
 
     // yan vurgu çizgisi
     const accentMat = new THREE.MeshStandardMaterial({

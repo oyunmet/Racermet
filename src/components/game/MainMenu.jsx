@@ -17,7 +17,7 @@ export default function MainMenu({ player, car, onAction }) {
   const xpPct = Math.min(100, (player.xp / player.xpMax) * 100);
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden no-select">
+    <div className="relative min-h-[100dvh] w-full overflow-hidden no-select">
       <Image
         src={MENU_BG}
         alt=""
@@ -28,7 +28,7 @@ export default function MainMenu({ player, car, onAction }) {
       <div className="absolute inset-0 bg-gradient-to-t from-[#050507] via-transparent to-[#050507]/70" />
       <div className="absolute inset-0 speed-grid opacity-40" />
 
-      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1440px] flex-col px-5 py-6 sm:px-8 lg:px-12">
+      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-[1440px] flex-col px-5 py-5 sm:px-8 sm:py-6 lg:px-12">
         <header className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10">
@@ -54,7 +54,7 @@ export default function MainMenu({ player, car, onAction }) {
           </div>
         </header>
 
-        <main className="flex flex-1 flex-col justify-center gap-10 pb-8 pt-10 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
+        <main className="flex flex-1 flex-col justify-center gap-6 pb-6 pt-6 sm:gap-10 sm:pb-8 sm:pt-10 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
@@ -68,10 +68,10 @@ export default function MainMenu({ player, car, onAction }) {
               </span>
             </div>
 
-            <h1 className="font-heading text-[64px] font-extrabold leading-[0.86] tracking-[-0.04em] sm:text-[92px] lg:text-[112px]">
+            <h1 className="font-heading text-[54px] font-extrabold leading-[0.86] tracking-[-0.04em] sm:text-[92px] lg:text-[112px]">
               <span className="gold-text">APEX</span>
             </h1>
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
+            <p className="mt-3 max-w-md text-[13px] leading-relaxed text-muted-foreground sm:mt-4 sm:text-sm">
               Gerçeğe yakın araçlar, nefes kesen zıplamalar ve nitro dolu bir otoban. Gazla, drift at, yandan çarp ve
               zirveye tırman.
             </p>
@@ -93,7 +93,7 @@ export default function MainMenu({ player, car, onAction }) {
             initial={{ opacity: 0, y: 28 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.9, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-            className="flex w-full max-w-md flex-col gap-3"
+            className="flex w-full max-w-md flex-col gap-2.5 sm:gap-3"
           >
             {ACTIONS.map((a, i) => (
               <motion.div
@@ -132,7 +132,7 @@ export default function MainMenu({ player, car, onAction }) {
           </motion.div>
         </main>
 
-        <footer className="flex flex-col gap-4 border-t border-white/8 pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <footer className="flex flex-col gap-3 border-t border-white/8 pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:pt-5">
           <div className="flex items-center gap-4">
             <IconBubble icon={Wrench} tone="muted" className="h-10 w-10 rounded-xl" />
             <div className="leading-tight">
