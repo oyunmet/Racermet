@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { scatterVillage } from "./buildings";
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -285,11 +286,19 @@ export function buildTrack(def, quality) {
   const theme = def.themeColors;
 
   const asphalt = asphaltTexture();
+  if (asphalt) {
+    asphalt.wrapS = THREE.RepeatWrapping;
+    asphalt.wrapT = THREE.RepeatWrapping;
+  }
   const roadMat = new THREE.MeshStandardMaterial({
     map: asphalt,
+    bumpMap: asphalt,
+    bumpScale: theme.wet ? 0.1 : 0.3,
+    roughnessMap: asphalt,
     color: theme.road,
-    roughness: theme.wet ? 0.35 : 0.88,
-    metalness: 0.05,
+    roughness: theme.wet ? 0.26 : 0.74,
+    metalness: 0.04,
+    envMapIntensity: theme.wet ? 1.6 : 0.7,
     side: THREE.DoubleSide,
   });
 
@@ -385,8 +394,46 @@ export function buildTrack(def, quality) {
   mountains.instanceMatrix.needsUpdate = true;
   group.add(mountains);
 
+  // Viraj uyarı panoları: keskin virajların dış tarafına yerleştirilir.
+  const chevronMarks = [];
+  for (let i = 0; i < count; i += 6) {
+    const a = samples[i];
+    const b = samples[(i + 9) % count];
+    const dot = a.tangent.dot(b.tangent);
+    if (dot > 0.93) continue;
+    const cross = a.tangent.x * b.tangent.z - a.tangent.z * b.tangent.x;
+    chevronMarks.push({ s: a, side: cross > 0 ? -1 : 1, sharp: 1 - dot });
+  }
+  if (chevronMarks.length) {
+    const chevronMat = new THREE.MeshStandardMaterial({
+      color: "#e8c33a",
+      emissive: new THREE.Color("#3a2f06"),
+      roughness: 0.5,
+      metalness: 0.15,
+    });
+    const chevrons = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(2.4, 0.8, 0.12),
+      chevronMat,
+      chevronMarks.length
+    );
+    chevronMarks.forEach((m, i) => {
+      dummy.position.copy(m.s.pos).addScaledVector(m.s.right, (halfWidth + 1.9) * m.side);
+      dummy.position.y = 0.9;
+      dummy.rotation.set(0, Math.atan2(m.s.tangent.x, m.s.tangent.z), 0);
+      dummy.scale.set(1, 1 + m.sharp * 1.8, 1);
+      dummy.updateMatrix();
+      chevrons.setMatrixAt(i, dummy.matrix);
+    });
+    chevrons.instanceMatrix.needsUpdate = true;
+    chevrons.castShadow = true;
+    group.add(chevrons);
+  }
+
   // Çevre nesneleri
   addPropInstances(group, samples, halfWidth, propSpec(theme.props), rng, density);
+
+  // GLB köy yerleşimi (Kenney CC0 evler ve ağaçlar) — yüklenince sahneye eklenir
+  scatterVillage(group, samples, halfWidth, rng);
 
   // Başlangıç çizgisi
   const checker = checkerTexture();

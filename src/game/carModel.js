@@ -1,5 +1,48 @@
 import * as THREE from "three";
 
+// Metalik boya için ince pul (flake) normal haritası.
+function flakeNormal() {
+  if (typeof document === "undefined") return null;
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(size, size);
+  for (let i = 0; i < size * size; i++) {
+    const n = Math.random() * 34;
+    img.data[i * 4] = 128 + n;
+    img.data[i * 4 + 1] = 128 - n * 0.5;
+    img.data[i * 4 + 2] = 255;
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+// Lastik diş deseni (yükseklik haritası).
+function treadBump() {
+  if (typeof document === "undefined") return null;
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#808080";
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = "#1c1c1c";
+  for (let y = 0; y < size; y += 8) ctx.fillRect(0, y, size, 3);
+  ctx.fillStyle = "#c8c8c8";
+  for (let x = 0; x < size; x += 10) ctx.fillRect(x, 0, 2, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
 // Her araç tipi için yan profil (x: uzunluk ekseni, y: yükseklik).
 const SHAPES = {
   sedan: {
@@ -202,6 +245,12 @@ export function buildCar({ type = "sedan", paint = "#1fd3b5", metal = true, deta
     clearcoatRoughness: metal ? 0.04 : 0.42,
     envMapIntensity: 1.2,
   });
+  const flake = flakeNormal();
+  if (flake) {
+    flake.repeat.set(12, 12);
+    paintMat.normalMap = flake;
+    paintMat.normalScale = new THREE.Vector2(metal ? 0.16 : 0.06, metal ? 0.16 : 0.06);
+  }
 
   const body = new THREE.Mesh(profileGeometry(spec.outline, spec.width), paintMat);
   body.castShadow = true;
@@ -237,14 +286,39 @@ export function buildCar({ type = "sedan", paint = "#1fd3b5", metal = true, deta
   });
 
   const lightGeo = new THREE.BoxGeometry(0.46, 0.16, 0.1);
+  const lensMat = new THREE.MeshPhysicalMaterial({
+    color: "#0b1016",
+    roughness: 0.07,
+    metalness: 0.25,
+    clearcoat: 1,
+    transparent: true,
+    opacity: 0.85,
+  });
   for (const sx of [-1, 1]) {
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.22, 0.07), trimMat);
+    housing.position.set(sx * spec.width * 0.3, 0.7, 2.16);
+    bodyGroup.add(housing);
+
     const hl = new THREE.Mesh(lightGeo, headMat);
     hl.position.set(sx * spec.width * 0.3, 0.7, 2.14);
     bodyGroup.add(hl);
 
+    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.04), lensMat);
+    lens.position.set(sx * spec.width * 0.3, 0.7, 2.2);
+    bodyGroup.add(lens);
+
+    const tailHousing = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.24, 0.06), trimMat);
+    tailHousing.position.set(sx * spec.width * 0.3, 0.78, -2.18);
+    bodyGroup.add(tailHousing);
+
     const tl = new THREE.Mesh(lightGeo, brakeMat);
     tl.position.set(sx * spec.width * 0.3, 0.78, -2.2);
     bodyGroup.add(tl);
+  }
+  if (type === "gt" || type === "hyper" || type === "muscle") {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(spec.width * 0.5, 0.06, 0.04), brakeMat);
+    bar.position.set(0, 0.78, -2.21);
+    bodyGroup.add(bar);
   }
 
   // Izgara + difüzör
@@ -268,11 +342,52 @@ export function buildCar({ type = "sedan", paint = "#1fd3b5", metal = true, deta
   }
 
   if (detail !== "low") {
-    // Aynalar
+    // Aynalar: kol + gövde rengi kapak + cam
     for (const sx of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.05), trimMat);
+      arm.position.set(sx * (spec.width / 2 + 0.03), 1.0, 0.62);
+      bodyGroup.add(arm);
       const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.1), paintMat);
-      mirror.position.set(sx * (spec.width / 2 + 0.06), 1.02, 0.52);
+      mirror.position.set(sx * (spec.width / 2 + 0.09), 1.02, 0.58);
       bodyGroup.add(mirror);
+      const mirrorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.07, 0.07), glassMat);
+      mirrorGlass.position.set(sx * (spec.width / 2 + 0.16), 1.02, 0.56);
+      bodyGroup.add(mirrorGlass);
+    }
+
+    // Kapı kolları, marşpiyeller ve kapı dikişleri
+    const handleGeo = new THREE.BoxGeometry(0.04, 0.05, 0.2);
+    for (const sx of [-1, 1]) {
+      for (const zz of [-0.45, 0.6]) {
+        const handle = new THREE.Mesh(handleGeo, trimMat);
+        handle.position.set(sx * (spec.width / 2 + 0.015), 0.84, zz);
+        bodyGroup.add(handle);
+      }
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 2.7), trimMat);
+      skirt.position.set(sx * (spec.width / 2 + 0.005), 0.34, -0.1);
+      bodyGroup.add(skirt);
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.5, 0.02), trimMat);
+      seam.position.set(sx * (spec.width / 2 + 0.01), 0.8, 0.05);
+      bodyGroup.add(seam);
+    }
+
+    // Plakalar
+    const plateMat = new THREE.MeshStandardMaterial({ color: "#e6eaf0", roughness: 0.55, metalness: 0.08 });
+    const plateGeo = new THREE.BoxGeometry(0.42, 0.11, 0.03);
+    const frontPlate = new THREE.Mesh(plateGeo, plateMat);
+    frontPlate.position.set(0, 0.46, 2.24);
+    bodyGroup.add(frontPlate);
+    const rearPlate = new THREE.Mesh(plateGeo, plateMat);
+    rearPlate.position.set(0, 0.54, -2.3);
+    bodyGroup.add(rearPlate);
+
+    // Kaput havalandırmaları (spor tipler)
+    if (type === "muscle" || type === "gt" || type === "hyper") {
+      for (const sx of [-0.22, 0.22]) {
+        const vent = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 0.3), trimMat);
+        vent.position.set(sx, 1.02, 1.5);
+        bodyGroup.add(vent);
+      }
     }
     // Spoiler (spor tipler)
     if (type === "hyper" || type === "muscle" || type === "gt") {
@@ -290,6 +405,14 @@ export function buildCar({ type = "sedan", paint = "#1fd3b5", metal = true, deta
   // Tekerlekler
   const w = spec.wheel;
   const tireMat = new THREE.MeshStandardMaterial({ color: "#151517", roughness: 0.94 });
+  const tread = treadBump();
+  if (tread) {
+    tread.repeat.set(1, 2);
+    tireMat.bumpMap = tread;
+    tireMat.bumpScale = 0.5;
+  }
+  const caliperMat = new THREE.MeshStandardMaterial({ color: "#c8321f", metalness: 0.6, roughness: 0.34 });
+  const caliperGeo = new THREE.BoxGeometry(0.1, 0.18, 0.11);
   const rimMat = new THREE.MeshStandardMaterial({
     color: "#b9bfc6",
     metalness: 1,
@@ -326,6 +449,22 @@ export function buildCar({ type = "sedan", paint = "#1fd3b5", metal = true, deta
     const disc = new THREE.Mesh(discGeo, discMat);
     disc.position.x = item.x > 0 ? -0.03 : 0.03;
     spin.add(disc);
+    const caliper = new THREE.Mesh(caliperGeo, caliperMat);
+    caliper.position.set(item.x > 0 ? 0.02 : -0.02, w.r * 0.44, 0);
+    spin.add(caliper);
+    if (detail !== "low") {
+      const spokeGeo = new THREE.BoxGeometry(0.05, w.r * 1.05, 0.08);
+      for (let k = 0; k < 5; k++) {
+        const spoke = new THREE.Mesh(spokeGeo, rimMat);
+        spoke.rotation.x = (k / 5) * Math.PI * 2;
+        spoke.position.x = item.x > 0 ? 0.07 : -0.07;
+        spin.add(spoke);
+      }
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 12), rimMat);
+      cap.rotation.z = Math.PI / 2;
+      cap.position.x = item.x > 0 ? 0.1 : -0.1;
+      spin.add(cap);
+    }
     pivot.add(spin);
     group.add(pivot);
     wheels.push(spin);

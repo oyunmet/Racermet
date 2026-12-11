@@ -6,6 +6,7 @@ import { buildEnvironment } from "./environment";
 import Vfx from "./vfx";
 import RaceAudio from "./audio";
 import AdaptiveRes from "./perf";
+import { upgradeCarBody } from "./assets/modelLoader";
 
 const QUALITY = {
   low: { pixelRatio: 1, shadowSize: 1024, props: 0.5, antialias: false, shadowRadius: 1, vfx: 140 },
@@ -159,6 +160,8 @@ export default class RaceEngine {
     this.playerCar.position.copy(this.player.pos);
     this.playerCar.rotation.y = this.player.heading;
     this.scene.add(this.playerCar);
+    // Oyuncu aracı prosedürel gövdede kalır (boya ve yükseltmeler görünür),
+    // rakipler Kenney GLB modellerini kullanır.
 
     this._buildRivals();
 
@@ -195,6 +198,7 @@ export default class RaceEngine {
         detail: "low",
       });
       this.scene.add(mesh);
+      upgradeCarBody(mesh, carDef.type);
       this.rivals.push({
         s: startS[i] ?? -30 - i * 6,
         speed: this.maxSpeed * 0.2,
@@ -370,26 +374,70 @@ export default class RaceEngine {
     const inp = this.input;
     const maxSpeed = this.maxSpeed;
 
-    this.steer += (inp.steer - this.steer) * (1 - Math.exp(-dt * 11));
+    this.steer += (inp.steer - this.steer) * (1 - Math.exp(-dt * (inp.handbrake ? 11 : 16)));
 
-    const speedRatio = p.speed / maxSpeed;
-    const drifting = (inp.handbrake || Math.abs(this.steer) > 0.72) && p.speed > 14;
-    this.drifting = drifting;
+    const speedRatio = clamp(p.speed / maxSpeed, 0, 1.4);
 
+    // Motor: vites eğrisi, motor freni ve hava direnci
     let accel = 0;
     if (inp.throttle) {
-      const torque = 1 - Math.pow(Math.min(1, speedRatio), 1.7);
-      accel += this.accelPower * (0.32 + 0.68 * torque);
+      const torque = 1 - Math.pow(Math.min(1, speedRatio), 1.6);
+      accel += this.accelPower * (0.28 + 0.72 * torque);
     }
-    if (inp.brake) accel -= this.brakePower;
-    if (inp.handbrake) accel -= 7;
-    if (this.nitroActive) accel += this.accelPower * 0.9;
-    accel -= p.speed * 0.042;
-    if (this.offTrack) accel -= p.speed * 0.5;
+    accel -= p.speed * (0.02 + 0.00055 * p.speed);
+    if (inp.brake) accel -= this.brakePower * (p.speed > 0.6 ? 1 : 0.15);
+    if (inp.handbrake) accel -= 8;
+    if (this.nitroActive) accel += this.accelPower * 0.95;
+    if (this.offTrack) accel -= p.speed * 0.55;
 
+    const prevSpeed = p.speed;
     p.speed = Math.max(0, p.speed + accel * dt);
-    const cap = maxSpeed * (this.nitroActive ? 1.18 : 1);
+    const cap = maxSpeed * (this.nitroActive ? 1.2 : 1);
     if (p.speed > cap) p.speed += (cap - p.speed) * Math.min(1, dt * 3);
+    this.longAccel = (p.speed - prevSpeed) / Math.max(dt, 0.0001);
+
+    // Yanal tutunma, ağırlık transferi ve drift
+    const onTrackGrip = this.offTrack ? 0.6 : 1;
+    const grip = (1 + this.gripBonus) * onTrackGrip;
+    // Ağırlık transferi: frende ön, gazda arka aks yük alır
+    const weightBias = clamp(-this.longAccel * 0.014, -0.2, 0.2);
+
+    const handbrake = inp.handbrake && p.speed > 5;
+    const powerSlide = inp.throttle > 0 && Math.abs(this.steer) > 0.5 && p.speed > 15 && !handbrake;
+    const rearGrip = handbrake ? 0.3 : powerSlide ? 0.72 + weightBias * 0.4 : 1;
+
+    const maxSteerAngle = 0.62 / (1 + speedRatio * 1.45);
+    this.steerAngle = this.steer * maxSteerAngle;
+    const yawDemand = (p.speed / 2.72) * Math.tan(this.steerAngle);
+
+    // Lastik tutunma limiti (m/s²): hız arttıkça yanal ivme kapasitesi düşer
+    const latLimit = 16.5 * grip * (0.75 + 0.25 * (1 - Math.min(1, speedRatio)));
+    const yawLimit = latLimit / Math.max(5, p.speed);
+    let yawRate = clamp(yawDemand, -yawLimit, yawLimit);
+    // Havadayken tekerlekler yol tutmaz
+    if (p.airborne) yawRate *= 0.2;
+
+    // Arka tutunma kaybı gövdeyi fazla döndürür (oversteer), aşırı dönüş sınırlanır
+    yawRate = clamp(yawRate * (1 + (1 - rearGrip) * 1.4), -yawLimit * 2.2, yawLimit * 2.2);
+
+    // Kayma açısı: gövde yönü ile hız yönü arasındaki fark
+    const slipTarget = clamp(
+      -this.steer * (1 - rearGrip) * 1.45 * (0.4 + 0.6 * Math.min(1, p.speed / 40)),
+      -0.85,
+      0.85
+    );
+    const slipRate = 1 - rearGrip > 0.08 ? 3.8 : 9;
+    p.slip += (slipTarget - p.slip) * (1 - Math.exp(-dt * slipRate));
+    p.slip = clamp(p.slip, -0.9, 0.9);
+
+    // Karşı direksiyon: kayma büyüdükçe dönüş hızı sönümlenir
+    const slipAbs = Math.abs(p.slip);
+    if (slipAbs > 0.1) yawRate *= 1 - clamp((slipAbs - 0.1) * 0.9, 0, 0.45);
+
+    this.yawRate = yawRate;
+    p.heading += yawRate * dt;
+    this.drifting = (slipAbs > 0.11 && p.speed > 11) || (handbrake && p.speed > 9);
+    this.driftAngle = p.slip;
 
     // Nitro
     if (inp.nitro && this.nitro > 0.02 && p.speed > 4) {
@@ -397,17 +445,9 @@ export default class RaceEngine {
       this.nitro = Math.max(0, this.nitro - dt * 0.33);
     } else {
       this.nitroActive = false;
-      this.nitro = Math.min(1, this.nitro + dt * (drifting ? 0.3 : 0.04));
+      this.nitro = Math.min(1, this.nitro + dt * (this.drifting ? 0.34 : 0.045));
     }
 
-    // Yön
-    const maxSteerAngle = 0.58 / (1 + speedRatio * 1.5);
-    let yawRate = (p.speed / 2.7) * Math.tan(this.steer * maxSteerAngle);
-    const latCap = (16 + this.gripBonus * 22) / Math.max(6, p.speed);
-    yawRate = clamp(yawRate, -latCap, latCap) * (drifting ? 1.4 : 1);
-    p.heading += yawRate * dt;
-
-    p.slip += ((drifting ? -this.steer * 0.5 : 0) - p.slip) * Math.min(1, dt * (drifting ? 2.6 : 6.5));
     const dir = p.heading + p.slip;
     p.pos.x += Math.sin(dir) * p.speed * dt;
     p.pos.z += Math.cos(dir) * p.speed * dt;
@@ -432,7 +472,7 @@ export default class RaceEngine {
     // Rampalar
     const ground = this._groundAt(p.pos);
     if (!p.airborne) {
-      if (ground.ramp && ground.along > ground.ramp.length * 0.82 && p.speed > 5) {
+      if (ground.ramp && ground.along > ground.ramp.length * 0.9 && p.speed > 4) {
         p.airborne = true;
         p.vy = p.speed * (ground.ramp.height / ground.ramp.length) * 1.15 + 2.5;
         this.onEvent({ type: "jump" });
@@ -450,6 +490,7 @@ export default class RaceEngine {
         p.vy = 0;
         p.airborne = false;
         this.shake = Math.max(this.shake, clamp(impact * 0.035, 0.1, 0.55));
+        this.landSquash = clamp(impact * 0.02, 0.04, 0.16);
         this.vfx?.land(p.pos.x, p.y, p.pos.z, impact);
         this.audio?.land(impact);
         this.onEvent({ type: "land", data: { force: impact } });
@@ -467,7 +508,7 @@ export default class RaceEngine {
     p.progress = p.lap * this.total + sample.dist;
 
     // Drift süresi
-    if (drifting && p.speed > 16) {
+    if (this.drifting && p.speed > 16) {
       this.driftTimer += dt;
       this.longestDrift = Math.max(this.longestDrift, this.driftTimer);
     } else {
@@ -480,22 +521,26 @@ export default class RaceEngine {
 
     const ud = this.playerCar.userData;
     const body = ud.bodyGroup;
-    const targetRoll = -this.steer * Math.min(1, p.speed / 26) * 0.11;
+    const latAccel = this.yawRate * p.speed;
+    const targetRoll = clamp(-latAccel * 0.0075, -0.16, 0.16);
     const airPitch = p.airborne ? clamp(-p.vy * 0.012, -0.14, 0.14) : 0;
-    const targetPitch = (inp.brake ? 0.05 : 0) - (inp.throttle ? 0.028 : 0) + airPitch;
+    const targetPitch = clamp(-this.longAccel * 0.0045, -0.05, 0.07) + airPitch;
     body.rotation.z += (targetRoll - body.rotation.z) * Math.min(1, dt * 6);
     body.rotation.x += (targetPitch - body.rotation.x) * Math.min(1, dt * 6);
+    // İniş anında gövde yaylanması
+    this.landSquash = (this.landSquash || 0) * (1 - Math.min(1, dt * 7));
+    body.scale.y = 1 - this.landSquash;
 
     const spin = (p.speed / Math.max(0.2, ud.radius)) * dt;
     for (const wheel of ud.wheels) wheel.rotation.x += spin;
-    for (const pivot of ud.frontPivots) pivot.rotation.y = this.steer * 0.42;
+    for (const pivot of ud.frontPivots) pivot.rotation.y = this.steerAngle * 0.9;
 
     ud.brakeMat.emissiveIntensity = inp.brake ? 3 : 0.65;
     if (ud.shadow) ud.shadow.material.opacity = p.airborne ? 0.35 : 0.9;
 
     // VFX
     if (this.vfx) {
-      const intensity = Math.min(1, p.speed / this.maxSpeed + 0.35);
+      const intensity = clamp(Math.abs(p.slip) * 1.8 + (p.speed / this.maxSpeed) * 0.4, 0.2, 1);
       if (this.drifting && p.speed > 12) this.vfx.drift(p.pos.x, p.y, p.pos.z, p.heading, intensity);
       else if (this.offTrack && p.speed > 6) this.vfx.dust(p.pos.x, p.y, p.pos.z, p.heading);
       if (this.nitroActive) this.vfx.nitro(p.pos.x, p.y, p.pos.z, p.heading);
@@ -602,8 +647,12 @@ export default class RaceEngine {
 
     const desired = this._clampToRoad(p.pos.clone().addScaledVector(forward, -dist));
     desired.y = p.y + height;
-    const k = 1 - Math.exp(-dt * (this.camMode === 1 ? 26 : 6.5));
-    this.camera.position.lerp(desired, k);
+    // Yay-sönüm (spring-damper) takip: yumuşak, savrulmayan kamera.
+    if (!this.camVel) this.camVel = new THREE.Vector3();
+    const omega = this.camMode === 1 ? 15 : 6.5;
+    this.camVel.addScaledVector(desired.clone().sub(this.camera.position), omega * omega * dt);
+    this.camVel.multiplyScalar(Math.exp(-1.7 * omega * dt));
+    this.camera.position.addScaledVector(this.camVel, dt);
 
     const look = p.pos.clone().addScaledVector(forward, this.camMode === 1 ? 14 : 7.5);
     look.y = p.y + (this.camMode === 1 ? 1.15 : 1.35);
