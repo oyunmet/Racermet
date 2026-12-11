@@ -1,81 +1,49 @@
+@import url("https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap");
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 240 18% 4%;
-    --foreground: 40 25% 96%;
-    --card: 240 14% 8%;
-    --card-foreground: 40 25% 96%;
-    --popover: 240 16% 7%;
-    --popover-foreground: 40 25% 96%;
-    --primary: 42 88% 56%;
-    --primary-foreground: 240 30% 6%;
-    --secondary: 240 10% 13%;
-    --secondary-foreground: 40 25% 96%;
-    --muted: 240 10% 13%;
-    --muted-foreground: 240 6% 62%;
-    --accent: 240 12% 16%;
-    --accent-foreground: 40 25% 96%;
-    --destructive: 356 78% 55%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 240 10% 17%;
-    --input: 240 10% 17%;
-    --ring: 42 88% 56%;
-    --chart-1: 42 88% 56%;
-    --chart-2: 176 84% 50%;
-    --chart-3: 262 80% 62%;
-    --chart-4: 356 78% 55%;
-    --chart-5: 200 90% 55%;
-    --radius: 1rem;
-    --font-heading: "Sora", ui-sans-serif, system-ui, sans-serif;
-    --font-body: "Manrope", ui-sans-serif, system-ui, sans-serif;
-    --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    --sidebar-background: 240 16% 6%;
-    --sidebar-foreground: 40 25% 96%;
-    --sidebar-primary: 42 88% 56%;
-    --sidebar-primary-foreground: 240 30% 6%;
-    --sidebar-accent: 240 12% 14%;
-    --sidebar-accent-foreground: 40 25% 96%;
-    --sidebar-border: 240 10% 17%;
-    --sidebar-ring: 42 88% 56%;
-  }
-
-  .dark {
-    --background: 240 18% 4%;
-    --foreground: 40 25% 96%;
-    --card: 240 14% 8%;
-    --card-foreground: 40 25% 96%;
-    --popover: 240 16% 7%;
-    --popover-foreground: 40 25% 96%;
-    --primary: 42 88% 56%;
-    --primary-foreground: 240 30% 6%;
-    --secondary: 240 10% 13%;
-    --secondary-foreground: 40 25% 96%;
-    --muted: 240 10% 13%;
-    --muted-foreground: 240 6% 62%;
-    --accent: 240 12% 16%;
-    --accent-foreground: 40 25% 96%;
-    --destructive: 356 78% 55%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 240 10% 17%;
-    --input: 240 10% 17%;
-    --ring: 42 88% 56%;
-    --chart-1: 42 88% 56%;
-    --chart-2: 176 84% 50%;
-    --chart-3: 262 80% 62%;
-    --chart-4: 356 78% 55%;
-    --chart-5: 200 90% 55%;
-    --sidebar-background: 240 16% 6%;
-    --sidebar-foreground: 40 25% 96%;
-    --sidebar-primary: 42 88% 56%;
-    --sidebar-primary-foreground: 240 30% 6%;
-    --sidebar-accent: 240 12% 14%;
-    --sidebar-accent-foreground: 40 25% 96%;
-    --sidebar-border: 240 10% 17%;
-    --sidebar-ring: 42 88% 56%;
+    --background: 210 20% 4%;
+    --foreground: 200 18% 95%;
+    --card: 210 16% 7%;
+    --card-foreground: 200 18% 95%;
+    --popover: 210 16% 8%;
+    --popover-foreground: 200 18% 95%;
+    --primary: 168 76% 46%;
+    --primary-foreground: 200 40% 5%;
+    --secondary: 210 12% 13%;
+    --secondary-foreground: 200 18% 95%;
+    --muted: 210 12% 12%;
+    --muted-foreground: 205 10% 60%;
+    --accent: 168 55% 16%;
+    --accent-foreground: 168 80% 86%;
+    --destructive: 0 72% 52%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 205 14% 17%;
+    --input: 205 14% 17%;
+    --ring: 168 76% 46%;
+    --radius: 0.75rem;
+    --gold: 42 92% 58%;
+    --chart-1: 168 76% 46%;
+    --chart-2: 42 92% 58%;
+    --chart-3: 197 60% 45%;
+    --chart-4: 280 55% 60%;
+    --chart-5: 12 76% 58%;
+    --font-heading: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Bebas Neue", "Inter", Impact, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sidebar-background: 210 16% 7%;
+    --sidebar-foreground: 200 18% 95%;
+    --sidebar-primary: 168 76% 46%;
+    --sidebar-primary-foreground: 200 40% 5%;
+    --sidebar-accent: 210 12% 13%;
+    --sidebar-accent-foreground: 200 18% 95%;
+    --sidebar-border: 205 14% 17%;
+    --sidebar-ring: 168 76% 46%;
   }
 }
 
@@ -84,125 +52,73 @@
     @apply border-border outline-ring/50;
   }
 
-  html,
-  body {
-    height: 100%;
+  html {
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
     @apply bg-background text-foreground font-body antialiased;
-    -webkit-tap-highlight-color: transparent;
-    overscroll-behavior: none;
-  }
-
-  h1,
-  h2,
-  h3,
-  h4 {
-    @apply font-heading;
+    overflow-x: hidden;
   }
 
   ::selection {
-    background: hsl(var(--primary) / 0.3);
+    background: hsl(var(--primary) / 0.28);
+    color: hsl(var(--foreground));
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: hsl(var(--background));
+  }
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(205 14% 26%);
   }
 }
 
 @layer utilities {
-  .game-shell {
-    background:
-      radial-gradient(120% 80% at 50% -10%, hsl(42 88% 56% / 0.14), transparent 60%),
-      radial-gradient(90% 70% at 100% 100%, hsl(190 90% 50% / 0.1), transparent 65%),
-      hsl(var(--background));
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: 0.02em;
   }
-
-  .glass {
-    background: linear-gradient(158deg, hsl(240 12% 13% / 0.78), hsl(240 16% 6% / 0.9));
-    backdrop-filter: blur(22px) saturate(130%);
-    -webkit-backdrop-filter: blur(22px) saturate(130%);
-    border: 1px solid hsl(0 0% 100% / 0.07);
-    box-shadow: 0 24px 60px -30px rgb(0 0 0 / 0.9), inset 0 1px 0 hsl(0 0% 100% / 0.06);
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
-
-  .glass-soft {
-    background: linear-gradient(158deg, hsl(240 12% 14% / 0.6), hsl(240 16% 7% / 0.72));
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid hsl(0 0% 100% / 0.06);
+  .text-glow {
+    text-shadow: 0 0 40px hsl(var(--primary) / 0.35);
   }
-
-  .gold-text {
-    background: linear-gradient(175deg, #fff3c4 0%, #f0c25a 45%, #b9852c 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+  .surface {
+    @apply border border-border/70 bg-card/70 backdrop-blur-xl;
   }
-
-  .gold-fill {
-    background: linear-gradient(160deg, #ffe9a8 0%, #f2c25c 42%, #c8922f 100%);
-    color: hsl(240 30% 6%);
-  }
-
-  .hairline {
-    background-image: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.14), transparent);
-  }
-
-  .no-select {
-    -webkit-user-select: none;
-    user-select: none;
-  }
-
-  .scrollbar-slim {
-    scrollbar-width: thin;
-    scrollbar-color: hsl(0 0% 100% / 0.16) transparent;
-  }
-  .scrollbar-slim::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  .scrollbar-slim::-webkit-scrollbar-thumb {
-    background: hsl(0 0% 100% / 0.16);
-    border-radius: 999px;
-  }
-
-  .speed-grid {
+  .grid-lines {
     background-image:
-      linear-gradient(hsl(0 0% 100% / 0.05) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(0 0% 100% / 0.05) 1px, transparent 1px);
-    background-size: 44px 44px;
-    mask-image: radial-gradient(70% 60% at 50% 40%, black, transparent 75%);
-    -webkit-mask-image: radial-gradient(70% 60% at 50% 40%, black, transparent 75%);
+      linear-gradient(to right, hsl(var(--border) / 0.5) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border) / 0.5) 1px, transparent 1px);
+    background-size: 64px 64px;
   }
-}
-
-@keyframes apex-sweep {
-  0% {
-    transform: translateX(-120%);
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
-  100% {
-    transform: translateX(220%);
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
-}
-
-@keyframes apex-pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scale(1);
+  .speed-lines {
+    background: repeating-linear-gradient(
+      90deg,
+      hsl(var(--primary) / 0) 0px,
+      hsl(var(--primary) / 0.55) 1px,
+      hsl(var(--primary) / 0) 3px,
+      hsl(var(--primary) / 0) 26px
+    );
+    mask-image: radial-gradient(circle at center, transparent 34%, black 96%);
+    -webkit-mask-image: radial-gradient(circle at center, transparent 34%, black 96%);
   }
-  50% {
-    opacity: 0.85;
-    transform: scale(1.06);
-  }
-}
-
-.apex-sweep::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 20%, hsl(0 0% 100% / 0.22) 50%, transparent 80%);
-  animation: apex-sweep 2.6s ease-in-out infinite;
-}
-
-.apex-pulse {
-  animation: apex-pulse 3.2s ease-in-out infinite;
 }

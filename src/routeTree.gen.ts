@@ -10,102 +10,73 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as MfaRouteImport } from './routes/mfa'
-import { Route as RegisterRouteImport } from './routes/register'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AyarlarRouteImport } from './routes/ayarlar'
+import { Route as GarajRouteImport } from './routes/garaj'
+import { Route as KariyerRouteImport } from './routes/kariyer'
+import { Route as YarisRouteImport } from './routes/yaris'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
-  id: '/forgot-password',
-  path: '/forgot-password',
+const AyarlarRoute = AyarlarRouteImport.update({
+  id: '/ayarlar',
+  path: '/ayarlar',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
+const GarajRoute = GarajRouteImport.update({
+  id: '/garaj',
+  path: '/garaj',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MfaRoute = MfaRouteImport.update({
-  id: '/mfa',
-  path: '/mfa',
+const KariyerRoute = KariyerRouteImport.update({
+  id: '/kariyer',
+  path: '/kariyer',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RegisterRoute = RegisterRouteImport.update({
-  id: '/register',
-  path: '/register',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
+const YarisRoute = YarisRouteImport.update({
+  id: '/yaris',
+  path: '/yaris',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/forgot-password': typeof ForgotPasswordRoute
-  '/login': typeof LoginRoute
-  '/mfa': typeof MfaRoute
-  '/register': typeof RegisterRoute
-  '/reset-password': typeof ResetPasswordRoute
+  '/ayarlar': typeof AyarlarRoute
+  '/garaj': typeof GarajRoute
+  '/kariyer': typeof KariyerRoute
+  '/yaris': typeof YarisRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/forgot-password': typeof ForgotPasswordRoute
-  '/login': typeof LoginRoute
-  '/mfa': typeof MfaRoute
-  '/register': typeof RegisterRoute
-  '/reset-password': typeof ResetPasswordRoute
+  '/ayarlar': typeof AyarlarRoute
+  '/garaj': typeof GarajRoute
+  '/kariyer': typeof KariyerRoute
+  '/yaris': typeof YarisRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/forgot-password': typeof ForgotPasswordRoute
-  '/login': typeof LoginRoute
-  '/mfa': typeof MfaRoute
-  '/register': typeof RegisterRoute
-  '/reset-password': typeof ResetPasswordRoute
+  '/ayarlar': typeof AyarlarRoute
+  '/garaj': typeof GarajRoute
+  '/kariyer': typeof KariyerRoute
+  '/yaris': typeof YarisRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/forgot-password'
-    | '/login'
-    | '/mfa'
-    | '/register'
-    | '/reset-password'
+  fullPaths: '/' | '/ayarlar' | '/garaj' | '/kariyer' | '/yaris'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/forgot-password'
-    | '/login'
-    | '/mfa'
-    | '/register'
-    | '/reset-password'
-  id:
-    | '__root__'
-    | '/'
-    | '/forgot-password'
-    | '/login'
-    | '/mfa'
-    | '/register'
-    | '/reset-password'
+  to: '/' | '/ayarlar' | '/garaj' | '/kariyer' | '/yaris'
+  id: '__root__' | '/' | '/ayarlar' | '/garaj' | '/kariyer' | '/yaris'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ForgotPasswordRoute: typeof ForgotPasswordRoute
-  LoginRoute: typeof LoginRoute
-  MfaRoute: typeof MfaRoute
-  RegisterRoute: typeof RegisterRoute
-  ResetPasswordRoute: typeof ResetPasswordRoute
+  AyarlarRoute: typeof AyarlarRoute
+  GarajRoute: typeof GarajRoute
+  KariyerRoute: typeof KariyerRoute
+  YarisRoute: typeof YarisRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -117,39 +88,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/forgot-password': {
-      id: '/forgot-password'
-      path: '/forgot-password'
-      fullPath: '/forgot-password'
-      preLoaderRoute: typeof ForgotPasswordRouteImport
+    '/ayarlar': {
+      id: '/ayarlar'
+      path: '/ayarlar'
+      fullPath: '/ayarlar'
+      preLoaderRoute: typeof AyarlarRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
+    '/garaj': {
+      id: '/garaj'
+      path: '/garaj'
+      fullPath: '/garaj'
+      preLoaderRoute: typeof GarajRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/mfa': {
-      id: '/mfa'
-      path: '/mfa'
-      fullPath: '/mfa'
-      preLoaderRoute: typeof MfaRouteImport
+    '/kariyer': {
+      id: '/kariyer'
+      path: '/kariyer'
+      fullPath: '/kariyer'
+      preLoaderRoute: typeof KariyerRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/register': {
-      id: '/register'
-      path: '/register'
-      fullPath: '/register'
-      preLoaderRoute: typeof RegisterRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
+    '/yaris': {
+      id: '/yaris'
+      path: '/yaris'
+      fullPath: '/yaris'
+      preLoaderRoute: typeof YarisRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -157,11 +121,10 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ForgotPasswordRoute: ForgotPasswordRoute,
-  LoginRoute: LoginRoute,
-  MfaRoute: MfaRoute,
-  RegisterRoute: RegisterRoute,
-  ResetPasswordRoute: ResetPasswordRoute,
+  AyarlarRoute: AyarlarRoute,
+  GarajRoute: GarajRoute,
+  KariyerRoute: KariyerRoute,
+  YarisRoute: YarisRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

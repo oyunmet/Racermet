@@ -4,12 +4,15 @@ import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { MfaFlow } from "@/components/auth/MfaFlow";
-import { MfaScreen } from "@/components/auth/MfaParts";
+import { MfaScreen, useAppInfo } from "@/components/auth/MfaParts";
+import { BreachedPasswordNote, PasswordRequirements } from "@/components/auth/PasswordPolicy";
 import { AuthError, AuthLink, GoogleButton, OrDivider, SubmitButton } from "@/components/auth/parts";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 import { getAppParams } from "@/lib/app-params";
+import { passwordErrorMessage, passwordRules, UNMET_POLICY_MESSAGE } from "@/lib/passwordPolicy";
 import { safeReturnTo } from "@/lib/authReturnTo";
 
 // On a private app a new address becomes an access request: the proven code confirms it for the owner.
@@ -46,20 +49,27 @@ export function RegisterPage() {
   const [mfaChallenge, setMfaChallenge] = useState(null);
   // Kept once the code is spent, so a failed submit retries only the submit.
   const [confirmationToken, setConfirmationToken] = useState(null);
+  const [breached, setBreached] = useState(false);
+  const rules = passwordRules(useAppInfo()?.password_policy, password);
 
   async function register(e) {
     e.preventDefault();
     setError("");
+    if (!rules.every((rule) => rule.met)) {
+      setError(UNMET_POLICY_MESSAGE);
+      return;
+    }
     if (password !== confirm) {
       setError("Passwords do not match");
       return;
     }
     setBusy(true);
     try {
-      await base44.auth.register({ email, password });
+      const result = await base44.auth.register({ email, password });
+      setBreached(Boolean(result?.password_breached));
       setStep("otp");
     } catch (err) {
-      setError(err.message || "Registration failed");
+      setError(passwordErrorMessage(err, rules, "Registration failed"));
     } finally {
       setBusy(false);
     }
@@ -89,6 +99,12 @@ export function RegisterPage() {
         return;
       }
       if (result?.access_token) base44.auth.setToken(result.access_token);
+      // Verified, with a breach warning the user hasn't seen yet: they read it before going on.
+      if (result?.password_breached && !breached) {
+        setStep("verified_with_note");
+        setBusy(false);
+        return;
+      }
       window.location.href = returnTo;
     } catch (err) {
       // Verified server-side but the answer never arrived: the code is spent and
@@ -137,6 +153,17 @@ export function RegisterPage() {
     );
   }
 
+  if (step === "verified_with_note") {
+    return (
+      <AuthLayout icon={UserPlus} title="Email verified" subtitle="Your account is ready">
+        <BreachedPasswordNote />
+        <Button className="h-12 w-full font-medium" onClick={() => { window.location.href = returnTo; }}>
+          Continue
+        </Button>
+      </AuthLayout>
+    );
+  }
+
   if (step === "otp") {
     return (
       <AuthLayout icon={UserPlus} title="Create your account" subtitle="Sign up to get started">
@@ -145,6 +172,7 @@ export function RegisterPage() {
             We sent a 6-digit code to <span className="font-medium text-foreground">{email}</span>.
           </p>
           <AuthError>{error}</AuthError>
+          {breached && <BreachedPasswordNote />}
           <div className="mb-6 flex justify-center">
             <InputOTP maxLength={6} value={otpCode} onChange={setOtpCode} autoFocus autoComplete="one-time-code">
               <InputOTPGroup>
@@ -185,8 +213,9 @@ export function RegisterPage() {
           <Label htmlFor="register-password">Password</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input id="register-password" type="password" autoComplete="new-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 pl-10" disabled={busy} required />
+            <Input id="register-password" type="password" autoComplete="new-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 pl-10" disabled={busy} aria-describedby={rules.length ? "register-password-requirements" : undefined} required />
           </div>
+          <PasswordRequirements id="register-password-requirements" rules={rules} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="register-confirm">Confirm password</Label>

@@ -1,250 +1,283 @@
-import { useEffect, useRef, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import IntroSplash from "@/components/game/IntroSplash";
-import MainMenu from "@/components/game/MainMenu";
-import RaceScreen from "@/components/game/RaceScreen";
-import GarageScreen from "@/components/game/GarageScreen";
-import ShopScreen from "@/components/game/ShopScreen";
-import StoryScreen from "@/components/game/StoryScreen";
-import AccountScreen from "@/components/game/AccountScreen";
-import { MAX_UPGRADE, UPGRADES, getCar, repairCost, xpForLevel } from "@/game/catalog";
-import { loadCloud, loadLocal, mergeCloud, saveCloud, saveLocal, submitScore } from "@/lib/progress";
-import { useAuth } from "@/lib/AuthContext";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, Flag, Gauge, MapPin, Timer, Trophy, Wrench } from "lucide-react";
+import Layout from "@/components/Layout";
+import { Image } from "@/components/ui/image";
+import { CARS, TRACKS, formatGold, formatTime, getCar, getPaint, getTheme } from "@/game/catalog";
+import { useSave } from "@/lib/gameStore";
+
+const HERO_IMAGE =
+  "https://media.base44.com/images/public/6b1bc296c0f729c0e1284c44/e2079730e61b2e66134e137a05d3a549_generated_image.png";
 
 export const Route = createFileRoute("/")({
-  component: ApexApp,
   head: () => ({
     meta: [
-      { title: "APEX — MET Production" },
-      { name: "description", content: "APEX: gerçeğe yakın araçlar, nitro ve sonsuz otoban. MET Production yapımı." },
+      { title: "APEX ANADOLU — 3D Anadolu Yarış Oyunu" },
+      {
+        name: "description",
+        content:
+          "Anadolu'nun beş bölgesinde, altı özgün otomobille mobil öncelikli 3D yarış. Kariyer, garaj, yükseltme ve pist rekorları.",
+      },
     ],
   }),
+  component: HomePage,
 });
 
-const QUICK_THEMES = ["city", "night", "riverside", "desert"];
-
-function ApexApp() {
-  const { user, isAuthenticated } = useAuth();
-  const [phase, setPhase] = useState("intro");
-  const [view, setView] = useState("menu");
-  const [profile, setProfile] = useState(loadLocal());
-  const [race, setRace] = useState(null);
-  const [raceKey, setRaceKey] = useState(0);
-  const [muted, setMuted] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
-
-  const loadedRef = useRef(false);
-  const saveTimer = useRef(null);
-
-  useEffect(() => {
-    setProfile(loadLocal());
-    loadedRef.current = true;
-    setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (!loadedRef.current) return;
-    saveLocal(profile);
-    clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      if (profile.id) saveCloud(profile.id, profile);
-    }, 1400);
-  }, [profile]);
-
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    let cancelled = false;
-    (async () => {
-      const rec = await loadCloud();
-      if (cancelled) return;
-      const local = loadLocal();
-      if (rec) {
-        const merged = mergeCloud(local, rec);
-        merged.gold = Math.max(merged.gold, local.gold);
-        merged.best_distance = Math.max(merged.best_distance, local.best_distance);
-        setProfile(merged);
-      } else {
-        const created = await saveCloud(null, local);
-        if (created?.id && !cancelled) setProfile((p) => ({ ...p, id: created.id }));
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated]);
-
-  const activeCar = getCar(profile.active_car);
-
-  const startRace = (chapter, mode) => {
-    setRace({ chapter, mode });
-    setRaceKey((k) => k + 1);
-    setPhase("race");
-  };
-
-  const startQuickRace = () => {
-    const theme = QUICK_THEMES[Math.floor(Math.random() * QUICK_THEMES.length)];
-    startRace(
-      {
-        id: 0,
-        name: "Hızlı Yarış",
-        theme,
-        target: 3000,
-        traffic: 1,
-        ramps: 1,
-        reward: 1200,
-        desc: "Sonsuz otobanda serbest sürüş.",
-      },
-      "quick",
-    );
-  };
-
-  const handleFinish = (payload) => {
-    const chapterId = race?.chapter?.id || 0;
-    setProfile((p) => {
-      let xp = p.xp + Math.round(payload.score / 8);
-      let level = p.level;
-      while (xp >= xpForLevel(level)) {
-        xp -= xpForLevel(level);
-        level += 1;
-      }
-      return {
-        ...p,
-        gold: p.gold + payload.gold,
-        xp,
-        level,
-        total_races: p.total_races + 1,
-        total_score: p.total_score + payload.score,
-        best_distance: Math.max(p.best_distance, payload.distance),
-        damage: { ...p.damage, [p.active_car]: payload.damage },
-        chapter_index: payload.completed ? Math.max(p.chapter_index, chapterId) : p.chapter_index,
-      };
-    });
-    if (isAuthenticated) {
-      submitScore({
-        playerName: user?.full_name || user?.email?.split("@")[0] || "Sürücü",
-        carName: `${activeCar.brand} ${activeCar.name}`,
-        chapter: race?.chapter?.name,
-        score: payload.score,
-        distance: payload.distance,
-        topSpeed: payload.topSpeed,
-      });
-    }
-  };
-
-  const repairCar = (carId) =>
-    setProfile((p) => {
-      const dmg = Math.round(p.damage?.[carId] || 0);
-      const cost = repairCost(dmg);
-      if (dmg <= 0 || p.gold < cost) return p;
-      return { ...p, gold: p.gold - cost, damage: { ...p.damage, [carId]: 0 } };
-    });
-
-  const buyCar = (carId) =>
-    setProfile((p) => {
-      const car = getCar(carId);
-      if (p.owned_cars.includes(carId) || p.gold < car.price) return p;
-      return {
-        ...p,
-        gold: p.gold - car.price,
-        owned_cars: [...p.owned_cars, carId],
-        active_car: carId,
-      };
-    });
-
-  const buyUpgrade = (carId, upgId) =>
-    setProfile((p) => {
-      const upg = UPGRADES.find((u) => u.id === upgId);
-      const lvl = p.upgrades?.[carId]?.[upgId] || 0;
-      if (!upg || lvl >= MAX_UPGRADE) return p;
-      const price = upg.prices[lvl];
-      if (p.gold < price) return p;
-      return {
-        ...p,
-        gold: p.gold - price,
-        upgrades: { ...p.upgrades, [carId]: { ...(p.upgrades?.[carId] || {}), [upgId]: lvl + 1 } },
-      };
-    });
-
-  const selectCar = (carId) => setProfile((p) => ({ ...p, active_car: carId }));
-
-  if (!hydrated) {
-    return (
-      <div className="flex min-h-screen items-center justify-center game-shell">
-        <div className="h-10 w-10 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+function StatBar({ label, value }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="w-16 shrink-0 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+        {label}
+      </span>
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-primary/70 to-primary"
+          style={{ width: `${value}%` }}
+        />
       </div>
-    );
-  }
+      <span className="w-7 text-right font-mono-num text-[11px] text-muted-foreground">
+        {value}
+      </span>
+    </div>
+  );
+}
 
-  if (phase === "intro") return <IntroSplash onDone={() => setPhase("menu")} />;
-
-  if (phase === "race" && race) {
-    return (
-      <RaceScreen
-        key={raceKey}
-        car={activeCar}
-        profile={profile}
-        chapter={race.chapter}
-        gold={profile.gold}
-        muted={muted}
-        repairPrice={repairCost(profile.damage?.[profile.active_car] || 0)}
-        onFinish={handleFinish}
-        onExit={() => {
-          setPhase("menu");
-          setRace(null);
-        }}
-        onRepair={() => {
-          repairCar(profile.active_car);
-          setRaceKey((k) => k + 1);
-        }}
-        onRetry={() => setRaceKey((k) => k + 1)}
-      />
-    );
-  }
-
-  if (view === "garage") {
-    return (
-      <GarageScreen
-        profile={profile}
-        onBack={() => setView("menu")}
-        onSelectCar={selectCar}
-        onBuyUpgrade={buyUpgrade}
-        onRepair={repairCar}
-      />
-    );
-  }
-
-  if (view === "shop") {
-    return (
-      <ShopScreen profile={profile} onBack={() => setView("menu")} onBuyCar={buyCar} onSelectCar={selectCar} />
-    );
-  }
-
-  if (view === "story") {
-    return <StoryScreen profile={profile} onBack={() => setView("menu")} onStart={(ch) => startRace(ch, "story")} />;
-  }
-
-  if (view === "account") {
-    return (
-      <AccountScreen
-        profile={profile}
-        onBack={() => setView("menu")}
-        muted={muted}
-        onToggleMute={() => setMuted((m) => !m)}
-      />
-    );
-  }
+function HomePage() {
+  const [save] = useSave();
+  const activeCar = getCar(save?.activeCar || "tulpar");
+  const paint = getPaint(getPaintId(save, activeCar.id));
+  const ownedCount = save?.cars?.length || 1;
 
   return (
-    <MainMenu
-      player={{ ...profile, xpMax: xpForLevel(profile.level) }}
-      car={{ ...activeCar, stats: activeCar.stats }}
-      onAction={(key) => {
-        if (key === "race") startQuickRace();
-        else if (key === "story") setView("story");
-        else if (key === "garage") setView("garage");
-        else if (key === "shop") setView("shop");
-        else if (key === "settings") setView("account");
-      }}
-    />
+    <Layout>
+      {/* HERO */}
+      <section className="relative overflow-hidden rounded-3xl border border-border/70">
+        <Image
+          src={HERO_IMAGE}
+          alt="Anadolu sahil yolu"
+          className="absolute inset-0 h-full w-full"
+          fittingType="fill"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-background/30" />
+        <div className="absolute inset-0 bg-gradient-to-r from-background/95 via-background/50 to-transparent" />
+        <div className="grid-lines absolute inset-0 opacity-[0.07]" />
+
+        <div className="relative px-6 py-14 sm:px-10 sm:py-20 lg:py-24">
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.3em] text-primary">
+            <span className="h-px w-8 bg-primary" />
+            MET PRODUCTION
+          </div>
+          <h1 className="mt-5 font-display text-[clamp(3.2rem,11vw,7.5rem)] leading-[0.86] text-foreground">
+            APEX
+            <br />
+            <span className="text-primary text-glow">ANADOLU</span>
+          </h1>
+          <p className="mt-6 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+            Boğaz'ın sahil yolundan Kapadokya'nın vadilerine, Erzurum'un buzlu
+            zirvelerine. Altı özgün otomobil, beş bölge, tek bir rekor: seninki.
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link
+              to="/yaris"
+              search={{ track: "bogaz", car: activeCar.id, laps: 3, mode: "quick" }}
+              className="group inline-flex h-12 items-center gap-2 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.02] active:scale-[0.99]"
+            >
+              <Flag className="h-4 w-4" />
+              HIZLI YARIŞ
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+            <Link
+              to="/kariyer"
+              className="inline-flex h-12 items-center gap-2 rounded-full border border-border bg-card/60 px-6 text-sm font-semibold text-foreground backdrop-blur transition-colors hover:border-primary/50 hover:text-primary"
+            >
+              <Trophy className="h-4 w-4" />
+              Kariyer
+            </Link>
+            <Link
+              to="/garaj"
+              className="inline-flex h-12 items-center gap-2 rounded-full border border-border bg-card/60 px-6 text-sm font-semibold text-foreground backdrop-blur transition-colors hover:border-primary/50 hover:text-primary"
+            >
+              <Wrench className="h-4 w-4" />
+              Garaj
+            </Link>
+          </div>
+
+          <dl className="mt-12 grid max-w-lg grid-cols-3 gap-4 border-t border-border/60 pt-6">
+            {[
+              { k: "Araç", v: `${ownedCount}/${CARS.length}` },
+              { k: "Pist", v: String(TRACKS.length) },
+              { k: "Galibiyet", v: String(save?.stats?.wins || 0) },
+            ].map((s) => (
+              <div key={s.k}>
+                <dd className="font-mono-num text-2xl font-semibold text-foreground">{s.v}</dd>
+                <dt className="mt-1 text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+                  {s.k}
+                </dt>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      {/* ACTIVE CAR + QUICK TRACKS */}
+      <section className="mt-6 grid gap-6 lg:grid-cols-5">
+        <div className="relative overflow-hidden rounded-3xl border border-border/70 bg-card/60 p-6 lg:col-span-3 sm:p-8">
+          <div
+            className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full blur-3xl"
+            style={{ background: `${paint.hex}33` }}
+          />
+          <div className="relative flex items-start justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">
+                Aktif Araç
+              </p>
+              <h2 className="mt-2 font-display text-5xl leading-none text-foreground">
+                {activeCar.name}
+              </h2>
+              <p className="mt-1 text-xs uppercase tracking-[0.18em] text-primary">
+                {activeCar.klass}
+              </p>
+            </div>
+            <span
+              className="h-9 w-9 rounded-full border border-white/25 shadow-inner"
+              style={{ background: paint.hex }}
+              title={paint.name}
+            />
+          </div>
+
+          <p className="relative mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
+            {activeCar.blurb}
+          </p>
+
+          <div className="relative mt-6 space-y-2.5">
+            <StatBar label="Hız" value={activeCar.stats.speed} />
+            <StatBar label="İvme" value={activeCar.stats.accel} />
+            <StatBar label="Tutuş" value={activeCar.stats.grip} />
+            <StatBar label="Fren" value={activeCar.stats.brake} />
+          </div>
+
+          <div className="relative mt-6 flex items-center gap-3 border-t border-border/60 pt-5">
+            <Gauge className="h-4 w-4 text-muted-foreground" />
+            <span className="font-mono-num text-sm text-foreground">
+              {activeCar.topSpeed} km/s
+            </span>
+            <Link
+              to="/garaj"
+              className="ml-auto text-xs font-semibold uppercase tracking-wider text-primary hover:underline"
+            >
+              Modifiye et
+            </Link>
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-border/70 bg-card/60 p-6 lg:col-span-2">
+          <div className="flex items-center justify-between">
+            <h3 className="font-display text-2xl leading-none text-foreground">Pist Rekorları</h3>
+            <Timer className="h-4 w-4 text-muted-foreground" />
+          </div>
+          <ul className="mt-5 space-y-1">
+            {TRACKS.slice(0, 4).map((t) => {
+              const theme = getTheme(t.theme);
+              return (
+                <li key={t.id}>
+                  <Link
+                    to="/yaris"
+                    search={{ track: t.id, car: activeCar.id, laps: t.laps, mode: "quick" }}
+                    className="group flex items-center gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-secondary/60"
+                  >
+                    <span
+                      className="h-8 w-1 rounded-full"
+                      style={{ background: theme.accent }}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-foreground">
+                        {t.name}
+                      </span>
+                      <span className="block text-[11px] text-muted-foreground">
+                        {t.city} · {t.laps} tur
+                      </span>
+                    </span>
+                    <span className="font-mono-num text-xs text-muted-foreground">
+                      {save?.best?.[t.id] ? formatTime(save.best[t.id]) : "—"}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </section>
+
+      {/* TRACKS */}
+      <section className="mt-10">
+        <div className="flex items-end justify-between">
+          <h2 className="font-display text-3xl leading-none text-foreground sm:text-4xl">
+            Bölgeler
+          </h2>
+          <span className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+            {TRACKS.length} pist
+          </span>
+        </div>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {TRACKS.map((track) => {
+            const theme = getTheme(track.theme);
+            return (
+              <Link
+                key={track.id}
+                to="/yaris"
+                search={{ track: track.id, car: activeCar.id, laps: track.laps, mode: "quick" }}
+                className="group relative overflow-hidden rounded-2xl border border-border/70 p-5 transition-all hover:-translate-y-0.5 hover:border-primary/40"
+              >
+                <div
+                  className="absolute inset-0 opacity-90 transition-opacity group-hover:opacity-100"
+                  style={{
+                    background: `linear-gradient(150deg, ${theme.skyTop} 0%, ${theme.fog} 55%, ${theme.ground} 100%)`,
+                  }}
+                />
+                <div className="absolute inset-0 bg-background/35" />
+                <div className="relative">
+                  <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-white/70">
+                    <MapPin className="h-3 w-3" />
+                    {track.city}
+                  </div>
+                  <h3 className="mt-2 font-display text-2xl leading-none text-white">
+                    {track.name}
+                  </h3>
+                  <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-white/70">
+                    {track.blurb}
+                  </p>
+                  <div className="mt-4 flex items-center gap-2">
+                    <span className="rounded-full bg-black/40 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-white/85">
+                      {track.laps} tur
+                    </span>
+                    <span className="rounded-full bg-black/40 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-white/85">
+                      {"★".repeat(track.difficulty)}
+                    </span>
+                    <span className="ml-auto font-mono-num text-[11px] text-white/80">
+                      {save?.best?.[track.id] ? formatTime(save.best[track.id]) : "yeni"}
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      <footer className="mt-14 flex flex-col items-center gap-1 border-t border-border/60 pt-8 text-center">
+        <p className="font-display text-xl tracking-wide text-muted-foreground">
+          MET PRODUCTION
+        </p>
+        <p className="text-xs text-muted-foreground">Muhammed Emin Türkoğlu</p>
+        <p className="mt-3 font-mono-num text-[10px] uppercase tracking-[0.25em] text-muted-foreground/60">
+          {save ? `${formatGold(save.gold)} altın · ${save.stats.races} yarış` : "yükleniyor"}
+        </p>
+      </footer>
+    </Layout>
   );
+}
+
+function getPaintId(save, carId) {
+  return (save?.paints || {})[carId] || "turkuaz";
 }
