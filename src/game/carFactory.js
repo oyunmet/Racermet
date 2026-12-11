@@ -128,11 +128,11 @@ export function buildCar(spec, opts = {}) {
   const group = new THREE.Group();
   const bodyMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(spec.color || "#1b1d22"),
-    metalness: 0.62,
-    roughness: 0.3,
+    metalness: 0.72,
+    roughness: 0.24,
     clearcoat: 1,
-    clearcoatRoughness: 0.08,
-    envMapIntensity: 1.15,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 1.4,
   });
 
   const hull = new THREE.Mesh(hullGeometry(s), bodyMat);
@@ -152,6 +152,13 @@ export function buildCar(spec, opts = {}) {
   grille.position.set(s.L * 0.52, s.H * 0.36, 0);
   group.add(grille);
 
+  // ızgara krom çıtaları
+  for (let i = 0; i < 3; i++) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.032, s.W * 0.5), chromeMat);
+    slat.position.set(s.L * 0.6, s.H * 0.36 + (i - 1) * 0.085, 0);
+    group.add(slat);
+  }
+
   const splitter = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, s.W * 0.92), darkMat);
   splitter.position.set(s.L * 0.47, 0.13, 0);
   group.add(splitter);
@@ -164,10 +171,18 @@ export function buildCar(spec, opts = {}) {
     group.add(hl);
   });
 
-  // arka ışık bandı
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.13, s.W * 0.74), tailMat);
-  tail.position.set(-s.L * 0.52, s.H * 0.56, 0);
-  group.add(tail);
+  // arka stop kümeleri + ince bağlantı bandı
+  const tailBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, s.W * 0.52), tailMat);
+  tailBar.position.set(-s.L * 0.525, s.H * 0.56, 0);
+  group.add(tailBar);
+  [-1, 1].forEach((side) => {
+    const cluster = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.17, s.W * 0.3), tailMat);
+    cluster.position.set(-s.L * 0.53, s.H * 0.56, side * s.W * 0.3);
+    group.add(cluster);
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.21, s.W * 0.34), chromeMat);
+    bezel.position.set(-s.L * 0.57, s.H * 0.56, side * s.W * 0.3);
+    group.add(bezel);
+  });
 
   if (!simple) {
     // aynalar
@@ -203,6 +218,10 @@ export function buildCar(spec, opts = {}) {
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.15, 0.44), plateMat);
     plate.position.set(-s.L * 0.53, 0.44, 0);
     group.add(plate);
+
+    const frontPlate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.42), plateMat);
+    frontPlate.position.set(s.L * 0.525, 0.3, 0);
+    group.add(frontPlate);
 
     const fin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.05), darkMat);
     fin.position.set(-s.L * 0.2, s.H + 0.13, 0);
@@ -300,6 +319,21 @@ export function buildCar(spec, opts = {}) {
     wheels.push(w);
   });
 
+  // çamurluk kemerleri (gövde yüzeyinde koyu kemer)
+  const archMat = new THREE.MeshStandardMaterial({
+    color: 0x0c0d10,
+    roughness: 0.9,
+    metalness: 0.1,
+    side: THREE.DoubleSide,
+  });
+  const archGeo = new THREE.RingGeometry(s.wheelR * 1.02, s.wheelR * 1.34, 20, 1, 0, Math.PI);
+  positions.forEach(([x, z]) => {
+    const arch = new THREE.Mesh(archGeo, archMat);
+    arch.position.set(x, s.wheelR, z > 0 ? s.W * 0.492 : -s.W * 0.492);
+    if (z < 0) arch.rotation.y = Math.PI;
+    group.add(arch);
+  });
+
   // nitro alevleri
   const flames = new THREE.Group();
   const flameMat = new THREE.MeshBasicMaterial({
@@ -365,12 +399,13 @@ export function buildCar(spec, opts = {}) {
         if (o.geometry) o.geometry.dispose();
       });
       bodyMat.dispose();
+      archMat.dispose();
     },
   };
 }
 
 export function makeEnvTexture() {
-  const size = 64;
+  const size = 128;
   const faces = [];
   for (let i = 0; i < 6; i++) {
     const c = document.createElement("canvas");
@@ -378,15 +413,27 @@ export function makeEnvTexture() {
     c.height = size;
     const ctx = c.getContext("2d");
     if (i === 2) {
-      ctx.fillStyle = "#e8eef7";
+      const g = ctx.createLinearGradient(0, 0, 0, size);
+      g.addColorStop(0, "#f2f7ff");
+      g.addColorStop(1, "#a9c1dc");
+      ctx.fillStyle = g;
     } else if (i === 3) {
-      ctx.fillStyle = "#14161b";
+      ctx.fillStyle = "#0d0f13";
     } else {
       const g = ctx.createLinearGradient(0, 0, 0, size);
-      g.addColorStop(0, "#9fb4cc");
-      g.addColorStop(0.55, "#5b6574");
-      g.addColorStop(1, "#1d2026");
+      g.addColorStop(0, "#cfe0f2");
+      g.addColorStop(0.48, "#93a7bc");
+      g.addColorStop(0.53, "#39404a");
+      g.addColorStop(1, "#12151a");
       ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      const sun = ctx.createRadialGradient(size * 0.72, size * 0.22, 2, size * 0.72, size * 0.22, size * 0.34);
+      sun.addColorStop(0, "rgba(255,250,235,1)");
+      sun.addColorStop(1, "rgba(255,250,235,0)");
+      ctx.fillStyle = sun;
+      ctx.fillRect(0, 0, size, size);
+      faces.push(c);
+      continue;
     }
     ctx.fillRect(0, 0, size, size);
     faces.push(c);

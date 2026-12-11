@@ -4,6 +4,46 @@ const ROAD_W = 26;
 const SPAN = 460;
 const dummy = new THREE.Object3D();
 
+const ROOF_COLORS = [0x8f4a38, 0x6d4a3c, 0x9a5a44, 0x565b60, 0x7a4232, 0x4b5a63];
+
+// --- zemin (çim / toprak) ---
+function groundTexture(theme) {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = theme.ground;
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 9000; i++) {
+    ctx.fillStyle =
+      Math.random() > 0.45
+        ? `rgba(255,255,255,${Math.random() * 0.07})`
+        : `rgba(0,0,0,${Math.random() * 0.1})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
+
+  // çim tutamları
+  for (let i = 0; i < 1400; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    ctx.strokeStyle = `rgba(${Math.random() > 0.5 ? "255,255,255" : "0,0,0"},${Math.random() * 0.12})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (Math.random() - 0.5) * 3, y - 2 - Math.random() * 3);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(48, 42);
+  tex.anisotropy = 8;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// --- asfalt ---
 function roadTexture(theme) {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -12,25 +52,113 @@ function roadTexture(theme) {
   ctx.fillStyle = theme.road;
   ctx.fillRect(0, 0, 256, 512);
 
-  for (let i = 0; i < 5200; i++) {
-    ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`;
+  for (let i = 0; i < 11000; i++) {
+    ctx.fillStyle =
+      Math.random() > 0.5 ? `rgba(255,255,255,${Math.random() * 0.05})` : `rgba(0,0,0,${Math.random() * 0.14})`;
     ctx.fillRect(Math.random() * 256, Math.random() * 512, 2, 2);
   }
 
-  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  // tekerlek izleri
+  [52, 96, 160, 204].forEach((x) => {
+    const g = ctx.createLinearGradient(x - 13, 0, x + 13, 0);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(0.5, "rgba(0,0,0,0.17)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 13, 0, 26, 512);
+  });
+
+  // şerit çizgileri
+  ctx.fillStyle = "rgba(242,242,236,0.72)";
   for (let i = 1; i < 5; i++) {
     const x = (256 / 5) * i - 1.5;
-    for (let y = 0; y < 512; y += 96) ctx.fillRect(x, y, 3, 50);
+    for (let y = 0; y < 512; y += 96) ctx.fillRect(x, y, 3, 52);
   }
-  ctx.fillStyle = "rgba(255,255,255,0.85)";
-  ctx.fillRect(4, 0, 4, 512);
-  ctx.fillRect(248, 0, 4, 512);
+  // kenar şeritleri
+  ctx.fillStyle = "rgba(248,248,242,0.88)";
+  ctx.fillRect(6, 0, 4, 512);
+  ctx.fillRect(246, 0, 4, 512);
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(1, 24);
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+// --- ev cephesi (kapı, çerçeveli pencereler, kat silmesi) ---
+function houseMaps() {
+  const W = 256;
+  const H = 256;
+  const base = document.createElement("canvas");
+  base.width = W;
+  base.height = H;
+  const b = base.getContext("2d");
+
+  b.fillStyle = "#eceef0";
+  b.fillRect(0, 0, W, H);
+  for (let i = 0; i < 6000; i++) {
+    b.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`;
+    b.fillRect(Math.random() * W, Math.random() * H, 2, 2);
+  }
+  // kat silmesi
+  b.fillStyle = "rgba(255,255,255,0.6)";
+  b.fillRect(0, 126, W, 5);
+  b.fillStyle = "rgba(0,0,0,0.07)";
+  b.fillRect(0, 131, W, 3);
+
+  const glow = document.createElement("canvas");
+  glow.width = W;
+  glow.height = H;
+  const g = glow.getContext("2d");
+  g.fillStyle = "#000000";
+  g.fillRect(0, 0, W, H);
+
+  const drawWindow = (x, y, w, h, lit) => {
+    b.fillStyle = "#f8f9fb";
+    b.fillRect(x - 5, y - 5, w + 10, h + 10);
+    const glass = b.createLinearGradient(x, y, x + w, y + h);
+    glass.addColorStop(0, lit ? "#ffeec4" : "#33455a");
+    glass.addColorStop(1, lit ? "#e8c98d" : "#18222e");
+    b.fillStyle = glass;
+    b.fillRect(x, y, w, h);
+    b.fillStyle = "rgba(248,249,251,0.92)";
+    b.fillRect(x + w / 2 - 1.5, y, 3, h);
+    b.fillRect(x, y + h / 2 - 1.5, w, 3);
+    b.fillStyle = "#d5d8dc";
+    b.fillRect(x - 7, y + h + 4, w + 14, 5);
+    if (lit) {
+      g.fillStyle = "#ffe2a6";
+      g.fillRect(x, y, w, h);
+    }
+  };
+
+  // üst kat
+  [31, 106, 181].forEach((x) => drawWindow(x, 28, 44, 52, Math.random() > 0.42));
+  // zemin kat
+  drawWindow(31, 152, 44, 52, Math.random() > 0.5);
+  drawWindow(181, 152, 44, 52, Math.random() > 0.5);
+
+  // kapı
+  b.fillStyle = "#3a2a1e";
+  b.fillRect(103, 156, 50, 98);
+  b.fillStyle = "#5b4231";
+  b.fillRect(107, 160, 42, 94);
+  b.fillStyle = "rgba(255,255,255,0.15)";
+  b.fillRect(107, 160, 42, 26);
+  b.fillStyle = "#d9b25a";
+  b.beginPath();
+  b.arc(142, 212, 3.2, 0, Math.PI * 2);
+  b.fill();
+  b.fillStyle = "#c9ccd0";
+  b.fillRect(96, 250, 64, 6);
+
+  const map = new THREE.CanvasTexture(base);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const emissive = new THREE.CanvasTexture(glow);
+  emissive.colorSpace = THREE.SRGBColorSpace;
+  return { map, emissive };
 }
 
 function billboardTexture() {
@@ -60,14 +188,14 @@ function billboardTexture() {
 }
 
 function skyDome(theme) {
-  const geo = new THREE.SphereGeometry(620, 20, 14);
+  const geo = new THREE.SphereGeometry(620, 24, 16);
   const pos = geo.attributes.position;
   const top = new THREE.Color(theme.skyTop || theme.sky);
   const bottom = new THREE.Color(theme.sky);
   const colors = [];
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
-    const t = Math.max(0, Math.min(1, pos.getY(i) / 620 * 1.5 + 0.35));
+    const t = Math.max(0, Math.min(1, (pos.getY(i) / 620) * 1.5 + 0.35));
     c.copy(bottom).lerp(top, t);
     colors.push(c.r, c.g, c.b);
   }
@@ -76,50 +204,6 @@ function skyDome(theme) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.z = -260;
   return { mesh, mat, geo };
-}
-
-function buildingMaps() {
-  const size = { w: 128, h: 256 };
-  const cols = 6;
-  const rows = 16;
-
-  const base = document.createElement("canvas");
-  base.width = size.w;
-  base.height = size.h;
-  const bctx = base.getContext("2d");
-  bctx.fillStyle = "#f2f2f2";
-  bctx.fillRect(0, 0, size.w, size.h);
-
-  const glow = document.createElement("canvas");
-  glow.width = size.w;
-  glow.height = size.h;
-  const gctx = glow.getContext("2d");
-  gctx.fillStyle = "#000000";
-  gctx.fillRect(0, 0, size.w, size.h);
-
-  const cw = size.w / cols;
-  const ch = size.h / rows;
-  for (let x = 0; x < cols; x++) {
-    for (let y = 0; y < rows; y++) {
-      const lit = Math.random();
-      const px = x * cw + cw * 0.16;
-      const py = y * ch + ch * 0.2;
-      const pw = cw * 0.68;
-      const ph = ch * 0.52;
-      bctx.fillStyle = lit > 0.62 ? "rgba(250,240,215,0.95)" : `rgba(26,32,44,${0.45 + Math.random() * 0.35})`;
-      bctx.fillRect(px, py, pw, ph);
-      if (lit > 0.72) {
-        gctx.fillStyle = lit > 0.9 ? "#ffe6a8" : "#f0c98a";
-        gctx.fillRect(px, py, pw, ph);
-      }
-    }
-  }
-
-  const map = new THREE.CanvasTexture(base);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const emissive = new THREE.CanvasTexture(glow);
-  emissive.colorSpace = THREE.SRGBColorSpace;
-  return { map, emissive };
 }
 
 export function createWorld({ scene, theme }) {
@@ -135,12 +219,13 @@ export function createWorld({ scene, theme }) {
   disposables.push(sky.mat, sky.geo);
 
   // --- zemin ---
-  const groundMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.ground), roughness: 1, metalness: 0 });
+  const groundTex = groundTexture(theme);
+  const groundMat = new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1, metalness: 0 });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1400), groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(0, -0.06, -520);
   group.add(ground);
-  disposables.push(groundMat, ground.geometry);
+  disposables.push(groundMat, ground.geometry, groundTex);
 
   // --- nehir ---
   if (theme.river) {
@@ -154,12 +239,26 @@ export function createWorld({ scene, theme }) {
 
   // --- yol ---
   const tex = roadTexture(theme);
-  const roadMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.42 });
+  const roadMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.44, metalness: 0.38 });
   const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 980), roadMat);
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, 0, -450);
   group.add(road);
   disposables.push(roadMat, road.geometry, tex);
+
+  // --- kaldırım + bordür ---
+  const walkMat = new THREE.MeshStandardMaterial({ color: 0x8e9297, roughness: 0.95, metalness: 0.05 });
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0xb9bcc0, roughness: 0.9, metalness: 0.05 });
+  [-1, 1].forEach((side) => {
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.16, 980), walkMat);
+    walk.position.set(side * (ROAD_W / 2 + 2.6), 0.06, -450);
+    group.add(walk);
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 980), curbMat);
+    curb.position.set(side * (ROAD_W / 2 + 0.75), 0.1, -450);
+    group.add(curb);
+    disposables.push(walk.geometry, curb.geometry);
+  });
+  disposables.push(walkMat, curbMat);
 
   // --- bariyerler ---
   const barrierMat = new THREE.MeshStandardMaterial({ color: 0x3a3f47, roughness: 0.55, metalness: 0.7 });
@@ -180,102 +279,130 @@ export function createWorld({ scene, theme }) {
   });
   disposables.push(barrierMat, railMat);
 
-  // --- binalar ---
-  const BCOUNT = 64;
-  const bGeo = new THREE.BoxGeometry(1, 1, 1);
-  const maps = buildingMaps();
-  const bMat = new THREE.MeshStandardMaterial({
+  // --- evler: duvar, çatı, baca, çit ---
+  const HCOUNT = 56;
+  const maps = houseMaps();
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+  const wallMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: maps.map,
     emissiveMap: maps.emissive,
     emissive: new THREE.Color(0xffffff),
-    emissiveIntensity: theme.night ? 1.5 : 0.18,
-    roughness: 0.78,
-    metalness: 0.12,
+    emissiveIntensity: theme.night ? 1.45 : 0.2,
+    roughness: 0.86,
+    metalness: 0.06,
   });
-  const buildings = new THREE.InstancedMesh(bGeo, bMat, BCOUNT);
-  buildings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  // örnekler her karede taşındığı için kapsayıcı küre güncel değil: kamera dönünce
-  // tüm binalar görüş dışı sanılıp kayboluyordu
-  buildings.frustumCulled = false;
-  group.add(buildings);
-  disposables.push(bGeo, bMat, maps.map, maps.emissive);
+  const walls = new THREE.InstancedMesh(boxGeo, wallMat, HCOUNT);
+  walls.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  walls.frustumCulled = false;
+  group.add(walls);
 
-  // --- çatı detayları ---
-  const rooftopGeo = new THREE.BoxGeometry(1, 1, 1);
-  const rooftopMat = new THREE.MeshStandardMaterial({ color: 0x9aa2ad, roughness: 0.78, metalness: 0.28 });
-  const rooftops = new THREE.InstancedMesh(rooftopGeo, rooftopMat, BCOUNT);
-  rooftops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  rooftops.frustumCulled = false;
-  group.add(rooftops);
-  disposables.push(rooftopGeo, rooftopMat);
+  const roofGeo = new THREE.ConeGeometry(1, 1, 4, 1);
+  roofGeo.rotateY(Math.PI / 4);
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.04 });
+  const roofs = new THREE.InstancedMesh(roofGeo, roofMat, HCOUNT);
+  roofs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  roofs.frustumCulled = false;
+  group.add(roofs);
 
-  const bState = [];
-  for (let i = 0; i < BCOUNT; i++) {
+  const chimMat = new THREE.MeshStandardMaterial({ color: 0x8c6b58, roughness: 0.95, metalness: 0.03 });
+  const chimneys = new THREE.InstancedMesh(boxGeo, chimMat, HCOUNT);
+  chimneys.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  chimneys.frustumCulled = false;
+  group.add(chimneys);
+
+  const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x2f5b34, roughness: 1 });
+  const hedges = new THREE.InstancedMesh(boxGeo, hedgeMat, HCOUNT);
+  hedges.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  hedges.frustumCulled = false;
+  group.add(hedges);
+
+  disposables.push(
+    boxGeo, wallMat, maps.map, maps.emissive,
+    roofGeo, roofMat, chimMat, hedgeMat,
+  );
+
+  const hState = [];
+  for (let i = 0; i < HCOUNT; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    const st = {
-      x: side * (20 + Math.random() * 78),
+    hState.push({
+      side,
+      x: side * (23 + Math.random() * 46),
       z: -Math.random() * SPAN,
-      w: 6 + Math.random() * 12,
-      d: 6 + Math.random() * 12,
-      h: 9 + Math.random() * 46,
-    };
-    bState.push(st);
-    buildings.setColorAt(i, new THREE.Color(theme.buildings[i % theme.buildings.length]));
+      w: 7 + Math.random() * 7,
+      d: 7 + Math.random() * 6,
+      h: 3.6 + Math.random() * 3.4,
+      roofH: 1.6 + Math.random() * 1.4,
+    });
+    walls.setColorAt(i, new THREE.Color(theme.buildings[i % theme.buildings.length]));
+    roofs.setColorAt(i, new THREE.Color(ROOF_COLORS[i % ROOF_COLORS.length]));
   }
-  buildings.instanceColor.needsUpdate = true;
+  walls.instanceColor.needsUpdate = true;
+  roofs.instanceColor.needsUpdate = true;
 
   // --- ağaçlar ---
   const TCOUNT = 78;
-  const trunkGeo = new THREE.CylinderGeometry(0.24, 0.32, 1, 6);
+  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 1, 7);
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 });
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, TCOUNT);
-  const leafGeo = new THREE.IcosahedronGeometry(1, 0);
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f6b3a, roughness: 0.9, flatShading: true });
-  const leaves = new THREE.InstancedMesh(leafGeo, leafMat, TCOUNT);
-  trunks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  leaves.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  trunks.frustumCulled = false;
-  leaves.frustumCulled = false;
-  group.add(trunks, leaves);
+
+  const leafGeo = new THREE.IcosahedronGeometry(1, 1);
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, flatShading: true });
+  const leavesLow = new THREE.InstancedMesh(leafGeo, leafMat, TCOUNT);
+  const leavesTop = new THREE.InstancedMesh(leafGeo, leafMat, TCOUNT);
+
+  [trunks, leavesLow, leavesTop].forEach((m) => {
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.frustumCulled = false;
+    group.add(m);
+  });
   disposables.push(trunkGeo, trunkMat, leafGeo, leafMat);
 
   const tState = [];
   for (let i = 0; i < TCOUNT; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     tState.push({
-      x: side * (15.5 + Math.random() * 62),
+      x: side * (17.5 + Math.random() * 60),
       z: -Math.random() * SPAN,
-      s: 1.4 + Math.random() * 1.6,
+      s: 1.3 + Math.random() * 1.5,
     });
-    leaves.setColorAt(i, new THREE.Color().setHSL(0.28 + Math.random() * 0.06, 0.4, 0.22 + Math.random() * 0.14));
+    const col = new THREE.Color().setHSL(0.27 + Math.random() * 0.07, 0.42, 0.2 + Math.random() * 0.13);
+    leavesLow.setColorAt(i, col);
+    leavesTop.setColorAt(i, col.clone().offsetHSL(0, 0, 0.06));
   }
-  leaves.instanceColor.needsUpdate = true;
+  leavesLow.instanceColor.needsUpdate = true;
+  leavesTop.instanceColor.needsUpdate = true;
 
   // --- sokak lambaları ---
   const LCOUNT = 26;
-  const poleGeo = new THREE.CylinderGeometry(0.11, 0.14, 7, 6);
+  const poleGeo = new THREE.CylinderGeometry(0.11, 0.15, 7, 8);
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.6, metalness: 0.8 });
   const poles = new THREE.InstancedMesh(poleGeo, poleMat, LCOUNT);
-  const headGeo = new THREE.SphereGeometry(0.28, 8, 6);
+
+  const armGeo = new THREE.BoxGeometry(1.6, 0.1, 0.1);
+  const arms = new THREE.InstancedMesh(armGeo, poleMat, LCOUNT);
+
+  const headGeo = new THREE.BoxGeometry(0.9, 0.14, 0.36);
   const headMat = new THREE.MeshStandardMaterial({
-    color: 0xfff0c0,
+    color: 0xfff4d0,
     emissive: 0xffe6a8,
-    emissiveIntensity: theme.night ? 2.6 : 0.7,
+    emissiveIntensity: theme.night ? 2.4 : 0.55,
     roughness: 0.4,
   });
   const heads = new THREE.InstancedMesh(headGeo, headMat, LCOUNT);
-  poles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  heads.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  poles.frustumCulled = false;
-  heads.frustumCulled = false;
-  group.add(poles, heads);
-  disposables.push(poleGeo, poleMat, headGeo, headMat);
+
+  [poles, arms, heads].forEach((m) => {
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.frustumCulled = false;
+    group.add(m);
+  });
+  disposables.push(poleGeo, poleMat, armGeo, headGeo, headMat);
 
   const lState = [];
   for (let i = 0; i < LCOUNT; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    lState.push({ x: side * (ROAD_W / 2 + 2.2), z: -Math.random() * SPAN });
+    lState.push({ side, x: side * (ROAD_W / 2 + 3.1), z: -Math.random() * SPAN });
   }
 
   // --- yayalar ---
@@ -301,7 +428,7 @@ export function createWorld({ scene, theme }) {
     const legR = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.6, 0.13), legMat);
     legR.position.set(0, 0.42, -0.12);
     g.add(body, head, legL, legR);
-    g.position.set((i % 2 === 0 ? -1 : 1) * (14.4 + Math.random() * 2), 0, -Math.random() * SPAN);
+    g.position.set((i % 2 === 0 ? -1 : 1) * (15.6 + Math.random() * 1.8), 0, -Math.random() * SPAN);
     group.add(g);
     peds.push({ group: g, legL, legR, z: g.position.z, phase: Math.random() * 6.28, speed: 0.7 + Math.random() * 0.6 });
     disposables.push(bodyMat2, body.geometry, head.geometry, legMat, legL.geometry);
@@ -382,29 +509,45 @@ export function createWorld({ scene, theme }) {
       time += dt;
       tex.offset.y -= (speed * dt) / 40;
 
-      // binalar
-      for (let i = 0; i < BCOUNT; i++) {
-        const st = bState[i];
+      // evler
+      for (let i = 0; i < HCOUNT; i++) {
+        const st = hState[i];
         st.z += speed * dt;
-        if (st.z > 70) {
+        if (st.z > 80) {
           st.z -= SPAN;
-          st.x = (st.x < 0 ? -1 : 1) * (20 + Math.random() * 78);
-          st.h = 9 + Math.random() * 46;
-          st.w = 6 + Math.random() * 12;
+          st.x = st.side * (23 + Math.random() * 46);
+          st.w = 7 + Math.random() * 7;
+          st.d = 7 + Math.random() * 6;
+          st.h = 3.6 + Math.random() * 3.4;
+          st.roofH = 1.6 + Math.random() * 1.4;
         }
-        dummy.position.set(st.x, st.h / 2 - 0.1, st.z);
+
         dummy.rotation.set(0, 0, 0);
+
+        dummy.position.set(st.x, st.h / 2 - 0.12, st.z);
         dummy.scale.set(st.w, st.h, st.d);
         dummy.updateMatrix();
-        buildings.setMatrixAt(i, dummy.matrix);
+        walls.setMatrixAt(i, dummy.matrix);
 
-        dummy.position.set(st.x + st.w * 0.16, st.h + 0.7, st.z + st.d * 0.1);
-        dummy.scale.set(st.w * 0.26, 1.6, st.d * 0.26);
+        dummy.position.set(st.x, st.h + st.roofH / 2 - 0.12, st.z);
+        dummy.scale.set(st.w * 0.78, st.roofH, st.d * 0.78);
         dummy.updateMatrix();
-        rooftops.setMatrixAt(i, dummy.matrix);
+        roofs.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(st.x + st.w * 0.24, st.h + st.roofH * 0.75, st.z + st.d * 0.2);
+        dummy.scale.set(0.55, st.roofH * 1.5, 0.55);
+        dummy.updateMatrix();
+        chimneys.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(st.x - st.side * (st.w / 2 + 1.1), 0.5, st.z);
+        dummy.scale.set(1.5, 1.0, st.d * 0.9);
+        dummy.updateMatrix();
+        hedges.setMatrixAt(i, dummy.matrix);
       }
-      buildings.instanceMatrix.needsUpdate = true;
-      rooftops.instanceMatrix.needsUpdate = true;
+      walls.instanceMatrix.needsUpdate = true;
+      roofs.instanceMatrix.needsUpdate = true;
+      chimneys.instanceMatrix.needsUpdate = true;
+      hedges.instanceMatrix.needsUpdate = true;
 
       // ağaçlar
       for (let i = 0; i < TCOUNT; i++) {
@@ -412,37 +555,52 @@ export function createWorld({ scene, theme }) {
         st.z += speed * dt;
         if (st.z > 60) {
           st.z -= SPAN;
-          st.x = (st.x < 0 ? -1 : 1) * (15.5 + Math.random() * 62);
+          st.x = (st.x < 0 ? -1 : 1) * (17.5 + Math.random() * 60);
         }
-        dummy.position.set(st.x, st.s * 1.5, st.z);
+
+        dummy.position.set(st.x, st.s * 1.3, st.z);
         dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(1, st.s * 2.2, 1);
+        dummy.scale.set(1, st.s * 2.6, 1);
         dummy.updateMatrix();
         trunks.setMatrixAt(i, dummy.matrix);
 
-        dummy.position.set(st.x, st.s * 3.4, st.z);
-        dummy.scale.set(st.s * 1.5, st.s * 1.7, st.s * 1.5);
+        dummy.position.set(st.x, st.s * 3.0, st.z);
+        dummy.scale.set(st.s * 1.55, st.s * 1.35, st.s * 1.55);
         dummy.updateMatrix();
-        leaves.setMatrixAt(i, dummy.matrix);
+        leavesLow.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(st.x, st.s * 4.0, st.z);
+        dummy.scale.set(st.s * 1.05, st.s * 0.95, st.s * 1.05);
+        dummy.updateMatrix();
+        leavesTop.setMatrixAt(i, dummy.matrix);
       }
       trunks.instanceMatrix.needsUpdate = true;
-      leaves.instanceMatrix.needsUpdate = true;
+      leavesLow.instanceMatrix.needsUpdate = true;
+      leavesTop.instanceMatrix.needsUpdate = true;
 
       // lambalar
       for (let i = 0; i < LCOUNT; i++) {
         const st = lState[i];
         st.z += speed * dt;
         if (st.z > 60) st.z -= SPAN;
+        const dir = -st.side;
+
         dummy.position.set(st.x, 3.5, st.z);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         poles.setMatrixAt(i, dummy.matrix);
-        dummy.position.set(st.x, 7.05, st.z);
+
+        dummy.position.set(st.x + dir * 0.8, 6.85, st.z);
+        dummy.updateMatrix();
+        arms.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(st.x + dir * 1.5, 6.76, st.z);
         dummy.updateMatrix();
         heads.setMatrixAt(i, dummy.matrix);
       }
       poles.instanceMatrix.needsUpdate = true;
+      arms.instanceMatrix.needsUpdate = true;
       heads.instanceMatrix.needsUpdate = true;
 
       // yayalar
@@ -450,7 +608,7 @@ export function createWorld({ scene, theme }) {
         p.z += speed * dt;
         if (p.z > 55) {
           p.z -= SPAN;
-          p.group.position.x = (p.group.position.x < 0 ? -1 : 1) * (14.4 + Math.random() * 2);
+          p.group.position.x = (p.group.position.x < 0 ? -1 : 1) * (15.6 + Math.random() * 1.8);
         }
         p.group.position.z = p.z;
         const walk = Math.sin(time * 6 * p.speed + p.phase);
