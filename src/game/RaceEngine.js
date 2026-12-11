@@ -1,13 +1,16 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { buildCar } from "./carModel";
 import { buildTrack, mulberry32 } from "./trackBuilder";
 import { CARS, RIVAL_PAINTS, getTheme } from "./catalog";
+import { buildEnvironment } from "./environment";
+import Vfx from "./vfx";
+import RaceAudio from "./audio";
+import AdaptiveRes from "./perf";
 
 const QUALITY = {
-  low: { pixelRatio: 1, shadowSize: 1024, props: 0.5, antialias: false, shadowRadius: 1 },
-  medium: { pixelRatio: 1.5, shadowSize: 2048, props: 0.8, antialias: true, shadowRadius: 2 },
-  high: { pixelRatio: 2, shadowSize: 2048, props: 1, antialias: true, shadowRadius: 3 },
+  low: { pixelRatio: 1, shadowSize: 1024, props: 0.5, antialias: false, shadowRadius: 1, vfx: 140 },
+  medium: { pixelRatio: 1.5, shadowSize: 2048, props: 0.8, antialias: true, shadowRadius: 2, vfx: 300 },
+  high: { pixelRatio: 2, shadowSize: 2048, props: 1, antialias: true, shadowRadius: 3, vfx: 460 },
 };
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -91,68 +94,21 @@ export default class RaceEngine {
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.4, 3000);
     this.camTarget = new THREE.Vector3(0, 1.4, 0);
 
-    // Ortam yansımaları (araç boyası ve camlar için)
-    try {
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      const envScene = new RoomEnvironment();
-      this.envRT = pmrem.fromScene(envScene, 0.04);
+    // Prosedürel HDRI: tema gökyüzü + güneş + zemin yansımaları
+    this.env = buildEnvironment({ renderer: this.renderer, theme, quality: q });
+    this.scene.add(this.env.sky);
+    this.scene.add(this.env.hemi);
+    this.scene.add(this.env.sun);
+    this.scene.add(this.env.sun.target);
+    this.sun = this.env.sun;
+    this.hemi = this.env.hemi;
+    this.sky = this.env.sky;
+    this.envRT = this.env.envRT;
+    if (this.envRT) {
       this.scene.environment = this.envRT.texture;
-      this.scene.environmentIntensity = 0.8;
-      pmrem.dispose();
-    } catch {
-      this.envRT = null;
+      this.scene.environmentIntensity = 0.9;
     }
-
-    // Gökyüzü kubbesi
-    const skyGeo = new THREE.SphereGeometry(1600, 32, 16);
-    const skyMat = new THREE.ShaderMaterial({
-      uniforms: {
-        topColor: { value: new THREE.Color(theme.skyTop) },
-        horizonColor: { value: new THREE.Color(theme.skyHorizon) },
-      },
-      vertexShader: `
-        varying vec3 vWorld;
-        void main() {
-          vWorld = position;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        varying vec3 vWorld;
-        uniform vec3 topColor;
-        uniform vec3 horizonColor;
-        void main() {
-          float h = normalize(vWorld).y;
-          vec3 col = mix(horizonColor, topColor, smoothstep(-0.05, 0.55, h));
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false,
-    });
-    this.sky = new THREE.Mesh(skyGeo, skyMat);
-    this.scene.add(this.sky);
-
-    // Işık
-    this.hemi = new THREE.HemisphereLight(new THREE.Color(theme.skyHorizon), new THREE.Color(theme.ground), 0.85);
-    this.scene.add(this.hemi);
-
-    this.sun = new THREE.DirectionalLight(new THREE.Color(theme.sun), 2.4);
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
-    this.sun.shadow.camera.left = -42;
-    this.sun.shadow.camera.right = 42;
-    this.sun.shadow.camera.top = 42;
-    this.sun.shadow.camera.bottom = -42;
-    this.sun.shadow.camera.near = 1;
-    this.sun.shadow.camera.far = 220;
-    this.sun.shadow.bias = -0.0006;
-    this.sun.shadow.normalBias = 0.03;
-    this.sun.shadow.radius = q.shadowRadius;
-    this.sunOffset = new THREE.Vector3(42, 78, 26);
-    this.scene.add(this.sun);
-    this.scene.add(this.sun.target);
+    this.sunOffset = this.env.sunDir.clone().multiplyScalar(95);
 
     // Pist
     const themeColors = {
@@ -205,6 +161,10 @@ export default class RaceEngine {
     this.scene.add(this.playerCar);
 
     this._buildRivals();
+
+    this.vfx = new Vfx(this.scene, { count: q.vfx, theme });
+    this.audio = new RaceAudio(this.settings);
+    this.perf = new AdaptiveRes(this.renderer);
 
     this._bindEvents();
     this._resize();
@@ -285,6 +245,7 @@ export default class RaceEngine {
         e.preventDefault();
       }
       this.keys.add(e.code);
+      this.audio?.start();
       if (e.code === "KeyC") this.toggleCamera();
     };
     const onKeyUp = (e) => this.keys.delete(e.code);
@@ -297,12 +258,16 @@ export default class RaceEngine {
       }
     };
 
+    const onGesture = () => this.audio?.start();
+
     window.addEventListener("keydown", onKeyDown, { passive: false });
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
+    window.addEventListener("pointerdown", onGesture);
     document.addEventListener("visibilitychange", onVisibility);
     this._cleanup.push(() => window.removeEventListener("keydown", onKeyDown));
     this._cleanup.push(() => window.removeEventListener("keyup", onKeyUp));
+    this._cleanup.push(() => window.removeEventListener("pointerdown", onGesture));
     this._cleanup.push(() => window.removeEventListener("blur", onBlur));
     this._cleanup.push(() => document.removeEventListener("visibilitychange", onVisibility));
 
@@ -315,7 +280,9 @@ export default class RaceEngine {
     if (!this.renderer) return;
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio));
+    const base = Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio);
+    if (this.perf) this.perf.setBase(base);
+    else this.renderer.setPixelRatio(base);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
@@ -327,7 +294,10 @@ export default class RaceEngine {
 
   setPaused(value) {
     this.paused = value;
-    if (!value) this.clock.getDelta();
+    if (!value) {
+      this.clock.getDelta();
+      this.audio?.start();
+    }
   }
 
   toggleCamera() {
@@ -376,6 +346,8 @@ export default class RaceEngine {
     this.health = Math.max(0, this.health - dmg);
     this.shake = Math.max(this.shake, clamp(dmg * 0.05, 0.1, 0.7));
     this.onEvent({ type: "impact", data: { damage: dmg, health: this.health } });
+    if (this.player) this.vfx?.impact(this.player.pos.x, this.player.y + 0.6, this.player.pos.z);
+    this.audio?.impact(dmg / 26);
     if (this.health <= 0 && !this.wrecked) {
       this.wrecked = true;
       this.paused = true;
@@ -478,6 +450,8 @@ export default class RaceEngine {
         p.vy = 0;
         p.airborne = false;
         this.shake = Math.max(this.shake, clamp(impact * 0.035, 0.1, 0.55));
+        this.vfx?.land(p.pos.x, p.y, p.pos.z, impact);
+        this.audio?.land(impact);
         this.onEvent({ type: "land", data: { force: impact } });
       }
     }
@@ -507,7 +481,8 @@ export default class RaceEngine {
     const ud = this.playerCar.userData;
     const body = ud.bodyGroup;
     const targetRoll = -this.steer * Math.min(1, p.speed / 26) * 0.11;
-    const targetPitch = (inp.brake ? 0.05 : 0) - (inp.throttle ? 0.028 : 0);
+    const airPitch = p.airborne ? clamp(-p.vy * 0.012, -0.14, 0.14) : 0;
+    const targetPitch = (inp.brake ? 0.05 : 0) - (inp.throttle ? 0.028 : 0) + airPitch;
     body.rotation.z += (targetRoll - body.rotation.z) * Math.min(1, dt * 6);
     body.rotation.x += (targetPitch - body.rotation.x) * Math.min(1, dt * 6);
 
@@ -517,6 +492,14 @@ export default class RaceEngine {
 
     ud.brakeMat.emissiveIntensity = inp.brake ? 3 : 0.65;
     if (ud.shadow) ud.shadow.material.opacity = p.airborne ? 0.35 : 0.9;
+
+    // VFX
+    if (this.vfx) {
+      const intensity = Math.min(1, p.speed / this.maxSpeed + 0.35);
+      if (this.drifting && p.speed > 12) this.vfx.drift(p.pos.x, p.y, p.pos.z, p.heading, intensity);
+      else if (this.offTrack && p.speed > 6) this.vfx.dust(p.pos.x, p.y, p.pos.z, p.heading);
+      if (this.nitroActive) this.vfx.nitro(p.pos.x, p.y, p.pos.z, p.heading);
+    }
 
     if (p.lap >= this.laps && !this.finished) {
       this._finish();
@@ -704,6 +687,20 @@ export default class RaceEngine {
     this._updateRivals(dt);
     this._updateCamera(dt);
 
+    if (this.vfx) this.vfx.update(dt);
+    if (this.audio) {
+      this.audio.update({
+        speed: this.player.speed,
+        maxSpeed: this.maxSpeed,
+        rpm: ((this.player.speed / this.maxSpeed) * 6) % 1,
+        throttle: this.input.throttle > 0,
+        drifting: this.drifting,
+        nitro: this.nitroActive,
+        offTrack: this.offTrack,
+      });
+    }
+    if (this.perf) this.perf.update(dt);
+
     this.sun.position.copy(this.player.pos).add(this.sunOffset);
     this.sun.target.position.copy(this.player.pos);
     this.sun.target.updateMatrixWorld();
@@ -728,6 +725,10 @@ export default class RaceEngine {
       }
     }
     this._cleanup = [];
+
+    if (this.vfx) this.vfx.dispose();
+    if (this.audio) this.audio.dispose();
+    if (this.env) this.env.dispose();
 
     if (this.scene) {
       this.scene.traverse((obj) => {

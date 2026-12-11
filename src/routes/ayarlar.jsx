@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Gauge, RotateCcw, Settings2, ShieldAlert } from "lucide-react";
+import { Gauge, RotateCcw, Settings2, ShieldAlert, Volume2 } from "lucide-react";
 import Layout from "@/components/Layout";
 import { clearSave, defaultSave, persist, useSave } from "@/lib/gameStore";
 import { cn } from "@/lib/utils";
@@ -145,6 +145,69 @@ function SettingsPage() {
             <span>Yumuşak</span>
             <span>Keskin</span>
           </div>
+        </div>
+      </section>
+
+      <section className="mt-4 rounded-3xl border border-border/70 bg-card/60 p-5">
+        <div className="flex items-center gap-2">
+          <Volume2 className="h-4 w-4 text-primary" />
+          <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            Ses
+          </h2>
+        </div>
+
+        <div className="mt-4 flex items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-foreground">Motor ve lastik sesi</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Cihazda üretilir, dosya indirmez
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings.sound !== false}
+            onClick={() =>
+              updateSave((prev) => ({
+                ...prev,
+                settings: { ...prev.settings, sound: prev.settings.sound === false },
+              }))
+            }
+            className={cn(
+              "relative h-7 w-12 shrink-0 rounded-full transition-colors",
+              settings.sound !== false ? "bg-primary" : "bg-secondary"
+            )}
+          >
+            <span
+              className={cn(
+                "absolute top-1 h-5 w-5 rounded-full bg-background transition-all",
+                settings.sound !== false ? "left-6" : "left-1"
+              )}
+            />
+          </button>
+        </div>
+
+        <div className="mt-6 border-t border-border/60 pt-5">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium text-foreground">Ses seviyesi</p>
+            <span className="font-mono-num text-xs text-muted-foreground">
+              {Math.round((settings.sfx ?? 0.7) * 100)}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            value={settings.sfx ?? 0.7}
+            onChange={(e) =>
+              updateSave((prev) => ({
+                ...prev,
+                settings: { ...prev.settings, sfx: Number(e.target.value) },
+              }))
+            }
+            className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-secondary accent-[hsl(var(--primary))]"
+          />
         </div>
       </section>
 

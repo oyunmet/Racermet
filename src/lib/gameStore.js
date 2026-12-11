@@ -35,6 +35,7 @@ export function defaultSave() {
       quality: "medium",
       music: 0.3,
       sfx: 0.7,
+      sound: true,
       shake: true,
       sensitivity: 1,
       steerMode: "touch",

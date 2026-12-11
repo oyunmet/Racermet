@@ -1,146 +1,172 @@
-// Basit sentez motoru sesi — dosya gerektirmez, WebAudio ile üretilir.
-export function createEngineAudio() {
-  let ctx = null;
-  let osc = null;
-  let sub = null;
-  let gain = null;
-  let filter = null;
-  let noiseSrc = null;
-  let noiseGain = null;
-  let muted = false;
-  let started = false;
+// Prosedürel motor sesi — harici ses dosyası gerektirmez (Web Audio).
 
-  function ensure() {
-    if (ctx) return true;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return false;
-    ctx = new AC();
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-    filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.value = 900;
-
-    gain = ctx.createGain();
-    gain.gain.value = 0;
-
-    osc = ctx.createOscillator();
-    osc.type = "sawtooth";
-    osc.frequency.value = 70;
-
-    sub = ctx.createOscillator();
-    sub.type = "square";
-    sub.frequency.value = 35;
-
-    const subGain = ctx.createGain();
-    subGain.gain.value = 0.35;
-
-    osc.connect(filter);
-    sub.connect(subGain);
-    subGain.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    sub.start();
-
-    // rüzgâr gürültüsü
-    const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
-    noiseSrc = ctx.createBufferSource();
-    noiseSrc.buffer = buffer;
-    noiseSrc.loop = true;
-    const nf = ctx.createBiquadFilter();
-    nf.type = "bandpass";
-    nf.frequency.value = 1100;
-    nf.Q.value = 0.6;
-    noiseGain = ctx.createGain();
-    noiseGain.gain.value = 0;
-    noiseSrc.connect(nf);
-    nf.connect(noiseGain);
-    noiseGain.connect(ctx.destination);
-    noiseSrc.start();
-
-    started = true;
-    return true;
+export default class RaceAudio {
+  constructor(settings = {}) {
+    this.settings = settings;
+    this.muted = settings.sound === false;
+    this.volume = typeof settings.sfx === "number" ? settings.sfx : 0.7;
+    this.ctx = null;
+    this.ready = false;
+    this.nodes = null;
   }
 
-  return {
-    start() {
-      if (!ensure()) return;
-      if (ctx.state === "suspended") ctx.resume();
-      gain.gain.linearRampToValueAtTime(0.06, ctx.currentTime + 0.4);
-    },
-    setSpeed(ratio, nitro) {
-      if (!started || muted) return;
-      const r = Math.max(0, Math.min(1.2, ratio));
-      const f = 62 + r * 190 + (nitro ? 60 : 0);
-      osc.frequency.setTargetAtTime(f, ctx.currentTime, 0.08);
-      sub.frequency.setTargetAtTime(f * 0.5, ctx.currentTime, 0.08);
-      filter.frequency.setTargetAtTime(620 + r * 2100, ctx.currentTime, 0.1);
-      noiseGain.gain.setTargetAtTime(0.012 + r * 0.05, ctx.currentTime, 0.15);
-      gain.gain.setTargetAtTime(muted ? 0 : 0.07, ctx.currentTime, 0.2);
-    },
-    hit(strength = 1) {
-      if (!started || muted) return;
-      const t = ctx.currentTime;
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = "square";
-      o.frequency.setValueAtTime(180 * strength, t);
-      o.frequency.exponentialRampToValueAtTime(40, t + 0.28);
-      g.gain.setValueAtTime(0.16 * strength, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
-      o.connect(g);
-      g.connect(ctx.destination);
-      o.start(t);
-      o.stop(t + 0.34);
-    },
-    jump() {
-      if (!started || muted) return;
-      const t = ctx.currentTime;
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = "sine";
-      o.frequency.setValueAtTime(320, t);
-      o.frequency.exponentialRampToValueAtTime(720, t + 0.22);
-      g.gain.setValueAtTime(0.09, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
-      o.connect(g);
-      g.connect(ctx.destination);
-      o.start(t);
-      o.stop(t + 0.28);
-    },
-    pickup() {
-      if (!started || muted) return;
-      const t = ctx.currentTime;
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = "triangle";
-      o.frequency.setValueAtTime(880, t);
-      o.frequency.setValueAtTime(1320, t + 0.06);
-      g.gain.setValueAtTime(0.07, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-      o.connect(g);
-      g.connect(ctx.destination);
-      o.start(t);
-      o.stop(t + 0.22);
-    },
-    setMuted(v) {
-      muted = v;
-      if (gain) gain.gain.setTargetAtTime(v ? 0 : 0.07, ctx.currentTime, 0.1);
-      if (noiseGain) noiseGain.gain.setTargetAtTime(v ? 0 : 0.03, ctx.currentTime, 0.1);
-    },
-    stop() {
+  _noiseBuffer(ctx) {
+    const len = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+
+  start() {
+    if (this.ctx) {
+      this.resume();
+      return;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const master = ctx.createGain();
+      master.gain.value = this.muted ? 0 : this.volume * 0.55;
+      master.connect(ctx.destination);
+
+      const engineGain = ctx.createGain();
+      engineGain.gain.value = 0;
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = "lowpass";
+      lowpass.frequency.value = 1200;
+      lowpass.Q.value = 5;
+
+      const osc1 = ctx.createOscillator();
+      osc1.type = "sawtooth";
+      osc1.frequency.value = 60;
+      const osc2 = ctx.createOscillator();
+      osc2.type = "square";
+      osc2.frequency.value = 30;
+      const sub = ctx.createGain();
+      sub.gain.value = 0.45;
+
+      osc1.connect(lowpass);
+      osc2.connect(sub);
+      sub.connect(lowpass);
+      lowpass.connect(engineGain);
+      engineGain.connect(master);
+      osc1.start();
+      osc2.start();
+
+      const noiseBuf = this._noiseBuffer(ctx);
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuf;
+      noise.loop = true;
+
+      const windFilter = ctx.createBiquadFilter();
+      windFilter.type = "lowpass";
+      windFilter.frequency.value = 760;
+      const windGain = ctx.createGain();
+      windGain.gain.value = 0;
+      noise.connect(windFilter);
+      windFilter.connect(windGain);
+      windGain.connect(master);
+
+      const tireFilter = ctx.createBiquadFilter();
+      tireFilter.type = "bandpass";
+      tireFilter.frequency.value = 2100;
+      tireFilter.Q.value = 2.4;
+      const tireGain = ctx.createGain();
+      tireGain.gain.value = 0;
+      noise.connect(tireFilter);
+      tireFilter.connect(tireGain);
+      tireGain.connect(master);
+      noise.start();
+
+      this.ctx = ctx;
+      this.master = master;
+      this.noiseBuf = noiseBuf;
+      this.nodes = { osc1, osc2, lowpass, engineGain, windGain, tireGain };
+      this.ready = true;
+      this.resume();
+    } catch {
+      this.ready = false;
+    }
+  }
+
+  resume() {
+    if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+  }
+
+  setMuted(muted) {
+    this.muted = muted;
+    if (this.master) {
+      this.master.gain.setTargetAtTime(muted ? 0 : this.volume * 0.55, this.ctx.currentTime, 0.05);
+    }
+  }
+
+  update(state) {
+    if (!this.ready || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const ratio = clamp(state.speed / Math.max(1, state.maxSpeed), 0, 1);
+    const freq = 44 + state.rpm * 150 + ratio * 95;
+
+    this.nodes.osc1.frequency.setTargetAtTime(freq, t, 0.06);
+    this.nodes.osc2.frequency.setTargetAtTime(freq * 0.5, t, 0.06);
+    this.nodes.lowpass.frequency.setTargetAtTime(
+      700 + ratio * 2400 + (state.nitro ? 900 : 0),
+      t,
+      0.1
+    );
+    this.nodes.engineGain.gain.setTargetAtTime(
+      0.055 + ratio * 0.085 + (state.throttle ? 0.05 : 0),
+      t,
+      0.12
+    );
+    this.nodes.windGain.gain.setTargetAtTime(ratio * 0.05, t, 0.2);
+    this.nodes.tireGain.gain.setTargetAtTime(
+      state.drifting || state.offTrack ? 0.085 : 0,
+      t,
+      0.08
+    );
+  }
+
+  _burst(freq, peak, duration, q = 1.1) {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = freq;
+    bp.Q.value = q;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(Math.min(0.6, peak), t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    src.connect(bp);
+    bp.connect(gain);
+    gain.connect(this.master);
+    src.start(t);
+    src.stop(t + duration + 0.05);
+  }
+
+  impact(strength = 0.5) {
+    this._burst(170, 0.14 + strength * 0.4, 0.34, 1.2);
+  }
+
+  land(force = 1) {
+    this._burst(110, 0.1 + Math.min(0.25, force * 0.03), 0.22, 0.9);
+  }
+
+  dispose() {
+    if (this.ctx) {
       try {
-        if (osc) osc.stop();
-        if (sub) sub.stop();
-        if (noiseSrc) noiseSrc.stop();
-        if (ctx) ctx.close();
+        this.ctx.close();
       } catch {
-        /* yok say */
+        /* zaten kapalı */
       }
-      ctx = null;
-      started = false;
-    },
-  };
+    }
+    this.ctx = null;
+    this.ready = false;
+  }
 }
