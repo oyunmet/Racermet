@@ -1,5 +1,6 @@
-import { Coins, Flag, RotateCcw, Star, Timer, Trophy } from "lucide-react";
+import { Coins, Flag, Medal, RotateCcw, Star, Timer, Trophy } from "lucide-react";
 import { formatGold, formatTime } from "@/game/catalog";
+import { MEDALS } from "@/game/season";
 import { cn } from "@/lib/utils";
 
 export default function ResultsOverlay({ result, track, car, onRestart, onMenu, onGarage, onCareer }) {
@@ -34,6 +35,32 @@ export default function ResultsOverlay({ result, track, car, onRestart, onMenu, 
             {result.position}. sıra · {result.total} araç
           </p>
         </div>
+
+        {(result.medal || result.points > 0) && (
+          <div className="flex items-center justify-between gap-3 border-b border-border/60 bg-secondary/30 px-5 py-3">
+            <div className="flex items-center gap-2">
+              <Medal
+                className="h-4 w-4"
+                style={{ color: result.medal ? MEDALS[result.medal].color : "#6b6f76" }}
+              />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">
+                {result.medal ? `${MEDALS[result.medal].label} madalya` : "madalya yok"}
+              </span>
+            </div>
+            <div className="flex items-center gap-3 text-[11px]">
+              {result.points > 0 && (
+                <span className="font-mono-num font-semibold text-[hsl(var(--gold))]">
+                  +{result.points} puan
+                </span>
+              )}
+              {result.standing && (
+                <span className="font-mono-num text-muted-foreground">
+                  {result.standing}/{result.standingOf}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-px bg-border/60">
           <div className="bg-card px-4 py-4">
@@ -84,7 +111,7 @@ export default function ResultsOverlay({ result, track, car, onRestart, onMenu, 
               onClick={podium ? onCareer : onGarage}
               className="h-11 rounded-full border border-border bg-secondary text-sm font-semibold text-foreground"
             >
-              {podium ? "Kariyer" : "Garaj"}
+              {podium ? "Şampiyona" : "Garaj"}
             </button>
             <button
               type="button"
@@ -95,7 +122,7 @@ export default function ResultsOverlay({ result, track, car, onRestart, onMenu, 
             </button>
           </div>
           <p className="pt-1 text-center text-[10px] uppercase tracking-[0.2em] text-muted-foreground/70">
-            {car.name} · sonuç kaydedildi
+            {car.name} · {result.rank ? `${result.rank.title} · ` : ""}sonuç kaydedildi
           </p>
         </div>
       </div>

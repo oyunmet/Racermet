@@ -538,6 +538,29 @@ export default class RaceEngine {
     ud.brakeMat.emissiveIntensity = inp.brake ? 3 : 0.65;
     if (ud.shadow) ud.shadow.material.opacity = p.airborne ? 0.35 : 0.9;
 
+    // Direksiyon simidi sürücünün elinde döner
+    if (ud.steering) {
+      const target = -this.steerAngle * 1.7;
+      ud.steering.rotation.z += (target - ud.steering.rotation.z) * Math.min(1, dt * 9);
+    }
+    // Sert frende diskler kızarır
+    if (ud.discMat) {
+      const glow = inp.brake ? 0.8 + Math.min(1, p.speed / this.maxSpeed) * 1.4 : 0;
+      ud.discMat.emissiveIntensity += (glow - ud.discMat.emissiveIntensity) * Math.min(1, dt * 7);
+    }
+    // Sisli etapta farlar daha güçlü yanar
+    if (ud.headMat) {
+      const base = this.trackDef.theme === "karadeniz" ? 3.6 : 2.2;
+      ud.headMat.emissiveIntensity = base;
+    }
+    // Nitro alevleri
+    if (ud.flames) {
+      for (const flame of ud.flames) {
+        flame.visible = this.nitroActive;
+        if (flame.visible) flame.scale.set(0.85 + Math.random() * 0.4, 0.85 + Math.random() * 0.5, 0.85 + Math.random() * 0.6);
+      }
+    }
+
     // VFX
     if (this.vfx) {
       const intensity = clamp(Math.abs(p.slip) * 1.8 + (p.speed / this.maxSpeed) * 0.4, 0.2, 1);
@@ -692,6 +715,8 @@ export default class RaceEngine {
         total: this.rivals.length + 1,
         time: Math.round(this.time * 1000),
         bestLap: Math.round(this.bestLap * 1000),
+        lapTime: Math.round((this.time - this.lapStart) * 1000),
+        delta: this.bestLap ? Math.round(((this.time - this.lapStart) - this.bestLap) * 1000) : null,
         drifting: this.drifting,
         offTrack: this.offTrack,
         airborne: p.airborne,
@@ -715,6 +740,7 @@ export default class RaceEngine {
         bestLap: Math.round(best * 1000),
         takedowns: this.takedowns,
         drift: Math.round(this.longestDrift * 1000),
+        health: this.health,
         laps: this.lapTimes.slice(),
       },
     });

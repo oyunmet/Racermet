@@ -17,9 +17,9 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Anadolu'nun beş bölgesinde, altı özgün otomobille mobil öncelikli 3D yarış. Kariyer, garaj, yükseltme ve pist rekorları.",
+          "Anadolu'nun beş bölgesinde, altı özgün otomobille 3D yarış. Anadolu Kupası şampiyonası, garaj, madalyalar ve pist rekorları.",
       },
-      { name: "theme-color", content: "#07090b" },
+      { name: "theme-color", content: "#0c0b09" },
     ],
     // No icon link: the platform adds the app's logo when serving.
     links: [

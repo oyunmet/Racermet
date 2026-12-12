@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { scatterVillage } from "./buildings";
+import { scatterPaddock, scatterVillage } from "./buildings";
+import { addTrackDetail } from "./trackDetail";
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -434,6 +435,8 @@ export function buildTrack(def, quality) {
 
   // GLB köy yerleşimi (Kenney CC0 evler ve ağaçlar) — yüklenince sahneye eklenir
   scatterVillage(group, samples, halfWidth, rng);
+  // Padok: çadırlar, takım kamyonları, motosiklet ve seyirci figürleri
+  scatterPaddock(group, samples, halfWidth, rng);
 
   // Başlangıç çizgisi
   const checker = checkerTexture();
@@ -452,6 +455,9 @@ export function buildTrack(def, quality) {
   }
 
   const ramps = (def.ramps || []).map((r) => buildRamp(r, samples, group));
+
+  // Yarış detay katmanı: kerb, lastik duvarı, pano, tribün, kule, görevli, tabela
+  addTrackDetail(group, { samples, halfWidth, theme, rng, quality: density });
 
   return { group, samples, count, total, halfWidth, ramps };
 }

@@ -31,6 +31,34 @@ export const TREE_MODELS = [
   "/models/buildings/tree-small.glb",
 ];
 
+// Kenney "Racing Kit" ve "City Kit" (CC0) — public/models/racing + city
+export const PROP_MODELS = {
+  tents: "/models/racing/decoration-tents.glb",
+  trackTents: "/models/racing/track-tents.glb",
+  forest: "/models/racing/decoration-forest.glb",
+  flag: "/models/characters/flag.glb",
+  trees: "/models/city/grass-trees.glb",
+  treesTall: "/models/city/grass-trees-tall.glb",
+  garage: "/models/city/building-garage.glb",
+  fountain: "/models/city/pavement-fountain.glb",
+  motorcycle: "/models/racing/vehicle-motorcycle.glb",
+  trucks: [
+    "/models/racing/vehicle-truck-red.glb",
+    "/models/racing/vehicle-truck-green.glb",
+    "/models/racing/vehicle-truck-purple.glb",
+    "/models/racing/vehicle-truck-yellow.glb",
+  ],
+  houses: [
+    "/models/city/building-small-a.glb",
+    "/models/city/building-small-b.glb",
+    "/models/city/building-small-c.glb",
+    "/models/city/building-small-d.glb",
+  ],
+};
+
+// Kenney "Platformer Kit" (CC0) — seyirci ve sürücü figürleri
+export const CHARACTER_MODEL = "/models/characters/character.glb";
+
 const cache = new Map();
 let loader = null;
 

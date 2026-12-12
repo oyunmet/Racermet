@@ -1,5 +1,11 @@
 import * as THREE from "three";
-import { BUILDING_MODELS, TREE_MODELS, loadGltf } from "./assets/modelLoader";
+import {
+  BUILDING_MODELS,
+  CHARACTER_MODEL,
+  PROP_MODELS,
+  TREE_MODELS,
+  loadGltf,
+} from "./assets/modelLoader";
 
 // Modeli kendi merkezine oturtup sıfır yükseklikte duran bir taşıyıcıya koyar.
 function instanceOf(model, scale) {
@@ -72,5 +78,92 @@ export async function scatterVillage(group, samples, halfWidth, rng) {
     holder.add(instanceOf(trees[index % trees.length], 0.85 + rng() * 0.5));
     group.add(holder);
     side *= -1;
+  }
+}
+
+// Padok bölgesi: takım çadırları, kamyonlar, motosiklet, seyirci ve orman
+// şeritleri. Modeller Kenney "Racing Kit" / "City Kit" (CC0).
+export async function scatterPaddock(group, samples, halfWidth, rng) {
+  const [tents, trucks, character, smallTrees, forest] = await Promise.all([
+    loadGltf(PROP_MODELS.tents),
+    Promise.all(PROP_MODELS.trucks.map(loadGltf)),
+    loadGltf(CHARACTER_MODEL),
+    loadGltf(PROP_MODELS.trees),
+    loadGltf(PROP_MODELS.forest),
+  ]);
+  const truckModels = trucks.filter(Boolean);
+  const count = samples.length;
+
+  // Takım çadırları — start düzlüğünün iki yanında
+  if (tents) {
+    [5, 11, 17].forEach((index, i) => {
+      const s = samples[index % count];
+      const side = i % 2 === 0 ? 1 : -1;
+      const holder = new THREE.Group();
+      holder.position.copy(s.pos).addScaledVector(s.right, (halfWidth + 17 + rng() * 4) * side);
+      holder.position.y = 0;
+      holder.rotation.y = rng() * Math.PI * 2;
+      holder.add(instanceOf(tents, 2.1 + rng() * 0.5));
+      group.add(holder);
+    });
+  }
+
+  // Takım kamyonları — padok sırası
+  if (truckModels.length) {
+    for (let i = 0; i < 4; i++) {
+      const s = samples[(26 + i * 5) % count];
+      const holder = new THREE.Group();
+      holder.position.copy(s.pos).addScaledVector(s.right, -(halfWidth + 22 + rng() * 3));
+      holder.position.y = 0;
+      const toRoad = s.right.clone();
+      holder.rotation.y = Math.atan2(toRoad.x, toRoad.z) + (rng() - 0.5) * 0.12;
+      holder.add(instanceOf(truckModels[i % truckModels.length], 1.5));
+      group.add(holder);
+    }
+  }
+
+  // Seyirci figürleri — tribün önünde kümeler
+  if (character) {
+    for (let i = 0; i < 18; i++) {
+      const s = samples[(14 + Math.floor(rng() * 10)) % count];
+      const holder = new THREE.Group();
+      holder.position
+        .copy(s.pos)
+        .addScaledVector(s.right, halfWidth + 7.5 + rng() * 4)
+        .addScaledVector(s.tangent, (rng() - 0.5) * 12);
+      holder.position.y = 0;
+      holder.rotation.y = rng() * Math.PI * 2;
+      holder.add(instanceOf(character, 0.85 + rng() * 0.2));
+      group.add(holder);
+    }
+  }
+
+  // Yol kenarı ağaç şeridi
+  if (smallTrees) {
+    let side = 1;
+    for (let i = 30; i < count; i += 42) {
+      const s = samples[i];
+      const holder = new THREE.Group();
+      holder.position.copy(s.pos).addScaledVector(s.right, (halfWidth + 6 + rng() * 4) * side);
+      holder.position.y = 0;
+      holder.rotation.y = rng() * Math.PI * 2;
+      holder.add(instanceOf(smallTrees, 1.4 + rng() * 0.8));
+      group.add(holder);
+      side *= -1;
+    }
+  }
+
+  // Orman kümeleri — uzak çevre dokusu
+  if (forest) {
+    for (let i = 0; i < 5; i++) {
+      const s = samples[Math.floor(rng() * count)];
+      const side = rng() > 0.5 ? 1 : -1;
+      const holder = new THREE.Group();
+      holder.position.copy(s.pos).addScaledVector(s.right, (halfWidth + 26 + rng() * 18) * side);
+      holder.position.y = 0;
+      holder.rotation.y = rng() * Math.PI * 2;
+      holder.add(instanceOf(forest, 1.6 + rng() * 0.7));
+      group.add(holder);
+    }
   }
 }

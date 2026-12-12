@@ -1,12 +1,13 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { Coins, Home, Settings as SettingsIcon, Trophy, Wrench } from "lucide-react";
+import RankChip from "@/components/game/RankChip";
 import { formatGold } from "@/game/catalog";
 import { useSave } from "@/lib/gameStore";
 import { cn } from "@/lib/utils";
 
 const NAV = [
   { to: "/", label: "Ana Menü", icon: Home },
-  { to: "/kariyer", label: "Kariyer", icon: Trophy },
+  { to: "/kariyer", label: "Şampiyona", icon: Trophy },
   { to: "/garaj", label: "Garaj", icon: Wrench },
   { to: "/ayarlar", label: "Ayarlar", icon: SettingsIcon },
 ];
@@ -49,11 +50,16 @@ export default function Layout({ children }) {
             })}
           </nav>
 
-          <div className="ml-auto flex items-center gap-2 rounded-full border border-border/80 bg-card/80 px-3 py-1.5">
-            <Coins className="h-4 w-4 text-[hsl(var(--gold))]" />
-            <span className="font-mono-num text-sm font-semibold text-foreground">
-              {save ? formatGold(save.gold) : "—"}
-            </span>
+          <div className="ml-auto flex items-center gap-2">
+            <div className="hidden sm:block">
+              <RankChip xp={save?.xp || 0} compact />
+            </div>
+            <div className="flex items-center gap-2 rounded-full border border-border/80 bg-card/80 px-3 py-1.5">
+              <Coins className="h-4 w-4 text-[hsl(var(--gold))]" />
+              <span className="font-mono-num text-sm font-semibold text-foreground">
+                {save ? formatGold(save.gold) : "—"}
+              </span>
+            </div>
           </div>
         </div>
       </header>

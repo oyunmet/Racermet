@@ -6,44 +6,45 @@
 
 @layer base {
   :root {
-    --background: 210 20% 4%;
-    --foreground: 200 18% 95%;
-    --card: 210 16% 7%;
-    --card-foreground: 200 18% 95%;
-    --popover: 210 16% 8%;
-    --popover-foreground: 200 18% 95%;
-    --primary: 168 76% 46%;
-    --primary-foreground: 200 40% 5%;
-    --secondary: 210 12% 13%;
-    --secondary-foreground: 200 18% 95%;
-    --muted: 210 12% 12%;
-    --muted-foreground: 205 10% 60%;
-    --accent: 168 55% 16%;
-    --accent-foreground: 168 80% 86%;
-    --destructive: 0 72% 52%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 205 14% 17%;
-    --input: 205 14% 17%;
-    --ring: 168 76% 46%;
+    --background: 36 10% 5%;
+    --foreground: 42 28% 94%;
+    --card: 36 9% 8%;
+    --card-foreground: 42 28% 94%;
+    --popover: 36 9% 9%;
+    --popover-foreground: 42 28% 94%;
+    --primary: 42 58% 61%;
+    --primary-foreground: 36 24% 6%;
+    --secondary: 38 7% 13%;
+    --secondary-foreground: 42 24% 92%;
+    --muted: 38 7% 12%;
+    --muted-foreground: 40 9% 62%;
+    --accent: 40 16% 17%;
+    --accent-foreground: 42 52% 86%;
+    --destructive: 4 62% 48%;
+    --destructive-foreground: 40 30% 96%;
+    --border: 38 9% 18%;
+    --input: 38 9% 18%;
+    --ring: 42 58% 61%;
     --radius: 0.75rem;
-    --gold: 42 92% 58%;
-    --chart-1: 168 76% 46%;
-    --chart-2: 42 92% 58%;
-    --chart-3: 197 60% 45%;
-    --chart-4: 280 55% 60%;
-    --chart-5: 12 76% 58%;
+    --gold: 42 64% 63%;
+    --cream: 42 36% 90%;
+    --chart-1: 42 58% 61%;
+    --chart-2: 40 30% 84%;
+    --chart-3: 28 34% 46%;
+    --chart-4: 200 12% 52%;
+    --chart-5: 8 48% 52%;
     --font-heading: "Inter", ui-sans-serif, system-ui, sans-serif;
     --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
     --font-display: "Bebas Neue", "Inter", Impact, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    --sidebar-background: 210 16% 7%;
-    --sidebar-foreground: 200 18% 95%;
-    --sidebar-primary: 168 76% 46%;
-    --sidebar-primary-foreground: 200 40% 5%;
-    --sidebar-accent: 210 12% 13%;
-    --sidebar-accent-foreground: 200 18% 95%;
-    --sidebar-border: 205 14% 17%;
-    --sidebar-ring: 168 76% 46%;
+    --sidebar-background: 36 9% 8%;
+    --sidebar-foreground: 42 28% 94%;
+    --sidebar-primary: 42 58% 61%;
+    --sidebar-primary-foreground: 36 24% 6%;
+    --sidebar-accent: 38 7% 13%;
+    --sidebar-accent-foreground: 42 24% 92%;
+    --sidebar-border: 38 9% 18%;
+    --sidebar-ring: 42 58% 61%;
   }
 }
 
@@ -62,7 +63,7 @@
   }
 
   ::selection {
-    background: hsl(var(--primary) / 0.28);
+    background: hsl(var(--primary) / 0.26);
     color: hsl(var(--foreground));
   }
 
@@ -78,30 +79,56 @@
     border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: hsl(205 14% 26%);
+    background: hsl(38 10% 26%);
   }
 }
 
 @layer utilities {
   .font-display {
     font-family: var(--font-display);
-    letter-spacing: 0.02em;
+    letter-spacing: 0.03em;
   }
   .font-mono-num {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
   .text-glow {
-    text-shadow: 0 0 40px hsl(var(--primary) / 0.35);
+    text-shadow: 0 0 60px hsl(var(--primary) / 0.28);
+  }
+  .text-gold {
+    color: hsl(var(--gold));
   }
   .surface {
     @apply border border-border/70 bg-card/70 backdrop-blur-xl;
+  }
+  .panel {
+    @apply rounded-3xl border border-border/70 bg-card/60;
+  }
+  .hairline {
+    background: linear-gradient(
+      to right,
+      transparent,
+      hsl(var(--primary) / 0.45),
+      transparent
+    );
   }
   .grid-lines {
     background-image:
       linear-gradient(to right, hsl(var(--border) / 0.5) 1px, transparent 1px),
       linear-gradient(to bottom, hsl(var(--border) / 0.5) 1px, transparent 1px);
     background-size: 64px 64px;
+  }
+  .gold-sheen {
+    background: linear-gradient(
+      100deg,
+      hsl(var(--cream)) 0%,
+      hsl(var(--gold)) 42%,
+      hsl(38 30% 78%) 58%,
+      hsl(var(--cream)) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
@@ -114,7 +141,7 @@
     background: repeating-linear-gradient(
       90deg,
       hsl(var(--primary) / 0) 0px,
-      hsl(var(--primary) / 0.55) 1px,
+      hsl(var(--primary) / 0.4) 1px,
       hsl(var(--primary) / 0) 3px,
       hsl(var(--primary) / 0) 26px
     );

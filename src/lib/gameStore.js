@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import { getSeasonEvent, playerStanding, seasonFinished, xpForRace } from "@/game/season";
+import { addMetrics, dailyObjectives, normalizeDaily } from "@/game/objectives";
 
 export const SAVE_KEY = "tulpar.save.v1";
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export const UPGRADE_KEYS = ["engine", "nitro", "tires", "brakes"];
 export const UPGRADE_LABELS = {
@@ -31,6 +33,10 @@ export function defaultSave() {
     upgrades: { tulpar: blankUpgrades() },
     best: {},
     career: { done: [], stars: {} },
+    xp: 0,
+    driverName: "SEN",
+    season: { results: {}, champion: false },
+    daily: { key: "", progress: {}, claimed: [] },
     settings: {
       quality: "medium",
       music: 0.3,
@@ -58,6 +64,13 @@ export function migrate(raw) {
   };
   save.stats = { ...base.stats, ...(raw.stats || {}) };
   save.best = { ...(raw.best || {}) };
+  save.season = {
+    results: { ...(raw?.season?.results || {}) },
+    champion: Boolean(raw?.season?.champion),
+  };
+  save.daily = normalizeDaily(raw?.daily);
+  save.xp = Math.max(0, Math.round(Number(raw.xp) || 0));
+  save.driverName = raw.driverName || base.driverName;
   save.paints = { ...(raw.paints || {}) };
   save.finish = { ...(raw.finish || {}) };
   save.upgrades = { ...(raw.upgrades || {}) };
@@ -174,21 +187,47 @@ export function recordRace(save, result) {
     takedowns = 0,
     drift = 0,
     eventId = null,
+    clean = false,
+    laps = 0,
   } = result;
 
   const best = { ...save.best };
-  if (bestLapMs && (!best[trackId] || bestLapMs < best[trackId])) best[trackId] = bestLapMs;
+  const previousBest = best[trackId];
+  const improved = Boolean(bestLapMs && (!previousBest || bestLapMs < previousBest));
+  if (improved) best[trackId] = bestLapMs;
 
   const done = new Set(save.career.done);
   const starMap = { ...save.career.stars };
   if (eventId && position <= 3) done.add(eventId);
   if (eventId) starMap[eventId] = Math.max(starMap[eventId] || 0, stars);
 
-  return {
+  const isSeasonEvent = Boolean(eventId && getSeasonEvent(eventId));
+  const seasonResults = { ...(save.season?.results || {}) };
+  if (isSeasonEvent) {
+    const prev = seasonResults[eventId];
+    seasonResults[eventId] = prev ? Math.min(prev, position) : position;
+  }
+
+  const daily = addMetrics(save.daily, {
+    races: 1,
+    wins: position === 1 ? 1 : 0,
+    podiums: position <= 3 ? 1 : 0,
+    drift: Math.round(drift || 0),
+    takedowns: takedowns || 0,
+    clean: clean ? 1 : 0,
+    records: improved ? 1 : 0,
+    seasonRaces: isSeasonEvent ? 1 : 0,
+    laps: Math.round(laps || 0),
+  });
+
+  const next = {
     ...save,
     gold: save.gold + Math.max(0, Math.round(gold)),
     best,
     career: { done: Array.from(done), stars: starMap },
+    season: { ...(save.season || {}), results: seasonResults },
+    daily,
+    xp: (save.xp || 0) + xpForRace({ position, drift, takedowns }),
     stats: {
       races: save.stats.races + 1,
       wins: save.stats.wins + (position === 1 ? 1 : 0),
@@ -196,5 +235,25 @@ export function recordRace(save, result) {
       takedowns: save.stats.takedowns + (takedowns || 0),
     },
     meta: { lastPosition: position, lastTotal: total, lastTime: timeMs },
+  };
+
+  // Sezon tamamlandıysa ve oyuncu lider ise şampiyonluk ödülü bir kez verilir.
+  if (!next.season.champion && seasonFinished(next) && playerStanding(next).index === 0) {
+    next.season = { ...next.season, champion: true };
+    next.gold += 8000;
+  }
+
+  return next;
+}
+
+// Günlük görev ödülünü alır; tamamlanmamış veya alınmışsa kayıt değişmez.
+export function claimObjective(save, objectiveId) {
+  const daily = normalizeDaily(save.daily);
+  const objective = dailyObjectives(daily).find((o) => o.id === objectiveId);
+  if (!objective || !objective.done || objective.claimed) return save;
+  return {
+    ...save,
+    gold: save.gold + objective.reward,
+    daily: { ...daily, claimed: [...daily.claimed, objective.id] },
   };
 }

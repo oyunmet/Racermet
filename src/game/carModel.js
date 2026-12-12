@@ -43,6 +43,32 @@ function treadBump() {
   return tex;
 }
 
+// Kapı numarası için yuvarlak yarış dekalı.
+function numberDecal(text) {
+  if (typeof document === "undefined") return null;
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = "#efe7d6";
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, size * 0.46, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#d3ab5e";
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.fillStyle = "#17181a";
+  ctx.font = "700 62px Inter, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, size / 2, size / 2 + 4);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // Her araç tipi için yan profil (x: uzunluk ekseni, y: yükseklik).
 const SHAPES = {
   sedan: {
@@ -418,7 +444,13 @@ export function buildCar({ type = "sedan", paint = "#1fd3b5", metal = true, deta
     metalness: 1,
     roughness: 0.25,
   });
-  const discMat = new THREE.MeshStandardMaterial({ color: "#4b5158", metalness: 0.9, roughness: 0.45 });
+  const discMat = new THREE.MeshStandardMaterial({
+    color: "#4b5158",
+    metalness: 0.9,
+    roughness: 0.45,
+    emissive: new THREE.Color("#ff3d1f"),
+    emissiveIntensity: 0,
+  });
   const seg = detail === "low" ? 12 : 20;
 
   const tireGeo = new THREE.CylinderGeometry(w.r, w.r, 0.27, seg, 1);
@@ -471,6 +503,121 @@ export function buildCar({ type = "sedan", paint = "#1fd3b5", metal = true, deta
     if (item.front) frontPivots.push(pivot);
   }
 
+  // --- Kokpit, sürücü ve yarış detayları (yüksek detay) ---------------------
+  let steering = null;
+  const flames = [];
+  if (detail !== "low") {
+    const seatMat = new THREE.MeshStandardMaterial({ color: "#1b1c1f", roughness: 0.88 });
+    const beltMat = new THREE.MeshStandardMaterial({ color: "#b8332a", roughness: 0.7 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: "#2a2622", roughness: 0.85 });
+
+    for (const sx of [-0.34, 0.34]) {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.5), seatMat);
+      base.position.set(sx, 0.76, -0.1);
+      bodyGroup.add(base);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.12), seatMat);
+      back.position.set(sx, 0.98, -0.4);
+      back.rotation.x = -0.18;
+      bodyGroup.add(back);
+      const bolster = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.4, 0.14), seatMat);
+      bolster.position.set(sx + (sx > 0 ? 0.2 : -0.2), 0.98, -0.38);
+      bodyGroup.add(bolster);
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.34, 0.02), beltMat);
+      belt.position.set(sx, 0.98, -0.33);
+      belt.rotation.x = -0.18;
+      bodyGroup.add(belt);
+    }
+
+    // Sürücü: gövde + kask
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.24, 4, 8), skinMat);
+    torso.position.set(-0.34, 0.98, -0.26);
+    torso.rotation.x = -0.12;
+    bodyGroup.add(torso);
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), paintMat);
+    helmet.position.set(-0.34, 1.2, -0.28);
+    bodyGroup.add(helmet);
+    const visor = new THREE.Mesh(new THREE.SphereGeometry(0.148, 14, 10, 0, Math.PI), glassMat);
+    visor.position.copy(helmet.position);
+    visor.rotation.y = -Math.PI / 2;
+    bodyGroup.add(visor);
+
+    // Direksiyon (simit + kolon)
+    steering = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.026, 8, 18), trimMat);
+    steering.position.set(-0.34, 0.97, 0.32);
+    steering.rotation.x = -1.05;
+    bodyGroup.add(steering);
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.24, 6), trimMat);
+    column.position.set(-0.34, 0.93, 0.42);
+    column.rotation.x = Math.PI / 2 - 0.25;
+    bodyGroup.add(column);
+
+    // Gösterge paneli ve orta konsol
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(spec.width * 0.8, 0.16, 0.26), trimMat);
+    dash.position.set(0, 0.9, 0.62);
+    bodyGroup.add(dash);
+    const cluster = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.26, 0.09),
+      new THREE.MeshStandardMaterial({
+        color: "#0d1116",
+        emissive: new THREE.Color("#d3ab5e"),
+        emissiveIntensity: 0.85,
+        roughness: 0.4,
+      })
+    );
+    cluster.position.set(-0.34, 0.92, 0.5);
+    cluster.rotation.x = -1.05;
+    bodyGroup.add(cluster);
+
+    // Yarış tipi araçlarda roll cage
+    if (type === "hyper" || type === "gt" || type === "muscle") {
+      const cageMat = new THREE.MeshStandardMaterial({ color: "#c9c4b6", roughness: 0.4, metalness: 0.7 });
+      const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.024, 6, 12, Math.PI), cageMat);
+      hoop.position.set(0, 0.86, -0.42);
+      hoop.rotation.y = Math.PI / 2;
+      bodyGroup.add(hoop);
+      for (const sx of [-1, 1]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 1.1), cageMat);
+        bar.position.set(sx * 0.34, 1.12, 0.02);
+        bar.rotation.x = 0.06;
+        bodyGroup.add(bar);
+      }
+    }
+
+    // Kapı numarası (yuvarlak zemin + numara)
+    const numberTex = numberDecal("01");
+    if (numberTex) {
+      const decalMat = new THREE.MeshStandardMaterial({
+        map: numberTex,
+        transparent: true,
+        roughness: 0.5,
+      });
+      for (const sx of [-1, 1]) {
+        const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), decalMat);
+        decal.position.set(sx * (spec.width / 2 + 0.012), 0.82, -0.12);
+        decal.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+        bodyGroup.add(decal);
+      }
+    }
+
+    // Egzoz alevleri (nitro) — motor çalışırken gizli
+    const flameMat = new THREE.MeshBasicMaterial({
+      color: "#ffb347",
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    for (const ex of exhausts) {
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.5, 8), flameMat);
+      flame.position.copy(ex.position);
+      flame.position.z -= 0.3;
+      flame.rotation.x = -Math.PI / 2;
+      flame.visible = false;
+      bodyGroup.add(flame);
+      flames.push(flame);
+    }
+  }
+
   const shadowTex = contactShadow();
   let shadow = null;
   if (shadowTex) {
@@ -497,6 +644,10 @@ export function buildCar({ type = "sedan", paint = "#1fd3b5", metal = true, deta
     glassMat,
     shadow,
     radius: w.r,
+    steering,
+    discMat,
+    flames,
+    headMat,
   };
 
   return group;

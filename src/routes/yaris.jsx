@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import RaceGame from "@/components/RaceGame";
 import { getTrack } from "@/game/catalog";
-import { CAREER_EVENTS } from "@/game/career";
+import { getSeasonEvent } from "@/game/season";
 
 export const Route = createFileRoute("/yaris")({
   validateSearch: (search) => ({
@@ -23,18 +23,20 @@ export const Route = createFileRoute("/yaris")({
 function RacePage() {
   const { track, car, laps, mode, event } = Route.useSearch();
   const trackDef = getTrack(track || "bogaz");
-  const careerEvent = CAREER_EVENTS.find((e) => e.id === event);
+  const seasonEvent = getSeasonEvent(event);
+  const timeTrial = mode === "time";
 
   return (
     <RaceGame
-      key={`${trackDef.id}-${event || "quick"}`}
+      key={`${trackDef.id}-${event || mode || "quick"}`}
       trackId={trackDef.id}
       carId={car}
-      laps={laps || careerEvent?.laps || trackDef.laps}
+      laps={laps || seasonEvent?.laps || trackDef.laps}
       mode={mode || "quick"}
-      eventId={event || null}
-      reward={careerEvent?.reward || 800}
-      opponents={careerEvent?.opponents ?? 5}
+      eventId={seasonEvent?.id || null}
+      reward={seasonEvent?.reward || (timeTrial ? 350 : 800)}
+      opponents={timeTrial ? 0 : seasonEvent?.opponents ?? 5}
+      difficulty={seasonEvent?.difficulty}
     />
   );
 }

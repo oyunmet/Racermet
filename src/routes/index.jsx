@@ -1,8 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Flag, Gauge, MapPin, Timer, Trophy, Wrench } from "lucide-react";
+import { ArrowRight, Flag, Gauge, MapPin, Target, Timer, Trophy, Wrench } from "lucide-react";
 import Layout from "@/components/Layout";
 import { Image } from "@/components/ui/image";
+import MedalBoard from "@/components/game/MedalBoard";
+import ObjectiveList from "@/components/game/ObjectiveList";
+import RankChip from "@/components/game/RankChip";
+import SeasonStrip from "@/components/game/SeasonStrip";
 import { CARS, TRACKS, formatGold, formatTime, getCar, getPaint, getTheme } from "@/game/catalog";
+import { MEDALS, medalFor } from "@/game/season";
 import { useSave } from "@/lib/gameStore";
 
 const HERO_IMAGE =
@@ -42,7 +47,7 @@ function StatBar({ label, value }) {
 }
 
 function HomePage() {
-  const [save] = useSave();
+  const [save, updateSave] = useSave();
   const activeCar = getCar(save?.activeCar || "tulpar");
   const paint = getPaint(getPaintId(save, activeCar.id));
   const ownedCount = save?.cars?.length || 1;
@@ -57,8 +62,8 @@ function HomePage() {
           className="absolute inset-0 h-full w-full"
           fittingType="fill"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-background/30" />
-        <div className="absolute inset-0 bg-gradient-to-r from-background/95 via-background/50 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/10" />
+        <div className="absolute inset-0 bg-gradient-to-r from-background/95 via-background/45 to-transparent" />
         <div className="grid-lines absolute inset-0 opacity-[0.07]" />
 
         <div className="relative px-6 py-14 sm:px-10 sm:py-20 lg:py-24">
@@ -91,7 +96,7 @@ function HomePage() {
               className="inline-flex h-12 items-center gap-2 rounded-full border border-border bg-card/60 px-6 text-sm font-semibold text-foreground backdrop-blur transition-colors hover:border-primary/50 hover:text-primary"
             >
               <Trophy className="h-4 w-4" />
-              Kariyer
+              Şampiyona
             </Link>
             <Link
               to="/garaj"
@@ -116,6 +121,46 @@ function HomePage() {
               </div>
             ))}
           </dl>
+
+          <div className="relative mt-5">
+            <RankChip xp={save?.xp || 0} />
+          </div>
+        </div>
+      </section>
+
+      {/* SEZON / ŞAMPİYONA */}
+      <SeasonStrip save={save} carId={activeCar.id} />
+
+      {/* GÜNLÜK GÖREVLER + MADALYALAR */}
+      <section className="mt-6 grid gap-6 lg:grid-cols-2">
+        <div className="rounded-3xl border border-border/70 bg-card/50 p-5 sm:p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-display text-2xl leading-none text-foreground">
+              <Target className="h-4 w-4 text-muted-foreground" />
+              GÜNÜN GÖREVLERİ
+            </h2>
+            <span className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+              her gün yenilenir
+            </span>
+          </div>
+          <div className="mt-4">
+            <ObjectiveList save={save} updateSave={updateSave} carId={activeCar.id} />
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-border/70 bg-card/50 p-5 sm:p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-display text-2xl leading-none text-foreground">
+              <Timer className="h-4 w-4 text-muted-foreground" />
+              PİST MADALYALARI
+            </h2>
+            <span className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+              zaman denemesi
+            </span>
+          </div>
+          <div className="mt-4">
+            <MedalBoard save={save} carId={activeCar.id} />
+          </div>
         </div>
       </section>
 
@@ -254,7 +299,15 @@ function HomePage() {
                     <span className="rounded-full bg-black/40 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-white/85">
                       {"★".repeat(track.difficulty)}
                     </span>
-                    <span className="ml-auto font-mono-num text-[11px] text-white/80">
+                    <span className="ml-auto flex items-center gap-1.5 font-mono-num text-[11px] text-white/80">
+                      {medalFor(track.id, save?.best?.[track.id]) && (
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{
+                            background: MEDALS[medalFor(track.id, save?.best?.[track.id])].color,
+                          }}
+                        />
+                      )}
                       {save?.best?.[track.id] ? formatTime(save.best[track.id]) : "yeni"}
                     </span>
                   </div>

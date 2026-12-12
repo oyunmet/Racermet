@@ -5,11 +5,12 @@ import RaceEngine from "@/game/RaceEngine";
 import { formatTime, getCar, getPaint, getTrack } from "@/game/catalog";
 import { carPaintId, carUpgrades, recordRace, useSave } from "@/lib/gameStore";
 import { positionReward, positionStars } from "@/game/career";
+import { POINTS, medalFor, playerStanding, rankFromXp } from "@/game/season";
 import RaceHud from "@/components/game/RaceHud";
 import ResultsOverlay from "@/components/game/ResultsOverlay";
 import WreckOverlay from "@/components/game/WreckOverlay";
 
-export default function RaceGame({ trackId, carId, laps, mode, eventId, reward = 0, opponents }) {
+export default function RaceGame({ trackId, carId, laps, mode, eventId, reward = 0, opponents, difficulty }) {
   const containerRef = useRef(null);
   const engineRef = useRef(null);
   const savedRef = useRef(false);
@@ -40,6 +41,7 @@ export default function RaceGame({ trackId, carId, laps, mode, eventId, reward =
         car,
         laps: laps || track.laps,
         opponents: opponents ?? 5,
+        difficulty: difficulty || track.difficulty,
         settings: save.settings,
         upgrades: carUpgrades(save, car.id),
         onEvent: (event) => {
@@ -52,6 +54,7 @@ export default function RaceGame({ trackId, carId, laps, mode, eventId, reward =
       engine.setPaint(paint.hex, paint.metal);
       engine.init();
       engineRef.current = engine;
+      if (typeof window !== "undefined") window.__raceEngine = engine;
       setReady(true);
     } catch (err) {
       setError(err?.message || "Sahne başlatılamadı");
@@ -61,6 +64,7 @@ export default function RaceGame({ trackId, carId, laps, mode, eventId, reward =
     return () => {
       setReady(false);
       engineRef.current = null;
+      if (typeof window !== "undefined") window.__raceEngine = null;
       engine.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,8 +88,12 @@ export default function RaceGame({ trackId, carId, laps, mode, eventId, reward =
       savedRef.current = true;
       const stars = positionStars(data.position);
       const gold = positionReward(reward || 800, data.position);
-      updateSave((prev) =>
-        recordRace(prev, {
+      const medal = medalFor(track.id, data.bestLap);
+      const points = eventId ? POINTS[data.position - 1] || 0 : 0;
+
+      let projected = null;
+      if (save) {
+        projected = recordRace(save, {
           trackId: track.id,
           position: data.position,
           total: data.total,
@@ -96,11 +104,25 @@ export default function RaceGame({ trackId, carId, laps, mode, eventId, reward =
           takedowns: data.takedowns,
           drift: data.drift,
           eventId: eventId || null,
-        })
-      );
-      setResult({ ...data, gold, stars });
+          clean: (data.health ?? 100) >= 99,
+          laps: data.laps?.length || 0,
+        });
+        updateSave(() => projected);
+      }
+
+      const standing = projected ? playerStanding(projected) : null;
+      setResult({
+        ...data,
+        gold,
+        stars,
+        medal,
+        points,
+        standing: standing ? standing.index + 1 : null,
+        standingOf: standing ? standing.of : null,
+        rank: projected ? rankFromXp(projected.xp) : null,
+      });
     },
-    [eventId, reward, track.id, updateSave]
+    [eventId, reward, track.id, updateSave, save]
   );
 
   useEffect(() => {
@@ -136,6 +158,7 @@ export default function RaceGame({ trackId, carId, laps, mode, eventId, reward =
       bestLap: Math.round((engineRef.current?.bestLap || 0) * 1000),
       takedowns: engineRef.current?.takedowns || 0,
       drift: Math.round((engineRef.current?.longestDrift || 0) * 1000),
+      health: hud?.health ?? 100,
     });
   };
 
