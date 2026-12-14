@@ -7,6 +7,7 @@ import Vfx from "./vfx";
 import RaceAudio from "./audio";
 import AdaptiveRes from "./perf";
 import { upgradeCarBody } from "./assets/modelLoader";
+import { createScenery } from "./scenery";
 
 const QUALITY = {
   low: { pixelRatio: 1, shadowSize: 1024, props: 0.5, antialias: false, shadowRadius: 1, vfx: 140 },
@@ -128,6 +129,14 @@ export default class RaceEngine {
     this.total = this.track.total;
     this.halfWidth = this.track.halfWidth;
     this.ramps = this.track.ramps;
+
+    // Yol kenarı yaşam katmanı: köy evleri, ağaçlar, seyirciler, park hâlindeki araçlar.
+    this.scenery = createScenery({
+      scene: this.scene,
+      samples: this.samples,
+      halfWidth: this.halfWidth,
+      quality: q,
+    });
 
     // Oyuncu
     const up = this.upgrades || {};
@@ -763,6 +772,7 @@ export default class RaceEngine {
     this._updateCamera(dt);
 
     if (this.vfx) this.vfx.update(dt);
+    if (this.scenery) this.scenery.update(dt, this.time);
     if (this.audio) {
       this.audio.update({
         speed: this.player.speed,
@@ -802,6 +812,7 @@ export default class RaceEngine {
     this._cleanup = [];
 
     if (this.vfx) this.vfx.dispose();
+    if (this.scenery) this.scenery.dispose();
     if (this.audio) this.audio.dispose();
     if (this.env) this.env.dispose();
 
