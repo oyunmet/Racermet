@@ -1,0 +1,280 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { CAR_MODELS } from "./config";
+import { glowTexture } from "./utils";
+
+const SKIP_PAINT = /wheel|tyre|tire|glass|window|lamp|light|chrome|seat|interior|mirror|plate|shadow|brake|disc|badge|grill|screen/i;
+
+export default class AssetManager {
+  constructor() {
+    this.loader = new GLTFLoader();
+    this.loader.setMeshoptDecoder(MeshoptDecoder);
+    this.cache = new Map();
+  }
+
+  load(url) {
+    if (!this.cache.has(url)) {
+      const promise = new Promise((resolve, reject) => {
+        this.loader.load(
+          url,
+          resolve,
+          undefined,
+          (error) => {
+            console.warn(`[APEX] Model yüklenemedi: ${url}`, error?.message || error);
+            reject(error);
+          }
+        );
+      });
+      this.cache.set(url, promise);
+    }
+    return this.cache.get(url);
+  }
+
+  async loadCarModel(id, paint) {
+    const cfg = CAR_MODELS.find((c) => c.id === id) || CAR_MODELS[0];
+    try {
+      const gltf = await this.load(cfg.url);
+      const built = this.prepareCar(gltf.scene, cfg, paint);
+      built.modelId = cfg.id;
+      return built;
+    } catch {
+      const fallback = this.createFallbackCar(paint);
+      fallback.modelId = "fallback";
+      return fallback;
+    }
+  }
+
+  prepareCar(scene, cfg, paint) {
+    const root = new THREE.Group();
+    const inner = scene.clone(true);
+    inner.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = false;
+        if (Array.isArray(o.material)) o.material = o.material.map((m) => m.clone());
+        else if (o.material) o.material = o.material.clone();
+      }
+    });
+    inner.rotation.y = cfg.rotationY ?? 0;
+    root.add(inner);
+    root.updateMatrixWorld(true);
+
+    let box = new THREE.Box3().setFromObject(root);
+    let size = box.getSize(new THREE.Vector3());
+    if (size.x > size.z * 1.05) {
+      inner.rotation.y += Math.PI / 2;
+      root.updateMatrixWorld(true);
+      box.setFromObject(root);
+      size = box.getSize(new THREE.Vector3());
+    }
+    const scale = (4.4 / Math.max(size.x, size.z)) * (cfg.scale || 1);
+    root.scale.setScalar(scale);
+    root.updateMatrixWorld(true);
+    box.setFromObject(root);
+    const center = box.getCenter(new THREE.Vector3());
+    root.position.set(-center.x, -box.min.y, -center.z);
+    root.updateMatrixWorld(true);
+
+    this.paintCar(root, paint);
+
+    const wheels = [];
+    const q = new THREE.Quaternion();
+    const inv = new THREE.Quaternion();
+    const worldPos = new THREE.Vector3();
+    root.traverse((o) => {
+      if (!o.isMesh || !/wheel/i.test(o.name || "")) return;
+      o.getWorldQuaternion(q);
+      inv.copy(q).invert();
+      const axle = new THREE.Vector3(1, 0, 0).applyQuaternion(inv).normalize();
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(inv).normalize();
+      o.getWorldPosition(worldPos);
+      const isFront = /front/i.test(o.name) ? true : /rear|back/i.test(o.name) ? false : worldPos.z > 0;
+      wheels.push({
+        mesh: o,
+        base: o.quaternion.clone(),
+        axle,
+        up,
+        front: isFront,
+      });
+    });
+
+    const group = new THREE.Group();
+    group.add(root);
+    const lights = this.addCarLights(group);
+    group.userData.wheels = wheels;
+    group.userData.lights = lights;
+    group.userData.inner = root;
+    return group;
+  }
+
+  paintCar(root, hex) {
+    const targets = [];
+    let biggest = null;
+    let biggestVerts = -1;
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const verts = o.geometry?.attributes?.position?.count || 0;
+      mats.forEach((mat) => {
+        if (!mat) return;
+        const label = `${o.name} ${mat.name || ""}`;
+        if (SKIP_PAINT.test(label)) return;
+        if (verts > biggestVerts) {
+          biggestVerts = verts;
+          biggest = mat;
+        }
+        targets.push(mat);
+      });
+    });
+    const chosen = targets.length ? targets : biggest ? [biggest] : [];
+    for (const mat of chosen) {
+      if (mat.color) mat.color.setHex(hex);
+      if ("metalness" in mat) mat.metalness = 0.55;
+      if ("roughness" in mat) mat.roughness = 0.32;
+      if ("envMapIntensity" in mat) mat.envMapIntensity = 1.35;
+      if ("clearcoat" in mat) {
+        mat.clearcoat = 1;
+        mat.clearcoatRoughness = 0.12;
+      }
+      mat.needsUpdate = true;
+    }
+  }
+
+  addCarLights(group) {
+    // Araç 4.4 m uzunluğa normalize edilir; ışıklar bu ölçüye göre yerleştirilir
+    const halfLength = 2.2;
+    const halfWidth = 1.86;
+    const tex = glowTexture();
+    const headMat = new THREE.SpriteMaterial({
+      map: tex,
+      color: 0xfff3d6,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      opacity: 0.95,
+    });
+    const tailMat = new THREE.SpriteMaterial({
+      map: tex,
+      color: 0xff2a1a,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      opacity: 0.75,
+    });
+    const heads = [];
+    const tails = [];
+    for (const sign of [-1, 1]) {
+      const head = new THREE.Sprite(headMat.clone());
+      head.scale.set(1.5, 1.5, 1);
+      head.position.set(sign * 0.62, 0.66, halfLength * 0.96);
+      group.add(head);
+      heads.push(head);
+
+      const tail = new THREE.Sprite(tailMat.clone());
+      tail.scale.set(1.05, 1.05, 1);
+      tail.position.set(sign * 0.62, 0.7, -halfLength * 0.96);
+      group.add(tail);
+      tails.push(tail);
+    }
+    return { heads, tails, headMat, tailMat };
+  }
+
+  createFallbackCar(paint = 0xc8102e) {
+    const group = new THREE.Group();
+    const bodyMat = new THREE.MeshPhysicalMaterial({
+      color: paint,
+      metalness: 0.65,
+      roughness: 0.26,
+      clearcoat: 1,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 1.4,
+    });
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0a121c,
+      metalness: 0.9,
+      roughness: 0.08,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x14171c, metalness: 0.4, roughness: 0.7 });
+    const rubber = new THREE.MeshStandardMaterial({ color: 0x0c0d10, metalness: 0.1, roughness: 0.95 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.62, 4.36), bodyMat);
+    body.position.y = 0.66;
+    body.castShadow = true;
+    group.add(body);
+
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.34, 1.1), bodyMat);
+    nose.position.set(0, 0.52, 1.75);
+    nose.castShadow = true;
+    group.add(nose);
+
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.52, 2.0), glassMat);
+    cabin.position.set(0, 1.16, -0.18);
+    cabin.castShadow = true;
+    group.add(cabin);
+
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.12, 1.55), bodyMat);
+    roof.position.set(0, 1.44, -0.25);
+    group.add(roof);
+
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.42), darkMat);
+    wing.position.set(0, 1.15, -2.05);
+    group.add(wing);
+
+    const diffuser = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.18, 0.3), darkMat);
+    diffuser.position.set(0, 0.34, -2.1);
+    group.add(diffuser);
+
+    const wheels = [];
+    const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.28, 16);
+    wheelGeo.rotateZ(Math.PI / 2);
+    for (const [x, z, front] of [
+      [0.86, 1.42, true],
+      [-0.86, 1.42, true],
+      [0.86, -1.42, false],
+      [-0.86, -1.42, false],
+    ]) {
+      const wheel = new THREE.Mesh(wheelGeo, rubber);
+      wheel.position.set(x, 0.34, z);
+      wheel.castShadow = true;
+      group.add(wheel);
+      wheels.push({
+        mesh: wheel,
+        base: wheel.quaternion.clone(),
+        axle: new THREE.Vector3(1, 0, 0),
+        up: new THREE.Vector3(0, 1, 0),
+        front,
+      });
+    }
+
+    const lights = this.addCarLights(group);
+    group.userData.wheels = wheels;
+    group.userData.lights = lights;
+    group.userData.inner = group;
+    return group;
+  }
+
+  async loadProp(url) {
+    try {
+      const gltf = await this.load(url);
+      const clone = gltf.scene.clone(true);
+      clone.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          o.receiveShadow = false;
+          if (Array.isArray(o.material)) o.material = o.material.map((m) => m.clone());
+          else if (o.material) o.material = o.material.clone();
+        }
+      });
+      return clone;
+    } catch {
+      return null;
+    }
+  }
+
+  dispose() {
+    this.cache.clear();
+  }
+}

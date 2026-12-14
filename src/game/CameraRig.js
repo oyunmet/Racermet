@@ -1,0 +1,124 @@
+import * as THREE from "three";
+import { CAMERA_MODES } from "./config";
+import { clamp, damp } from "./utils";
+
+const PRESETS = [
+  { dist: 7.6, height: 3.05, look: 8, lookH: 1.15, fovBase: 60, fovGain: 18 },
+  { dist: 11.6, height: 4.7, look: 10, lookH: 1.25, fovBase: 62, fovGain: 14 },
+  { dist: 0, height: 1.28, look: 30, lookH: 1.15, fovBase: 66, fovGain: 12 },
+];
+
+export default class CameraRig {
+  constructor(camera) {
+    this.camera = camera;
+    this.mode = 0;
+    this.pos = new THREE.Vector3(0, 6, -12);
+    this.look = new THREE.Vector3();
+    this.fov = 60;
+    this.shake = 0;
+    this.orbit = 0;
+    this.initialized = false;
+    this._target = new THREE.Vector3();
+    this._lookTarget = new THREE.Vector3();
+    this._fwd = new THREE.Vector3();
+  }
+
+  get modeName() {
+    return CAMERA_MODES[this.mode];
+  }
+
+  cycle() {
+    this.mode = (this.mode + 1) % PRESETS.length;
+    return this.modeName;
+  }
+
+  addShake(amount) {
+    this.shake = Math.min(1.2, this.shake + amount);
+  }
+
+  snap(car) {
+    this._fwd.set(Math.sin(car.yaw), 0, Math.cos(car.yaw));
+    const p = PRESETS[this.mode];
+    this.pos.copy(car.pos).addScaledVector(this._fwd, -p.dist).setY(p.height);
+    this.look.copy(car.pos).setY(p.lookH);
+    this.initialized = true;
+  }
+
+  update(dt, car, { speed = 0, cinematic = false } = {}) {
+    const p = PRESETS[this.mode];
+    this._fwd.set(Math.sin(car.yaw), 0, Math.cos(car.yaw));
+
+    if (!this.initialized) this.snap(car);
+
+    if (cinematic) {
+      this.orbit += dt * 0.55;
+      const radius = 13;
+      this._target.set(
+        car.pos.x + Math.sin(this.orbit) * radius,
+        4.2 + Math.sin(this.orbit * 0.7) * 1.1,
+        car.pos.z + Math.cos(this.orbit) * radius
+      );
+      this.pos.x = damp(this.pos.x, this._target.x, 4, dt);
+      this.pos.y = damp(this.pos.y, this._target.y, 4, dt);
+      this.pos.z = damp(this.pos.z, this._target.z, 4, dt);
+      this._lookTarget.copy(car.pos).setY(0.9);
+      this.look.x = damp(this.look.x, this._lookTarget.x, 6, dt);
+      this.look.y = damp(this.look.y, this._lookTarget.y, 6, dt);
+      this.look.z = damp(this.look.z, this._lookTarget.z, 6, dt);
+    } else if (this.mode === 2) {
+      this._target
+        .copy(car.pos)
+        .addScaledVector(this._fwd, 0.75)
+        .setY(0);
+      this._target.y = p.height;
+      this.pos.x = damp(this.pos.x, this._target.x, 22, dt);
+      this.pos.y = damp(this.pos.y, this._target.y, 22, dt);
+      this.pos.z = damp(this.pos.z, this._target.z, 22, dt);
+      this._lookTarget.copy(car.pos).addScaledVector(this._fwd, p.look);
+      this._lookTarget.y = p.lookH;
+      this.look.x = damp(this.look.x, this._lookTarget.x, 18, dt);
+      this.look.y = damp(this.look.y, this._lookTarget.y, 18, dt);
+      this.look.z = damp(this.look.z, this._lookTarget.z, 18, dt);
+    } else {
+      this._target.copy(car.pos).addScaledVector(this._fwd, -p.dist);
+      this._target.y = p.height;
+      const k = 4.6 + clamp(Math.abs(speed), 0, 72) * 0.09;
+      this.pos.x = damp(this.pos.x, this._target.x, k, dt);
+      this.pos.y = damp(this.pos.y, this._target.y, k * 0.8, dt);
+      this.pos.z = damp(this.pos.z, this._target.z, k, dt);
+      this._lookTarget.copy(car.pos).addScaledVector(this._fwd, p.look * 0.55);
+      this._lookTarget.y = p.lookH;
+      this.look.x = damp(this.look.x, this._lookTarget.x, k * 1.4, dt);
+      this.look.y = damp(this.look.y, this._lookTarget.y, k * 1.4, dt);
+      this.look.z = damp(this.look.z, this._lookTarget.z, k * 1.4, dt);
+    }
+
+    // Yolun altına / aracın içine girmesin
+    const minY = this.mode === 2 ? 1.1 : 1.35;
+    if (this.pos.y < minY) this.pos.y = minY;
+    const dx = this.pos.x - car.pos.x;
+    const dz = this.pos.z - car.pos.z;
+    const flat = Math.hypot(dx, dz);
+    if (!cinematic && this.mode !== 2 && flat < 3.1) {
+      const inv = 1 / (flat || 1);
+      this.pos.x = car.pos.x + dx * inv * 3.1;
+      this.pos.z = car.pos.z + dz * inv * 3.1;
+    }
+
+    this.shake *= Math.exp(-5.5 * dt);
+    const shakeAmt = this.shake * 0.32;
+    this.camera.position.set(
+      this.pos.x + (Math.random() - 0.5) * shakeAmt,
+      this.pos.y + (Math.random() - 0.5) * shakeAmt * 0.7,
+      this.pos.z + (Math.random() - 0.5) * shakeAmt
+    );
+    this.camera.lookAt(this.look.x, this.look.y, this.look.z);
+
+    const targetFov = p.fovBase + p.fovGain * clamp(Math.abs(speed) / 72, 0, 1);
+    this.fov = damp(this.fov, targetFov, 3.2, dt);
+    if (Math.abs(this.camera.fov - this.fov) > 0.05) {
+      this.camera.fov = this.fov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+}

@@ -8,6 +8,7 @@
 npm-debug.log*
 
 node_modules
+.pnpm-store
 *.local
 
 # build output. The Cloudflare Vite plugin emits dist/{client,server} plus the

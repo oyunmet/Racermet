@@ -10,73 +10,53 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AyarlarRouteImport } from './routes/ayarlar'
-import { Route as GarajRouteImport } from './routes/garaj'
-import { Route as KariyerRouteImport } from './routes/kariyer'
-import { Route as YarisRouteImport } from './routes/yaris'
+import { Route as GarageRouteImport } from './routes/garage'
+import { Route as RaceRouteImport } from './routes/race'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AyarlarRoute = AyarlarRouteImport.update({
-  id: '/ayarlar',
-  path: '/ayarlar',
+const GarageRoute = GarageRouteImport.update({
+  id: '/garage',
+  path: '/garage',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GarajRoute = GarajRouteImport.update({
-  id: '/garaj',
-  path: '/garaj',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const KariyerRoute = KariyerRouteImport.update({
-  id: '/kariyer',
-  path: '/kariyer',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const YarisRoute = YarisRouteImport.update({
-  id: '/yaris',
-  path: '/yaris',
+const RaceRoute = RaceRouteImport.update({
+  id: '/race',
+  path: '/race',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/ayarlar': typeof AyarlarRoute
-  '/garaj': typeof GarajRoute
-  '/kariyer': typeof KariyerRoute
-  '/yaris': typeof YarisRoute
+  '/garage': typeof GarageRoute
+  '/race': typeof RaceRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/ayarlar': typeof AyarlarRoute
-  '/garaj': typeof GarajRoute
-  '/kariyer': typeof KariyerRoute
-  '/yaris': typeof YarisRoute
+  '/garage': typeof GarageRoute
+  '/race': typeof RaceRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/ayarlar': typeof AyarlarRoute
-  '/garaj': typeof GarajRoute
-  '/kariyer': typeof KariyerRoute
-  '/yaris': typeof YarisRoute
+  '/garage': typeof GarageRoute
+  '/race': typeof RaceRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/ayarlar' | '/garaj' | '/kariyer' | '/yaris'
+  fullPaths: '/' | '/garage' | '/race'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/ayarlar' | '/garaj' | '/kariyer' | '/yaris'
-  id: '__root__' | '/' | '/ayarlar' | '/garaj' | '/kariyer' | '/yaris'
+  to: '/' | '/garage' | '/race'
+  id: '__root__' | '/' | '/garage' | '/race'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AyarlarRoute: typeof AyarlarRoute
-  GarajRoute: typeof GarajRoute
-  KariyerRoute: typeof KariyerRoute
-  YarisRoute: typeof YarisRoute
+  GarageRoute: typeof GarageRoute
+  RaceRoute: typeof RaceRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -88,32 +68,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/ayarlar': {
-      id: '/ayarlar'
-      path: '/ayarlar'
-      fullPath: '/ayarlar'
-      preLoaderRoute: typeof AyarlarRouteImport
+    '/garage': {
+      id: '/garage'
+      path: '/garage'
+      fullPath: '/garage'
+      preLoaderRoute: typeof GarageRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/garaj': {
-      id: '/garaj'
-      path: '/garaj'
-      fullPath: '/garaj'
-      preLoaderRoute: typeof GarajRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/kariyer': {
-      id: '/kariyer'
-      path: '/kariyer'
-      fullPath: '/kariyer'
-      preLoaderRoute: typeof KariyerRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/yaris': {
-      id: '/yaris'
-      path: '/yaris'
-      fullPath: '/yaris'
-      preLoaderRoute: typeof YarisRouteImport
+    '/race': {
+      id: '/race'
+      path: '/race'
+      fullPath: '/race'
+      preLoaderRoute: typeof RaceRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -121,10 +87,8 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AyarlarRoute: AyarlarRoute,
-  GarajRoute: GarajRoute,
-  KariyerRoute: KariyerRoute,
-  YarisRoute: YarisRoute,
+  GarageRoute: GarageRoute,
+  RaceRoute: RaceRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
