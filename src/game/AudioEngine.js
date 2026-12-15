@@ -27,14 +27,21 @@ export default class AudioEngine {
 
     this.master = ctx.createGain();
     this.master.gain.value = this.settings.muted ? 0 : this.settings.volume;
-    this.master.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.knee.value = 24;
+    comp.ratio.value = 3.4;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.25;
+    this.master.connect(comp);
+    comp.connect(ctx.destination);
 
     const engineBus = ctx.createGain();
-    engineBus.gain.value = 0.16;
+    engineBus.gain.value = 0.2;
     const engineFilter = ctx.createBiquadFilter();
     engineFilter.type = "lowpass";
-    engineFilter.frequency.value = 900;
-    engineFilter.Q.value = 4;
+    engineFilter.frequency.value = 1100;
+    engineFilter.Q.value = 2.6;
     engineBus.connect(engineFilter);
     engineFilter.connect(this.master);
 
@@ -53,6 +60,28 @@ export default class AudioEngine {
     oscB.connect(oscGainB).connect(engineBus);
     oscA.start();
     oscB.start();
+
+    // Alt oktav — dolgun motor gövdesi
+    const oscC = ctx.createOscillator();
+    oscC.type = "sawtooth";
+    oscC.frequency.value = 32;
+    oscC.detune.value = -8;
+    const oscGainC = ctx.createGain();
+    oscGainC.gain.value = 0.34;
+    oscC.connect(oscGainC).connect(engineBus);
+    oscC.start();
+
+    // Egzoz hırıltısı
+    const growlSrc = ctx.createBufferSource();
+    growlSrc.buffer = this._noiseBuffer(1.5);
+    growlSrc.loop = true;
+    const growlFilter = ctx.createBiquadFilter();
+    growlFilter.type = "lowpass";
+    growlFilter.frequency.value = 340;
+    const growlGain = ctx.createGain();
+    growlGain.gain.value = 0;
+    growlSrc.connect(growlFilter).connect(growlGain).connect(engineBus);
+    growlSrc.start();
 
     const noise = this._noiseBuffer(2.5);
     const windSrc = ctx.createBufferSource();
@@ -97,6 +126,10 @@ export default class AudioEngine {
     this.nodes = {
       oscA,
       oscB,
+      oscC,
+      oscGainC,
+      growlGain,
+      growlFilter,
       engineFilter,
       engineBus,
       windGain,
@@ -156,6 +189,19 @@ export default class AudioEngine {
       arpOsc.start(t);
       arpOsc.stop(t + 0.24);
 
+      if (step % 2 === 0) {
+        const kick = ctx.createOscillator();
+        kick.type = "sine";
+        kick.frequency.setValueAtTime(150, t);
+        kick.frequency.exponentialRampToValueAtTime(46, t + 0.16);
+        const kg = ctx.createGain();
+        kg.gain.setValueAtTime(0.55, t);
+        kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+        kick.connect(kg).connect(this.nodes.musicGain);
+        kick.start(t);
+        kick.stop(t + 0.28);
+      }
+
       this.musicStep++;
       this.musicNext += 0.28;
     }
@@ -181,14 +227,25 @@ export default class AudioEngine {
     const n = this.nodes;
 
     const freq = 34 + (rpm / 8000) * 128;
-    n.oscA.frequency.setTargetAtTime(freq, now, 0.04);
-    n.oscB.frequency.setTargetAtTime(freq * 1.505, now, 0.04);
-    n.engineFilter.frequency.setTargetAtTime(420 + throttle * 1500 + (rpm / 8000) * 700, now, 0.06);
-    n.engineBus.gain.setTargetAtTime(0.09 + throttle * 0.1 + Math.min(0.05, speed / 1400), now, 0.08);
+    n.oscA.frequency.setTargetAtTime(freq, now, 0.035);
+    n.oscB.frequency.setTargetAtTime(freq * 1.505, now, 0.035);
+    n.oscC.frequency.setTargetAtTime(freq * 0.5, now, 0.05);
+    n.engineFilter.frequency.setTargetAtTime(520 + throttle * 1900 + (rpm / 8000) * 900, now, 0.06);
+    n.engineBus.gain.setTargetAtTime(0.1 + throttle * 0.13 + Math.min(0.06, speed / 1200), now, 0.08);
+    n.oscGainC.gain.setTargetAtTime(0.22 + throttle * 0.22, now, 0.1);
+    n.growlGain.gain.setTargetAtTime(throttle * 0.05 + Math.min(0.03, speed / 2600), now, 0.12);
+    n.growlFilter.frequency.setTargetAtTime(220 + throttle * 320 + (rpm / 8000) * 220, now, 0.1);
 
-    n.windGain.gain.setTargetAtTime(Math.min(0.16, (speed / 75) * 0.16), now, 0.15);
-    n.tireGain.gain.setTargetAtTime(drifting ? 0.1 : 0, now, 0.08);
-    n.rumbleGain.gain.setTargetAtTime(offTrack && speed > 3 ? 0.09 : 0, now, 0.1);
+    n.windGain.gain.setTargetAtTime(Math.min(0.2, (speed / 70) * 0.2), now, 0.15);
+    n.tireGain.gain.setTargetAtTime(drifting ? 0.12 : offTrack ? 0.05 : 0, now, 0.08);
+    n.rumbleGain.gain.setTargetAtTime(offTrack && speed > 3 ? 0.11 : 0, now, 0.1);
+
+    // Gaz kesme / patlama sesleri
+    const prev = this._prevThrottle ?? 0;
+    if (Math.abs(throttle - prev) > 0.55 && speed > 8) {
+      this._blip(90 + Math.random() * 60, 0.06, "sawtooth", 0.05);
+    }
+    this._prevThrottle = throttle;
   }
 
   _blip(freq, duration, type = "square", gain = 0.2) {

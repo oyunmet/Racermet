@@ -1,27 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Coins, Gauge, Play, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, Coins, Diamond, Gauge, Play, ShoppingBag, Sparkles, Zap } from "lucide-react";
 import { toast } from "sonner";
 import GarageViewer from "@/game/GarageViewer";
-import { UPGRADES, UPGRADE_COST, carStats } from "@/game/config";
+import { CARS, MAX_UPGRADE_LEVEL, UPGRADES, UPGRADE_COST, carStats } from "@/game/config";
 import { PAINTS, formatGold, levelFromXp, loadSave, writeSave } from "@/lib/gameStore";
-
-const MAX_LEVEL = 5;
 
 function StatBar({ label, value, max, suffix }) {
   const pct = Math.min(100, Math.round((value / max) * 100));
   return (
     <div>
       <div className="flex items-baseline justify-between">
-        <span className="text-[10px] tracking-[0.18em] text-muted-foreground">{label}</span>
-        <span className="font-mono text-[11px] text-white/80">
+        <span className="text-[10px] tracking-[0.18em] text-menu-muted">{label}</span>
+        <span className="font-mono text-[11px] font-semibold text-menu-ink">
           {Math.round(value)}
           {suffix}
         </span>
       </div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-menu-border/80">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-primary to-accent transition-[width] duration-500"
+          className="h-full rounded-full bg-gradient-to-r from-gold to-[#e8c86a] transition-[width] duration-500"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -38,7 +36,7 @@ export default function GarageScreen() {
 
   useEffect(() => {
     if (!containerRef.current || !save) return;
-    const viewer = new GarageViewer(containerRef.current, PAINTS[save.paint]?.hex ?? 0xc8102e);
+    const viewer = new GarageViewer(containerRef.current, PAINTS[save.paint]?.hex ?? 0xc8102e, save.carId);
     viewerRef.current = viewer;
     viewer.init().then(() => {
       if (viewerRef.current === viewer) setViewerReady(true);
@@ -48,12 +46,13 @@ export default function GarageScreen() {
       viewer.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [save === null]);
+  }, [save === null, save?.carId]);
 
-  if (!save) return <div className="min-h-[100dvh] bg-[#05070c]" />;
+  if (!save) return <div className="min-h-[100dvh] bg-menu-bg" />;
 
-  const stats = carStats(save.upgrades);
+  const stats = carStats(save.upgrades, save.carId);
   const paint = PAINTS[save.paint] || PAINTS[0];
+  const car = CARS.find((c) => c.id === save.carId) || CARS[0];
 
   const selectPaint = (index) => {
     const next = writeSave({ paint: index });
@@ -63,17 +62,17 @@ export default function GarageScreen() {
 
   const buyUpgrade = (key) => {
     const level = save.upgrades[key] || 0;
-    if (level >= MAX_LEVEL) {
+    if (level >= MAX_UPGRADE_LEVEL) {
       toast("Bu yükseltme zaten maksimumda.");
       return;
     }
     const cost = UPGRADE_COST(level);
-    if ((save.gold || 0) < cost) {
-      toast.error(`Yetersiz altın — ${formatGold(cost - save.gold)} altın daha gerekli.`);
+    if ((save.money || 0) < cost) {
+      toast.error(`Yetersiz para — ${formatGold(cost - save.money)} daha gerekli.`);
       return;
     }
     const next = writeSave({
-      gold: save.gold - cost,
+      money: save.money - cost,
       upgrades: { ...save.upgrades, [key]: level + 1 },
     });
     setSave(next);
@@ -81,58 +80,69 @@ export default function GarageScreen() {
   };
 
   return (
-    <div className="relative min-h-[100dvh] w-full overflow-hidden bg-[#05070c]">
-      <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_50%_0%,#12203a_0%,#05070c_70%)]" />
+    <div className="relative min-h-[100dvh] w-full overflow-hidden bg-menu-bg text-menu-ink">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-menu-surface via-menu-bg to-menu-bg" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] menu-gold-rule" />
+
       <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 py-5 sm:px-8 sm:py-8">
-        <header className="flex items-center justify-between gap-3">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
               to="/"
               aria-label="Menüye dön"
-              className="apex-btn h-9 w-9 rounded-full border border-white/15 text-white/80 hover:bg-white/5"
+              className="apex-btn h-9 w-9 rounded-full border border-menu-border bg-menu-surface text-menu-ink hover:border-gold"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
-            <div>
-              <p className="apex-eyebrow text-accent">Apex Anadolu</p>
+            <div className="leading-tight">
+              <p className="apex-eyebrow text-gold">Apex Anadolu</p>
               <h1 className="font-display text-3xl font-extrabold uppercase leading-none sm:text-4xl">Garaj</h1>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 py-1.5">
-              <Coins className="h-3.5 w-3.5 text-accent" />
-              <span className="font-mono text-[12px] font-semibold text-accent">{formatGold(save.gold)}</span>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-full border border-menu-border bg-menu-surface px-3 py-1.5">
+              <Coins className="h-3.5 w-3.5 text-gold" />
+              <span className="font-mono text-[12px] font-semibold text-menu-ink">{formatGold(save.money)}</span>
             </div>
-            <div className="hidden items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 sm:flex">
-              <Sparkles className="h-3.5 w-3.5 text-[#63b8ff]" />
-              <span className="font-mono text-[12px] text-white/80">Seviye {levelFromXp(save.xp)}</span>
+            <div className="flex items-center gap-1.5 rounded-full border border-menu-border bg-menu-surface px-3 py-1.5">
+              <Diamond className="h-3.5 w-3.5 text-gold" />
+              <span className="font-mono text-[12px] font-semibold text-menu-ink">{formatGold(save.diamonds)}</span>
+            </div>
+            <div className="hidden items-center gap-1.5 rounded-full border border-menu-border bg-menu-surface px-3 py-1.5 sm:flex">
+              <Sparkles className="h-3.5 w-3.5 text-gold" />
+              <span className="font-mono text-[12px] text-menu-ink">Seviye {levelFromXp(save.xp)}</span>
             </div>
           </div>
         </header>
 
         <div className="mt-6 grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
           {/* 3D araç */}
-          <section className="apex-glass relative overflow-hidden rounded-2xl">
-            <div ref={containerRef} className="h-[280px] w-full sm:h-[400px] lg:h-[460px]" />
+          <section className="menu-card relative overflow-hidden rounded-2xl">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_60%_at_50%_15%,hsl(var(--menu-surface))_0%,hsl(var(--gold-soft))_100%)] opacity-70" />
+            <div ref={containerRef} className="relative h-[280px] w-full sm:h-[400px] lg:h-[460px]" />
             {!viewerReady && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/15 border-t-primary" />
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-gold/25 border-t-gold" />
               </div>
             )}
             <div className="pointer-events-none absolute left-4 top-4">
-              <p className="apex-eyebrow text-white/45">Araç</p>
-              <p className="font-display text-xl font-bold uppercase leading-none">Boğaz GT</p>
+              <p className="apex-eyebrow text-menu-muted">Araç</p>
+              <p className="font-display text-xl font-bold uppercase leading-none text-menu-ink">{car.name}</p>
             </div>
             <div className="pointer-events-none absolute bottom-4 right-4 text-right">
-              <p className="text-[9px] tracking-[0.2em] text-white/40">BOYA</p>
-              <p className="text-[12px] font-medium text-white/80">{paint.name}</p>
+              <p className="text-[9px] tracking-[0.2em] text-menu-muted">BOYA</p>
+              <p className="text-[12px] font-medium text-menu-ink">{paint.name}</p>
+            </div>
+            <div className="pointer-events-none absolute bottom-4 left-4 text-[9px] uppercase tracking-[0.16em] text-menu-muted">
+              Sürükle · döndür
             </div>
           </section>
 
           {/* Ayarlar */}
           <section className="space-y-4">
-            <div className="apex-glass rounded-2xl p-4">
-              <p className="apex-eyebrow mb-3 text-muted-foreground">Boya</p>
+            <div className="menu-card rounded-2xl p-4">
+              <p className="apex-eyebrow mb-3 text-menu-muted">Boya</p>
               <div className="flex flex-wrap gap-2">
                 {PAINTS.map((option, index) => {
                   const active = save.paint === index;
@@ -144,42 +154,46 @@ export default function GarageScreen() {
                       aria-label={option.name}
                       aria-pressed={active}
                       className={`relative h-9 w-9 rounded-full border-2 transition-transform hover:scale-105 ${
-                        active ? "border-accent" : "border-white/15"
+                        active ? "border-gold" : "border-menu-border"
                       }`}
                       style={{ backgroundColor: `#${option.hex.toString(16).padStart(6, "0")}` }}
                     >
-                      {active && <span className="absolute inset-0 m-auto h-1.5 w-1.5 rounded-full bg-white" />}
+                      {active && (
+                        <span className="absolute inset-0 m-auto h-1.5 w-1.5 rounded-full bg-menu-surface ring-2 ring-menu-ink/30" />
+                      )}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="apex-glass rounded-2xl p-4">
-              <p className="apex-eyebrow mb-3 text-muted-foreground">Yükseltmeler</p>
+            <div className="menu-card rounded-2xl p-4">
+              <p className="apex-eyebrow mb-3 text-menu-muted">Yükseltmeler</p>
               <div className="space-y-2">
                 {UPGRADES.map((upgrade) => {
                   const level = save.upgrades[upgrade.key] || 0;
-                  const maxed = level >= MAX_LEVEL;
+                  const maxed = level >= MAX_UPGRADE_LEVEL;
                   const cost = UPGRADE_COST(level);
                   return (
                     <div
                       key={upgrade.key}
-                      className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 py-2.5"
+                      className="flex items-center gap-3 rounded-xl border border-menu-border bg-menu-surface px-3 py-2.5"
                     >
-                      <div className="flex-1">
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <p className="font-display text-[15px] font-bold uppercase leading-none">{upgrade.name}</p>
+                          <p className="font-display text-[15px] font-bold uppercase leading-none text-menu-ink">
+                            {upgrade.name}
+                          </p>
                           <div className="flex gap-0.5">
-                            {Array.from({ length: MAX_LEVEL }).map((_, i) => (
+                            {Array.from({ length: MAX_UPGRADE_LEVEL }).map((_, i) => (
                               <span
                                 key={i}
-                                className={`h-1 w-2.5 rounded-full ${i < level ? "bg-accent" : "bg-white/15"}`}
+                                className={`h-1 w-2.5 rounded-full ${i < level ? "bg-gold" : "bg-menu-border"}`}
                               />
                             ))}
                           </div>
                         </div>
-                        <p className="mt-0.5 text-[11px] text-muted-foreground">{upgrade.desc}</p>
+                        <p className="mt-0.5 truncate text-[11px] text-menu-muted">{upgrade.desc}</p>
                       </div>
                       <button
                         type="button"
@@ -187,11 +201,11 @@ export default function GarageScreen() {
                         onClick={() => buyUpgrade(upgrade.key)}
                         className={`apex-btn shrink-0 rounded-lg px-3 py-2 text-[11px] ${
                           maxed
-                            ? "cursor-default border border-white/10 text-white/30"
-                            : "bg-accent text-accent-foreground hover:bg-[#f0b93c]"
+                            ? "cursor-default border border-menu-border text-menu-muted/60"
+                            : "bg-menu-ink text-gold-soft hover:bg-menu-ink/90"
                         }`}
                       >
-                        {maxed ? "MAX" : `${formatGold(cost)}`}
+                        {maxed ? "MAX" : formatGold(cost)}
                       </button>
                     </div>
                   );
@@ -199,8 +213,8 @@ export default function GarageScreen() {
               </div>
             </div>
 
-            <div className="apex-glass rounded-2xl p-4">
-              <p className="apex-eyebrow mb-3 flex items-center gap-1.5 text-muted-foreground">
+            <div className="menu-card rounded-2xl p-4">
+              <p className="apex-eyebrow mb-3 flex items-center gap-1.5 text-menu-muted">
                 <Gauge className="h-3 w-3" /> Performans
               </p>
               <div className="space-y-2.5">
@@ -214,11 +228,17 @@ export default function GarageScreen() {
             <button
               type="button"
               onClick={() => navigate({ to: "/race" })}
-              className="apex-btn w-full rounded-xl bg-primary px-6 py-3.5 text-[14px] text-white shadow-[0_16px_40px_-18px_hsl(var(--primary))] hover:bg-[#e5161f]"
+              className="apex-btn w-full rounded-xl bg-menu-ink px-6 py-3.5 text-[14px] text-gold-soft shadow-[0_18px_44px_-22px_hsl(var(--menu-ink))] hover:bg-menu-ink/90"
             >
               <Play className="h-4 w-4 fill-current" /> Pistte Dene
             </button>
-            <p className="flex items-center justify-center gap-1.5 text-[10px] tracking-[0.16em] text-muted-foreground">
+            <Link
+              to="/shop"
+              className="apex-btn w-full rounded-xl border border-gold/60 bg-gold-soft px-6 py-3 text-[12px] text-menu-ink hover:bg-gold/25"
+            >
+              <ShoppingBag className="h-4 w-4" /> Mağaza — yeni araç ve aksesuar
+            </Link>
+            <p className="flex items-center justify-center gap-1.5 text-[10px] tracking-[0.16em] text-menu-muted">
               <Zap className="h-3 w-3" /> Yükseltmeler sürüşe anında yansır
             </p>
           </section>

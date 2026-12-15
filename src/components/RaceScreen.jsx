@@ -43,7 +43,8 @@ export default function RaceScreen() {
         onFinish: (result) => {
           setResults(result);
           const next = writeSave({
-            gold: (save.gold || 0) + result.gold,
+            money: (save.money || 0) + (result.money ?? result.gold ?? 0),
+            diamonds: (save.diamonds || 0) + (result.diamonds || 0),
             xp: (save.xp || 0) + result.xp,
             races: (save.races || 0) + 1,
             wins: (save.wins || 0) + (result.position === 1 ? 1 : 0),

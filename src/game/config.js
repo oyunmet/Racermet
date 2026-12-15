@@ -1,11 +1,11 @@
 const CDN = "https://cdn.jsdelivr.net/gh/oyunmet/Racermet@main/public/models";
 
 export const TRACK = {
-  name: "İstanbul – Boğaz Gecesi",
+  name: "İstanbul – Boğaz Pisti",
   targetLength: 3000,
-  width: 14,
-  shoulder: 3.6,
-  barrierHeight: 0.95,
+  width: 16,
+  shoulder: 4.2,
+  barrierHeight: 1.05,
   laps: 3,
   checkpoints: 24,
   // Kapalı devre — yıldız biçimli, kendini kesmeyen düzen
@@ -29,6 +29,23 @@ export const CAR_MODELS = [
 ];
 
 export const PLAYER_MODEL = "sedan-sports";
+
+// Mağazadaki araçlar (para ile alınır)
+export const CARS = [
+  { id: "sedan-sports", name: "Boğaz GT", model: "sedan-sports", price: 0, tier: "Başlangıç", desc: "Dengeli sokak coupe'si", power: 1.0, grip: 1.0 },
+  { id: "hatchback-sports", name: "Hatch Sport", model: "hatchback-sports", price: 24000, tier: "Sokak", desc: "Hafif ve çevik, virajlarda iyi", power: 0.95, grip: 1.14 },
+  { id: "sedan", name: "Sedan LX", model: "sedan", price: 38000, tier: "Sokak", desc: "Yüksek tork, sağlam gövde", power: 1.04, grip: 0.99 },
+  { id: "van", name: "Van Custom", model: "van", price: 56000, tier: "Özel", desc: "Ağır ama temaslara dayanıklı", power: 0.92, grip: 0.9 },
+  { id: "race", name: "Apex R", model: "race", price: 92000, tier: "Yarış", desc: "Pist için üretilmiş yarış aracı", power: 1.17, grip: 1.13 },
+  { id: "race-future", name: "Fütürist", model: "race-future", price: 165000, tier: "Hiper", desc: "Elektrikli hiper otomobil", power: 1.3, grip: 1.08 },
+];
+
+export const ACCESSORIES = [
+  { id: "spoiler", name: "Karbon Spoiler", desc: "Arka bastırma gücü +%3 yol tutuş", price: 14000, currency: "money" },
+  { id: "rims", name: "Dövme Jant Seti", desc: "Hafif jantlar, daha iyi tepki", price: 9000, currency: "money" },
+  { id: "tint", name: "Cam Filmi", desc: "Siyah camlar, keskin görünüm", price: 4500, currency: "money" },
+  { id: "neon", name: "Neon Alt Aydınlatma", desc: "Gece alt aydınlatma", price: 12, currency: "diamonds" },
+];
 
 export const RIVALS = [
   { model: "race", color: 0x1b3f8f },
@@ -75,22 +92,28 @@ export const PHYSICS = {
   wheelRadius: 0.34,
 };
 
-export const UPGRADE_COST = (level) => 400 + level * 350;
+export const UPGRADE_COST = (level) => 3200 + level * 4200;
+export const MAX_UPGRADE_LEVEL = 5;
 
 export const UPGRADES = [
   { key: "engine", name: "Motor", desc: "Hızlanma ve son sürat" },
+  { key: "turbo", name: "Turbo", desc: "Ani hızlanma, kalkış" },
   { key: "tires", name: "Lastik", desc: "Yol tutuş ve viraj hızı" },
+  { key: "body", name: "Gövde", desc: "Aerodinami, son sürat" },
   { key: "nitro", name: "Nitro", desc: "Depo kapasitesi ve itiş" },
 ];
 
-export function carStats(upgrades = {}) {
+export function carStats(upgrades = {}, carId = "sedan-sports") {
   const engine = upgrades.engine || 0;
+  const turbo = upgrades.turbo || 0;
   const tires = upgrades.tires || 0;
+  const body = upgrades.body || 0;
   const nitro = upgrades.nitro || 0;
+  const car = CARS.find((c) => c.id === carId) || CARS[0];
   return {
-    accel: 13.2 * (1 + 0.075 * engine),
-    maxSpeed: 71 * (1 + 0.028 * engine),
-    grip: 4.7 * (1 + 0.1 * tires),
+    accel: 13.2 * (1 + 0.075 * engine + 0.05 * turbo) * car.power,
+    maxSpeed: 71 * (1 + 0.028 * engine + 0.022 * body) * car.power,
+    grip: 4.7 * (1 + 0.1 * tires) * car.grip,
     nitroPower: 9.5 * (1 + 0.11 * nitro),
     nitroCap: 100 + 16 * nitro,
   };
@@ -98,41 +121,108 @@ export function carStats(upgrades = {}) {
 
 export const CAMERA_MODES = ["Yakın Takip", "Uzak Takip", "Kaput"];
 
+// Oyun modları — her modda farklı engel düzeni
+export const MODES = [
+  {
+    id: "classic",
+    name: "Klasik",
+    desc: "8 araç, 3 tur",
+    detail: "Koni ve lastik bariyerleri arasında tam saha yarışı.",
+    laps: 3,
+    rivals: 7,
+    obstacles: "cones",
+    timeOfDay: "day",
+  },
+  {
+    id: "drift",
+    name: "Drift",
+    desc: "Puan avı, 2 tur",
+    detail: "Neon kapılardan geçerek kombo puanı topla.",
+    laps: 2,
+    rivals: 0,
+    obstacles: "gates",
+    timeOfDay: "sunset",
+  },
+  {
+    id: "timetrial",
+    name: "Zamana Karşı",
+    desc: "Hayalet tur",
+    detail: "Kontrol kemerlerinden geç, kendi hayaletini geç.",
+    laps: 2,
+    rivals: 0,
+    obstacles: "checkpoints",
+    timeOfDay: "day",
+  },
+  {
+    id: "elimination",
+    name: "Eleme",
+    desc: "Sonuncu elenir",
+    detail: "Yuvarlanan variller ve hareketli bariyerler.",
+    laps: 4,
+    rivals: 7,
+    obstacles: "moving",
+    timeOfDay: "sunset",
+  },
+];
+
+export const OBSTACLE_KINDS = {
+  cones: { label: "Koni & lastik", score: false },
+  gates: { label: "Neon kapılar", score: true },
+  checkpoints: { label: "Kontrol kemerleri", score: true },
+  moving: { label: "Hareketli bariyer", score: false },
+};
+
+export const REWARD = {
+  base: 900,
+  perPosition: 420,
+  driftDivisor: 26,
+  diamondsWin: 2,
+  diamondsPodium: 1,
+  diamondsDrift: 1,
+  driftDiamondScore: 4000,
+};
+
 export const TIME_PRESETS = {
   night: {
-    skyTop: 0x040610,
-    skyBottom: 0x16223a,
-    fog: 0x0a1120,
-    fogDensity: 0.0016,
-    ambient: 0x2a3550,
-    ambientIntensity: 0.55,
-    sun: 0x8fa8d8,
-    sunIntensity: 0.65,
+    skyTop: 0x050914,
+    skyBottom: 0x1d2c48,
+    fog: 0x0d1626,
+    fogDensity: 0.0015,
+    ambient: 0x3a4a6a,
+    ambientIntensity: 0.7,
+    sun: 0x9db6e6,
+    sunIntensity: 0.8,
     stars: 1,
     glow: 0x2a3a5e,
+    clouds: 0.25,
+    sunDisc: 0,
   },
   sunset: {
-    skyTop: 0x121a35,
-    skyBottom: 0xe0763f,
-    fog: 0x2a2030,
-    fogDensity: 0.0019,
-    ambient: 0x5b4a5a,
-    ambientIntensity: 0.75,
+    skyTop: 0x1a3a72,
+    skyBottom: 0xffb072,
+    fog: 0x5a4a4a,
+    fogDensity: 0.0013,
+    ambient: 0x8a7a80,
+    ambientIntensity: 1.0,
     sun: 0xffb066,
-    sunIntensity: 1.35,
-    stars: 0.25,
-    glow: 0x8a4a2a,
+    sunIntensity: 2.0,
+    stars: 0.1,
+    glow: 0xc27a3a,
+    clouds: 0.9,
+    sunDisc: 0.8,
   },
   day: {
-    skyTop: 0x2e6bb0,
-    skyBottom: 0xbcd6ec,
-    fog: 0x9fb8cc,
-    fogDensity: 0.0012,
-    ambient: 0x93a8bd,
-    ambientIntensity: 1.15,
-    sun: 0xfff2dc,
-    sunIntensity: 2.1,
+    skyTop: 0x2a72c8,
+    skyBottom: 0xd6ebfb,
+    fog: 0xc4dcf0,
+    fogDensity: 0.00085,
+    ambient: 0xc4d6e6,
+    ambientIntensity: 1.5,
+    sun: 0xfff8e8,
+    sunIntensity: 2.9,
     stars: 0,
-    glow: 0x5b7ea0,
+    glow: 0x8fb6d8,
+    clouds: 1,
+    sunDisc: 1,
   },
 };

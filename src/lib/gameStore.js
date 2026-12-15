@@ -1,17 +1,26 @@
-const KEY = "apex_anadolu_save_v1";
+const KEY = "apex_anadolu_save_v2";
+const LEGACY_KEY = "apex_anadolu_save_v1";
+
+import { MODES } from "@/game/config";
+
+export { MODES };
 
 export const DEFAULT_SAVE = {
-  gold: 0,
+  money: 14000,
+  diamonds: 25,
   xp: 0,
   races: 0,
   wins: 0,
   bestLap: null,
+  carId: "sedan-sports",
+  ownedCars: ["sedan-sports"],
   paint: 0,
-  upgrades: { engine: 0, tires: 0, nitro: 0 },
+  accessories: { spoiler: false, rims: false, tint: false, neon: false },
+  upgrades: { engine: 0, turbo: 0, tires: 0, body: 0, nitro: 0 },
   settings: {
     mode: "classic",
     difficulty: 1,
-    timeOfDay: "night",
+    timeOfDay: "day",
     quality: "auto",
     rain: false,
     volume: 0.7,
@@ -30,13 +39,6 @@ export const PAINTS = [
   { name: "Bakır", hex: 0xa55a2b },
 ];
 
-export const MODES = [
-  { id: "classic", name: "Klasik", desc: "8 araç, 3 tur" },
-  { id: "timetrial", name: "Zamana Karşı", desc: "Hayalet araç" },
-  { id: "drift", name: "Drift", desc: "Puan avı" },
-  { id: "elimination", name: "Eleme", desc: "Sonuncu elenir" },
-];
-
 export const DIFFICULTIES = [
   { id: 0, name: "Çaylak", factor: 0.9 },
   { id: 1, name: "Usta", factor: 1 },
@@ -47,17 +49,31 @@ function merge(base, patch) {
   return {
     ...base,
     ...patch,
+    ownedCars: patch.ownedCars || base.ownedCars,
     upgrades: { ...base.upgrades, ...(patch.upgrades || {}) },
+    accessories: { ...base.accessories, ...(patch.accessories || {}) },
     settings: { ...base.settings, ...(patch.settings || {}) },
   };
+}
+
+function migrate(raw) {
+  if (!raw) return null;
+  const next = { ...raw };
+  if (next.money === undefined) next.money = next.gold ?? DEFAULT_SAVE.money;
+  if (!next.ownedCars) next.ownedCars = ["sedan-sports"];
+  if (!next.carId) next.carId = "sedan-sports";
+  if (!next.upgrades) next.upgrades = {};
+  if (!next.accessories) next.accessories = {};
+  if (next.settings && next.settings.timeOfDay === "night") next.settings.timeOfDay = "day";
+  return next;
 }
 
 export function loadSave() {
   if (typeof window === "undefined") return { ...DEFAULT_SAVE };
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = window.localStorage.getItem(KEY) || window.localStorage.getItem(LEGACY_KEY);
     if (!raw) return { ...DEFAULT_SAVE };
-    return merge(DEFAULT_SAVE, JSON.parse(raw));
+    return merge(DEFAULT_SAVE, migrate(JSON.parse(raw)) || {});
   } catch {
     return { ...DEFAULT_SAVE };
   }
@@ -88,6 +104,8 @@ export function formatGold(value) {
   return new Intl.NumberFormat("tr-TR").format(Math.round(value || 0));
 }
 
+export const formatMoney = formatGold;
+
 export function formatTime(seconds) {
   if (seconds === null || seconds === undefined || !isFinite(seconds)) return "--:--.---";
   const total = Math.max(0, seconds);
@@ -95,4 +113,8 @@ export function formatTime(seconds) {
   const s = Math.floor(total % 60);
   const ms = Math.floor((total % 1) * 1000);
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(ms).padStart(3, "0")}`;
+}
+
+export function modeConfig(id) {
+  return MODES.find((m) => m.id === id) || MODES[0];
 }

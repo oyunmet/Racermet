@@ -1,12 +1,13 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import AssetManager from "./AssetManager";
-import { PLAYER_MODEL } from "./config";
+import { CARS } from "./config";
 
 export default class GarageViewer {
-  constructor(container, paintHex = 0xc8102e) {
+  constructor(container, paintHex = 0xc8102e, carId = "sedan-sports") {
     this.container = container;
     this.paintHex = paintHex;
+    this.modelId = (CARS.find((c) => c.id === carId) || CARS[0]).model;
     this.assets = new AssetManager();
     this.disposed = false;
     this.spin = 0;
@@ -46,13 +47,13 @@ export default class GarageViewer {
     const key = new THREE.DirectionalLight(0xffffff, 2.2);
     key.position.set(5, 8, 6);
     this.scene.add(key);
-    const rim = new THREE.PointLight(0xff5a4a, 26, 20);
+    const rim = new THREE.PointLight(0xe0a52a, 22, 20);
     rim.position.set(-5, 2.4, -4);
     this.scene.add(rim);
-    const fill = new THREE.PointLight(0x7fb4ff, 16, 20);
+    const fill = new THREE.PointLight(0xfff1d6, 14, 20);
     fill.position.set(5, 2, -5);
     this.scene.add(fill);
-    this.scene.add(new THREE.AmbientLight(0x445566, 1.1));
+    this.scene.add(new THREE.AmbientLight(0xfff4e2, 1.35));
 
     const platform = new THREE.Mesh(
       new THREE.CylinderGeometry(4.4, 4.6, 0.26, 64),
@@ -69,13 +70,13 @@ export default class GarageViewer {
     ring.position.y = 0.02;
     this.scene.add(ring);
 
-    const grid = new THREE.GridHelper(14, 28, 0x1c2533, 0x141a24);
+    const grid = new THREE.GridHelper(14, 28, 0xc9b78e, 0xe0d4b8);
     grid.position.y = -0.26;
     this.scene.add(grid);
 
     this.carGroup = new THREE.Group();
     this.scene.add(this.carGroup);
-    const model = await this.assets.loadCarModel(PLAYER_MODEL, this.paintHex);
+    const model = await this.assets.loadCarModel(this.modelId, this.paintHex);
     if (this.disposed) return;
     this.carModel = model;
     this.carGroup.add(model);

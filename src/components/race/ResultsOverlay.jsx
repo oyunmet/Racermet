@@ -1,4 +1,4 @@
-import { Coins, Home, RotateCcw, Sparkles, Trophy, Wrench } from "lucide-react";
+import { Coins, Diamond, Home, RotateCcw, Sparkles, Trophy, Wrench } from "lucide-react";
 import { formatTime } from "@/lib/gameStore";
 
 export default function ResultsOverlay({ results, onRestart, onGarage, onMenu }) {
@@ -10,7 +10,9 @@ export default function ResultsOverlay({ results, onRestart, onGarage, onMenu })
       <div className="apex-glass w-full max-w-lg overflow-hidden rounded-2xl animate-rise">
         <div className="relative border-b border-white/10 px-6 py-5">
           <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-primary to-transparent" />
-          <p className="apex-eyebrow text-accent">{results.eliminated ? "Elendin" : won ? "Zafer" : "Yarış Bitti"}</p>
+          <p className="apex-eyebrow text-accent">
+            {results.modeName || "Yarış"} · {results.eliminated ? "Elendin" : won ? "Zafer" : "Yarış Bitti"}
+          </p>
           <div className="mt-1 flex items-end justify-between gap-3">
             <h2 className="font-display text-5xl font-extrabold uppercase leading-none">
               {results.eliminated ? "Elendin" : `${results.position}. Sıra`}
@@ -43,8 +45,13 @@ export default function ResultsOverlay({ results, onRestart, onGarage, onMenu })
           </div>
           <div className="flex items-center gap-4 font-mono text-sm font-semibold">
             <span className="flex items-center gap-1 text-accent">
-              <Coins className="h-3.5 w-3.5" /> +{results.gold}
+              <Coins className="h-3.5 w-3.5" /> +{results.money ?? results.gold}
             </span>
+            {!!results.diamonds && (
+              <span className="flex items-center gap-1 text-[#7ee0ff]">
+                <Diamond className="h-3.5 w-3.5" /> +{results.diamonds}
+              </span>
+            )}
             <span className="flex items-center gap-1 text-[#63b8ff]">
               <Sparkles className="h-3.5 w-3.5" /> +{results.xp} XP
             </span>

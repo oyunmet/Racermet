@@ -9,9 +9,10 @@ import Input from "./Input";
 import Effects from "./Effects";
 import AudioEngine from "./AudioEngine";
 import Rival, { PERSONALITIES } from "./Rival";
+import Obstacles from "./Obstacles";
 import { updateWheels } from "./wheels";
-import { TRACK, PHYSICS, RIVALS, PLAYER_MODEL, carStats } from "./config";
-import { DIFFICULTIES } from "@/lib/gameStore";
+import { TRACK, PHYSICS, RIVALS, CARS, REWARD, carStats } from "./config";
+import { DIFFICULTIES, MODES } from "@/lib/gameStore";
 import { clamp, damp } from "./utils";
 
 const STEP = PHYSICS.step;
@@ -23,8 +24,12 @@ export default class RaceEngine {
     this.settings = { ...(options.settings || {}) };
     this.save = options.save || {};
     this.mode = options.mode || this.settings.mode || "classic";
+    this.modeCfg = MODES.find((m) => m.id === this.mode) || MODES[0];
     this.difficulty = options.difficulty ?? this.settings.difficulty ?? 1;
     this.paintHex = options.paintHex ?? 0xc8102e;
+    this.carId = options.carId || this.save.carId || "sedan-sports";
+    this.carModelId = (CARS.find((c) => c.id === this.carId) || CARS[0]).model;
+    this.accessories = { ...(this.save.accessories || {}) };
     this.onHud = options.onHud || (() => {});
     this.onState = options.onState || (() => {});
     this.onFinish = options.onFinish || (() => {});
@@ -38,7 +43,7 @@ export default class RaceEngine {
     this.lastTime = 0;
     this.hudTimer = 0;
     this.timeScale = 1;
-    this.totalLaps = TRACK.laps;
+    this.totalLaps = this.modeCfg.laps || TRACK.laps;
     this.lap = 1;
     this.lapProgress = 0;
     this.lastDist = 0;
@@ -56,7 +61,7 @@ export default class RaceEngine {
     this.resultsSent = false;
     this.elimTimer = 0;
     this.rivals = [];
-    this.stats = carStats(this.save.upgrades);
+    this.stats = carStats(this.save.upgrades, this.carId);
     this.assets = new AssetManager();
     this.fps = 60;
     this._fpsAccum = 0;
@@ -124,6 +129,7 @@ export default class RaceEngine {
     this._buildPlayer();
     this._buildRivals();
     this._loadGhost();
+    this.obstacles = new Obstacles(this.scene, this.track, this.modeCfg.obstacles);
 
     this.rig = new CameraRig(this.camera);
     this.input = new Input(this.renderer.domElement, {
@@ -201,7 +207,7 @@ export default class RaceEngine {
   }
 
   _buildRivals() {
-    const count = this.mode === "timetrial" || this.mode === "drift" ? 0 : RIVALS.length;
+    const count = Math.min(this.modeCfg.rivals ?? RIVALS.length, RIVALS.length);
     const diff = DIFFICULTIES[this.difficulty] || DIFFICULTIES[1];
     for (let i = 0; i < count; i++) {
       const cfg = RIVALS[i];
@@ -226,9 +232,11 @@ export default class RaceEngine {
 
   async _loadModels() {
     try {
-      const playerModel = await this.assets.loadCarModel(PLAYER_MODEL, this.paintHex);
+      const playerModel = await this.assets.loadCarModel(this.carModelId, this.paintHex);
       if (this.disposed) return;
       this.playerVisual.remove(this.playerModel);
+      this._realism(playerModel);
+      this._applyAccessories(playerModel);
       this.playerModel = playerModel;
       this.playerVisual.add(playerModel);
     } catch (error) {
@@ -249,6 +257,71 @@ export default class RaceEngine {
       } catch (error) {
         console.warn(`[APEX] Rakip modeli yüklenemedi: ${rival.modelId}`, error?.message);
       }
+    }
+  }
+
+  _realism(root) {
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => {
+        if (!m || !m.isMeshStandardMaterial) return;
+        m.envMapIntensity = 1.45;
+        if (m.roughness > 0.6) m.roughness = 0.48;
+        if (m.metalness < 0.15) m.metalness = 0.22;
+        m.needsUpdate = true;
+      });
+    });
+  }
+
+  _applyAccessories(root) {
+    const acc = this.accessories || {};
+    if (acc.spoiler) {
+      const carbon = new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.34, metalness: 0.6 });
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.09, 0.44), carbon);
+      wing.position.set(0, 1.06, -2.02);
+      root.add(wing);
+      for (const dx of [-0.72, 0.72]) {
+        const stand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.26, 0.1), carbon);
+        stand.position.set(dx, 0.92, -2.0);
+        root.add(stand);
+      }
+    }
+    if (acc.neon) {
+      const neon = new THREE.PointLight(0x39d6ff, 5, 9, 2);
+      neon.position.set(0, 0.3, 0);
+      root.add(neon);
+      const glowGeo = new THREE.PlaneGeometry(2.8, 5.4);
+      glowGeo.rotateX(-Math.PI / 2);
+      const glow = new THREE.Mesh(
+        glowGeo,
+        new THREE.MeshBasicMaterial({
+          color: 0x39d6ff,
+          transparent: true,
+          opacity: 0.16,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      glow.position.y = 0.05;
+      root.add(glow);
+    }
+    if (acc.rims || acc.tint) {
+      root.traverse((o) => {
+        if (!o.isMesh) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => {
+          if (!m) return;
+          if (acc.rims && m.isMeshStandardMaterial && m.metalness > 0.6 && m.roughness < 0.5) {
+            m.color.lerp(new THREE.Color(0x3a4048), 0.6);
+          }
+          if (acc.tint && m.transparent && m.opacity < 0.85) {
+            m.color.multiplyScalar(0.35);
+          }
+        });
+      });
     }
   }
 
@@ -446,6 +519,25 @@ export default class RaceEngine {
     this._updateEffects(dt);
     this._updateGhost(dt);
     this._updateElimination(dt);
+    this._updateObstacles(dt);
+  }
+
+  _updateObstacles(dt) {
+    if (!this.obstacles) return;
+    const res = this.obstacles.update(dt, this.player);
+    if (res.passed > 0) {
+      this.driftScore += 260 * res.passed;
+      this.audio.beep(true);
+    }
+    if (res.hits > 0) {
+      const p = this.player;
+      p.vel.multiplyScalar(0.52);
+      p.pos.x -= Math.sin(p.yaw) * 0.5;
+      p.pos.z -= Math.cos(p.yaw) * 0.5;
+      this.rig.addShake(res.hits);
+      this.audio.crash(res.hits);
+      this.effects.emitSparks(p.pos, { x: Math.sin(p.yaw), z: Math.cos(p.yaw) }, 10);
+    }
   }
 
   _updateRivals(dt, active) {
@@ -635,7 +727,14 @@ export default class RaceEngine {
   _buildResults() {
     const total = this.rivals.filter((r) => !r.eliminated).length + 1;
     const position = this.eliminated ? total : Math.min(this.position, total);
-    const gold = Math.max(120, 320 + (total - position) * 130 + Math.round(this.driftScore / 40));
+    const money = Math.max(
+      300,
+      REWARD.base + (total - position) * REWARD.perPosition + Math.round(this.driftScore / REWARD.driftDivisor)
+    );
+    let diamonds = 0;
+    if (position === 1) diamonds = REWARD.diamondsWin;
+    else if (position <= 3) diamonds = REWARD.diamondsPodium;
+    if (this.driftScore > REWARD.driftDiamondScore) diamonds += REWARD.diamondsDrift;
     const xp = Math.max(80, 180 + (total - position) * 70 + Math.round(this.driftScore / 90));
     return {
       position,
@@ -644,8 +743,11 @@ export default class RaceEngine {
       bestLap: this.bestLap,
       laps: this.totalLaps,
       mode: this.mode,
+      modeName: this.modeCfg.name,
       driftScore: Math.round(this.driftScore),
-      gold,
+      money,
+      diamonds,
+      gold: money,
       xp,
       eliminated: !!this.eliminated,
       newBest: this.bestLap !== (this.save.bestLap ?? null),
@@ -726,6 +828,7 @@ export default class RaceEngine {
     this.input?.dispose();
     this.audio?.dispose();
     this.effects?.dispose();
+    this.obstacles?.dispose();
     this.env?.dispose();
     this.track?.dispose();
     // Araç materyalleri (geometri/doku paylaşımlı olduğu için sadece materyal)

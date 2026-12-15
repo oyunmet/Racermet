@@ -41,6 +41,13 @@
     --sidebar-accent-foreground: 40 25% 96%;
     --sidebar-border: 220 20% 18%;
     --sidebar-ring: 41 92% 56%;
+    --menu-bg: 42 52% 94%;
+    --menu-surface: 40 55% 98%;
+    --menu-ink: 28 32% 12%;
+    --menu-muted: 30 14% 40%;
+    --menu-border: 38 40% 83%;
+    --gold: 40 66% 45%;
+    --gold-soft: 43 78% 88%;
   }
 
   .dark {
@@ -127,6 +134,16 @@
 
   .apex-btn:active {
     transform: scale(0.975);
+  }
+
+  .menu-card {
+    background: linear-gradient(160deg, hsl(var(--menu-surface)), hsl(var(--menu-bg)));
+    border: 1px solid hsl(var(--menu-border));
+    box-shadow: 0 22px 50px -34px hsl(28 40% 30% / 0.55);
+  }
+
+  .menu-gold-rule {
+    background: linear-gradient(90deg, transparent, hsl(var(--gold) / 0.65), transparent);
   }
 }
 

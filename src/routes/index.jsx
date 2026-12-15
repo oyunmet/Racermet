@@ -5,11 +5,11 @@ export const Route = createFileRoute("/")({
   component: MainMenu,
   head: () => ({
     meta: [
-      { title: "APEX ANADOLU — İstanbul Boğaz Gecesi Yarışı" },
+      { title: "APEX ANADOLU — İstanbul Boğaz Pisti" },
       {
         name: "description",
         content:
-          "APEX ANADOLU: İstanbul Boğazı'nda geçen 3D yarış oyunu. 8 araç, 3 tur, gece yarışı, drift, nitro ve garaj.",
+          "APEX ANADOLU: İstanbul Boğazı'nda 3D yarış oyunu. 4 oyun modu, farklı pist engelleri, garaj, mağaza, motor yükseltmeleri ve para–elmas ekonomisi.",
       },
     ],
   }),

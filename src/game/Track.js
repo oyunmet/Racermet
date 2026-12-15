@@ -2,6 +2,10 @@ import * as THREE from "three";
 import { TRACK } from "./config";
 import { clamp, asphaltTexture, kerbTexture, dashTexture, checkerTexture, bannerTexture } from "./utils";
 
+/**
+ * Pist: asfalt, kırmızı-beyaz kerb, beyaz kenar çizgileri, orta şerit,
+ * start grid, beton bariyer + reklam panoları.
+ */
 export default class Track {
   constructor(scene) {
     this.scene = scene;
@@ -19,13 +23,17 @@ export default class Track {
     this._buildRoad();
     this._buildMarkings();
     this._buildBarriers();
+    this._buildSponsors();
     this._buildGate();
     this._buildMinimap();
+
+    // Çevre yerleşimi için güvenli sınır
+    this.margin = this.halfWidth + this.shoulder + 1.6;
   }
 
   _buildCurve() {
     const pts = TRACK.controlPoints.map(([x, z]) => new THREE.Vector3(x, 0, z));
-    let curve = new THREE.CatmullRomCurve3(pts, true, "centripetal", 0.5);
+    const curve = new THREE.CatmullRomCurve3(pts, true, "centripetal", 0.5);
     curve.arcLengthDivisions = 1200;
     const raw = curve.getLength();
     const k = TRACK.targetLength / raw;
@@ -104,131 +112,219 @@ export default class Track {
   }
 
   _buildRoad() {
+    // Asfalt — gündüz için daha açık ton
     const asphalt = new THREE.MeshStandardMaterial({
       map: asphaltTexture(),
-      color: 0x9aa0aa,
-      roughness: 0.86,
-      metalness: 0.08,
+      color: 0xb9bfc8,
+      roughness: 0.78,
+      metalness: 0.06,
     });
+    asphalt.map.repeat.set(1, 1);
     this.roadMaterial = asphalt;
     this.road = this._ribbon(0, this.width, 0, asphalt);
     this.road.name = "asphalt";
     this.group.add(this.road);
 
-    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x2a2d34, roughness: 0.95, metalness: 0.02 });
+    // Banket (açık beton)
+    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.92, metalness: 0.03 });
     this.group.add(this._ribbon(this.halfWidth + this.shoulder / 2, this.shoulder, -0.03, shoulderMat));
     this.group.add(this._ribbon(-(this.halfWidth + this.shoulder / 2), this.shoulder, -0.03, shoulderMat));
 
-    // Kerb şeritleri
-    const kerbMat = new THREE.MeshStandardMaterial({ map: kerbTexture(), roughness: 0.7, metalness: 0.05 });
-    kerbMat.map.repeat.set(1, 1);
-    this.group.add(this._ribbon(this.halfWidth + 0.45, 0.9, 0.03, kerbMat, { vScale: 1 / 4 }));
-    this.group.add(this._ribbon(-(this.halfWidth + 0.45), 0.9, 0.03, kerbMat, { vScale: 1 / 4 }));
+    // Çim/bordür dışı zemin şeridi (pistin kenarını belli eder)
+    const vergeMat = new THREE.MeshStandardMaterial({ color: 0x3f5a3a, roughness: 1, metalness: 0 });
+    this.group.add(this._ribbon(this.halfWidth + this.shoulder + 3, 6, -0.07, vergeMat));
+    this.group.add(this._ribbon(-(this.halfWidth + this.shoulder + 3), 6, -0.07, vergeMat));
+
+    // Kırmızı-beyaz kerb
+    const kerbMat = new THREE.MeshStandardMaterial({
+      map: kerbTexture(),
+      roughness: 0.62,
+      metalness: 0.04,
+      emissive: 0x1a1a1a,
+      emissiveIntensity: 0.15,
+    });
+    this.group.add(this._ribbon(this.halfWidth + 0.58, 1.16, 0.035, kerbMat, { vScale: 1 / 5 }));
+    this.group.add(this._ribbon(-(this.halfWidth + 0.58), 1.16, 0.035, kerbMat, { vScale: 1 / 5 }));
   }
 
   _buildMarkings() {
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0.85 });
-    this.group.add(this._ribbon(this.halfWidth - 0.5, 0.18, 0.012, lineMat));
-    this.group.add(this._ribbon(-(this.halfWidth - 0.5), 0.18, 0.012, lineMat));
+    const white = new THREE.MeshBasicMaterial({ color: 0xf7fafc, transparent: false });
+    // Kenar çizgileri (kalın, net)
+    this.group.add(this._ribbon(this.halfWidth - 0.62, 0.34, 0.018, white));
+    this.group.add(this._ribbon(-(this.halfWidth - 0.62), 0.34, 0.018, white));
 
+    // Orta şerit — kesikli
     const dashMat = new THREE.MeshBasicMaterial({
       map: dashTexture(),
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.95,
       depthWrite: false,
     });
-    dashMat.map.repeat.set(1, 1);
-    this.group.add(this._ribbon(0, 0.28, 0.014, dashMat, { vScale: 1 / 9 }));
+    this.group.add(this._ribbon(0, 0.3, 0.02, dashMat, { vScale: 1 / 10 }));
 
-    // Start / finiş çizgisi
+    // Viraj apekslerinde sarı uyarı bandı
+    const warnMat = new THREE.MeshBasicMaterial({ color: 0xf0b429, transparent: true, opacity: 0.9 });
+    const bandGeo = new THREE.PlaneGeometry(1.6, 0.26);
+    bandGeo.rotateX(-Math.PI / 2);
+    const tight = this.samples.filter((s) => s.curvature > 0.02);
+    for (let i = 0; i < tight.length; i += 3) {
+      const s = tight[i];
+      const yaw = Math.atan2(s.t.x, s.t.z);
+      const band = new THREE.Mesh(bandGeo, warnMat);
+      band.position.set(s.p.x, 0.022, s.p.z);
+      band.rotation.y = yaw;
+      this.group.add(band);
+    }
+
+    // Start / finiş damalı çizgi
     const startMat = new THREE.MeshBasicMaterial({ map: checkerTexture(14, 2), transparent: true });
-    const lineGeo = new THREE.PlaneGeometry(this.width, 1.8);
+    const lineGeo = new THREE.PlaneGeometry(this.width, 2.0);
     lineGeo.rotateX(-Math.PI / 2);
     const line = new THREE.Mesh(lineGeo, startMat);
     const s0 = this.samples[0];
-    line.position.set(s0.p.x, 0.02, s0.p.z);
+    line.position.set(s0.p.x, 0.024, s0.p.z);
     line.rotation.y = this.startYaw;
     this.group.add(line);
+
+    this._buildStartGrid();
+  }
+
+  _buildStartGrid() {
+    const gridMat = new THREE.MeshBasicMaterial({ color: 0xf7fafc, transparent: true, opacity: 0.92 });
+    for (let slot = 0; slot < 8; slot++) {
+      const dist = this.length - 14 - slot * 8.5;
+      const s = this.sampleAt(dist);
+      const side = slot % 2 === 0 ? -1 : 1;
+      const lateral = side * (this.halfWidth * 0.45);
+      const yaw = Math.atan2(s.tan.x, s.tan.z);
+      const g = new THREE.Group();
+      const bar = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.3), gridMat);
+      bar.rotation.x = -Math.PI / 2;
+      g.add(bar);
+      for (const dx of [-1.5, 1.5]) {
+        const side2 = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 3.4), gridMat);
+        side2.rotation.x = -Math.PI / 2;
+        side2.position.set(dx, 0, 1.7);
+        g.add(side2);
+      }
+      g.position.set(s.pos.x + s.right.x * lateral, 0.019, s.pos.z + s.right.z * lateral);
+      g.rotation.y = yaw;
+      this.group.add(g);
+    }
   }
 
   _buildBarriers() {
     const segLen = 6;
     const perSide = Math.ceil(this.length / segLen);
     const total = perSide * 2;
-    const barrierGeo = new THREE.BoxGeometry(0.16, TRACK.barrierHeight, segLen + 0.15);
-    const barrierMat = new THREE.MeshStandardMaterial({ color: 0x3b4353, metalness: 0.65, roughness: 0.42 });
-    const bars = new THREE.InstancedMesh(barrierGeo, barrierMat, total);
-    bars.castShadow = false;
-    bars.receiveShadow = true;
+    const offset = this.halfWidth + this.shoulder + 0.55;
 
-    const stripGeo = new THREE.BoxGeometry(0.2, 0.07, segLen);
-    const stripMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+    const wallGeo = new THREE.BoxGeometry(0.42, 1.05, segLen + 0.1);
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xe4e7ec, roughness: 0.72, metalness: 0.08 });
+    const walls = new THREE.InstancedMesh(wallGeo, wallMat, total);
+    walls.receiveShadow = true;
+
+    const stripGeo = new THREE.BoxGeometry(0.46, 0.26, segLen);
+    const stripMat = new THREE.MeshStandardMaterial({ color: 0xd0141c, roughness: 0.55, metalness: 0.1 });
     const strips = new THREE.InstancedMesh(stripGeo, stripMat, total);
 
+    const railGeo = new THREE.BoxGeometry(0.12, 0.12, segLen);
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.8, roughness: 0.3 });
+    const rails = new THREE.InstancedMesh(railGeo, railMat, total);
+
     const dummy = new THREE.Object3D();
-    const offset = this.halfWidth + this.shoulder + 0.1;
     let idx = 0;
     for (let i = 0; i < perSide; i++) {
-      const dist = i * segLen;
-      const sample = this.sampleAt(dist);
+      const sample = this.sampleAt(i * segLen);
       const yaw = Math.atan2(sample.tan.x, sample.tan.z);
       for (const sign of [1, -1]) {
         const px = sample.pos.x + sample.right.x * offset * sign;
         const pz = sample.pos.z + sample.right.z * offset * sign;
-        dummy.position.set(px, TRACK.barrierHeight / 2, pz);
+        dummy.position.set(px, 0.52, pz);
         dummy.rotation.set(0, yaw, 0);
         dummy.updateMatrix();
-        bars.setMatrixAt(idx, dummy.matrix);
-        dummy.position.y = TRACK.barrierHeight + 0.02;
+        walls.setMatrixAt(idx, dummy.matrix);
+        dummy.position.y = 1.16;
         dummy.updateMatrix();
         strips.setMatrixAt(idx, dummy.matrix);
+        dummy.position.y = 1.34;
+        dummy.updateMatrix();
+        rails.setMatrixAt(idx, dummy.matrix);
         idx++;
       }
     }
-    bars.instanceMatrix.needsUpdate = true;
+    walls.instanceMatrix.needsUpdate = true;
     strips.instanceMatrix.needsUpdate = true;
-    this.group.add(bars, strips);
-    this.barriers = bars;
+    rails.instanceMatrix.needsUpdate = true;
+    this.group.add(walls, strips, rails);
+    this.barriers = walls;
+  }
+
+  _buildSponsors() {
+    const texts = ["APEX ANADOLU", "MET PRODUCTION", "BOĞAZ GT", "NITRO", "İSTANBUL", "TURBO"];
+    const spacing = 46;
+    const perSide = Math.floor(this.length / spacing);
+    const geo = new THREE.PlaneGeometry(7.4, 1.0);
+    const mats = texts.map(
+      (text) => new THREE.MeshBasicMaterial({ map: bannerTexture(text), transparent: true, toneMapped: false })
+    );
+    for (let i = 0; i < perSide; i++) {
+      const dist = i * spacing + 12;
+      const s = this.sampleAt(dist);
+      const yaw = Math.atan2(s.tan.x, s.tan.z);
+      for (const sign of [1, -1]) {
+        const mat = mats[(i + (sign > 0 ? 0 : 3)) % texts.length];
+        const board = new THREE.Mesh(geo, mat);
+        board.position.set(
+          s.pos.x + s.right.x * (this.halfWidth + this.shoulder + 0.75) * sign,
+          0.62,
+          s.pos.z + s.right.z * (this.halfWidth + this.shoulder + 0.75) * sign
+        );
+        board.rotation.y = yaw + (sign > 0 ? Math.PI / 2 : -Math.PI / 2);
+        this.group.add(board);
+      }
+    }
   }
 
   _buildGate() {
     const s0 = this.samples[0];
     const gate = new THREE.Group();
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x1d222c, metalness: 0.6, roughness: 0.35 });
-    const pillarGeo = new THREE.BoxGeometry(0.6, 7.2, 0.6);
-    const offset = this.halfWidth + this.shoulder - 0.6;
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x222a36, metalness: 0.65, roughness: 0.32 });
+    const pillarGeo = new THREE.BoxGeometry(0.7, 8.2, 0.7);
+    const offset = this.halfWidth + this.shoulder - 0.4;
     for (const sign of [1, -1]) {
       const pillar = new THREE.Mesh(pillarGeo, pillarMat);
-      pillar.position.set(s0.p.x + s0.r.x * offset * sign, 3.6, s0.p.z + s0.r.z * offset * sign);
+      pillar.position.set(s0.p.x + s0.r.x * offset * sign, 4.1, s0.p.z + s0.r.z * offset * sign);
+      pillar.castShadow = true;
       gate.add(pillar);
     }
     const beam = new THREE.Mesh(
-      new THREE.BoxGeometry(offset * 2 + 0.6, 1.5, 0.7),
-      new THREE.MeshStandardMaterial({ color: 0x0e1116, metalness: 0.5, roughness: 0.4 })
+      new THREE.BoxGeometry(offset * 2 + 0.7, 1.7, 0.8),
+      new THREE.MeshStandardMaterial({ color: 0x141a24, metalness: 0.55, roughness: 0.35 })
     );
-    beam.position.set(s0.p.x, 7.4, s0.p.z);
+    beam.position.set(s0.p.x, 8.4, s0.p.z);
     beam.rotation.y = -this.startYaw;
     gate.add(beam);
 
     const banner = new THREE.Mesh(
-      new THREE.PlaneGeometry(offset * 1.5, 1.35),
-      new THREE.MeshBasicMaterial({ map: bannerTexture("APEX ANADOLU  ·  START / FINISH"), transparent: true })
+      new THREE.PlaneGeometry(offset * 1.7, 1.5),
+      new THREE.MeshBasicMaterial({ map: bannerTexture("APEX ANADOLU  ·  START / FINISH"), transparent: true, toneMapped: false })
     );
-    banner.position.set(s0.p.x - s0.t.x * 0.4, 7.4, s0.p.z - s0.t.z * 0.4);
+    banner.position.set(s0.p.x - s0.t.x * 0.45, 8.4, s0.p.z - s0.t.z * 0.45);
     banner.rotation.y = Math.PI - this.startYaw;
     gate.add(banner);
 
     this.startLights = [];
     for (let i = 0; i < 5; i++) {
       const lamp = new THREE.Mesh(
-        new THREE.SphereGeometry(0.19, 10, 8),
-        new THREE.MeshBasicMaterial({ color: 0x2a0a0a })
+        new THREE.SphereGeometry(0.22, 12, 10),
+        new THREE.MeshBasicMaterial({ color: 0x2a0a0a, toneMapped: false })
       );
-      const lateral = (i - 2) * 1.6;
+      const lateral = (i - 2) * 1.8;
       lamp.position.set(
-        s0.p.x + s0.r.x * lateral - s0.t.x * 0.5,
-        6.5,
-        s0.p.z + s0.r.z * lateral - s0.t.z * 0.5
+        s0.p.x + s0.r.x * lateral - s0.t.x * 0.55,
+        7.3,
+        s0.p.z + s0.r.z * lateral - s0.t.z * 0.55
       );
       gate.add(lamp);
       this.startLights.push(lamp);
