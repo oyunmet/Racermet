@@ -41,8 +41,9 @@ export default defineConfig({
       visualEditAgent: true,
     }),
     // No inspector: a restarted dev server would race the old one for port 9229 and crash.
-    cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: false }),
-    tanstackStart({ srcDirectory: "src" }),
+    // On Vercel the Cloudflare worker target is skipped: the game ships as a static SPA instead.
+    ...(process.env.VERCEL ? [] : [cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: false })]),
+    tanstackStart({ srcDirectory: "src", ...(process.env.VERCEL ? { spa: { enabled: true } } : {}) }),
     react(),
   ],
 });
