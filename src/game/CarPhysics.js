@@ -16,6 +16,9 @@ export default class CarPhysics {
     this.steer = 0;
     this.speed = 0;
     this.vSide = 0;
+    this.drifting = false;
+    this.driftAmount = 0;
+    this.driftAngle = 0;
     this.gear = 1;
     this.rpm = 900;
     this.nitro = stats.nitroCap;
