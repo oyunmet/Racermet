@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { TIME_PRESETS, ENV_MODELS } from "./config";
-import { seededRandom, windowTexture, glowTexture } from "./utils";
+import { seededRandom, windowTexture, glowTexture, grassTexture } from "./utils";
 
 /**
  * Çevre: aydınlık gökyüzü, güneş, bulutlar, gerçekçi evler,
@@ -269,19 +269,20 @@ export default class Environment {
     const center = bbox.getCenter(new THREE.Vector3());
     const geo = new THREE.PlaneGeometry(size.x + 460, size.z + 460, 1, 1);
     geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x6f7d5e, roughness: 0.98, metalness: 0 });
+    const grass = grassTexture();
+    grass.anisotropy = 8;
+    const mat = new THREE.MeshStandardMaterial({
+      map: grass,
+      color: 0xffffff,
+      roughness: 1,
+      metalness: 0,
+    });
     this.ground = new THREE.Mesh(geo, mat);
     this.ground.position.set(center.x, -0.14, center.z);
     this.ground.receiveShadow = true;
     this.group.add(this.ground);
 
-    const cityGeo = new THREE.PlaneGeometry(size.x + 150, size.z + 150, 1, 1);
-    cityGeo.rotateX(-Math.PI / 2);
-    const cityMat = new THREE.MeshStandardMaterial({ color: 0x9ba0a6, roughness: 0.95, metalness: 0.02 });
-    this.cityGround = new THREE.Mesh(cityGeo, cityMat);
-    this.cityGround.position.set(center.x, -0.09, center.z);
-    this.cityGround.receiveShadow = true;
-    this.group.add(this.cityGround);
+    // Önceki geniş gri şehir plakası kaldırıldı; binalar artık doğal zemin üzerinde durur.
     this._bbox = { center, size };
   }
 
