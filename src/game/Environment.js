@@ -462,6 +462,18 @@ export default class Environment {
         console.warn("[APEX] Mimari GLB yüklenemedi:", error?.message || error);
       }
     }
+    // Harici GLB ağına erişilemezse oyunun çevresi boş kalmasın:
+    // repoda bulunan yerel şehir modelleri güvenli yedek olarak yüklenir.
+    if (models.length < 2) {
+      for (const url of ENV_MODELS.fallbackBuildings || []) {
+        const model = await this.assets.loadProp(url);
+        if (!model || !this.group) continue;
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        if (size.y > 0.1 && size.x > 0.1 && size.z > 0.1) models.push({ model, size });
+      }
+    }
     if (!this.group || !models.length) return;
 
     // Yerleşimler pist örneklerinden deterministik üretilir; model tabanı zemine
