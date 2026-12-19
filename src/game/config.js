@@ -69,6 +69,11 @@ export const ENV_MODELS = {
     "https://cdn.mint.gg/owned-artifacts/3a7744c658fd2970101d362ab1579f3fb023b131e9f00c0312f52d43fc2a842d",
     "https://cdn.mint.gg/owned-artifacts/3a7744c658fd2970101d362ab1579f3fb023b131e9f00c0312f52d43fc2a842d",
   ],
+  fallbackBuildings: [
+    `${CDN}/buildings/building-type-a.glb`,
+    `${CDN}/buildings/building-type-c.glb`,
+    `${CDN}/buildings/building-type-e.glb`,
+  ],
   trees: [`${CDN}/buildings/tree-large.glb`, `${CDN}/buildings/tree-small.glb`],
   props: [
     `${CDN}/racing/track-tents.glb`,
