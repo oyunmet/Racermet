@@ -776,7 +776,7 @@ export default class RaceEngine {
         tail.scale.setScalar(braking ? 1.7 : 1.05);
       });
     }
-    this.nitroFx?.setActive(p.nitroActive, clamp(p.speed / 60, 0.2, 1));
+    this.nitroFx?.setActive(p.nitroActive, clamp(p.speed / 60, 0.2, 1), dt);
   }
 
   _emitHud(force = false, dt = 0) {
