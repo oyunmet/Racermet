@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Coins, Cog, Diamond, Flag, Play, ShoppingBag, Wrench } from "lucide-react";
+import { BookOpen, ChevronRight, Coins, Cog, Diamond, Flag, Play, ShoppingBag, Wrench } from "lucide-react";
 import MenuStats from "@/components/menu/MenuStats";
 import ModePicker from "@/components/menu/ModePicker";
 import SettingsPanel from "@/components/SettingsPanel";
@@ -125,6 +125,12 @@ export default function MainMenu() {
                 <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-gold/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
                 <Play className="h-4 w-4 fill-current" /> Yarışa Başla
               </button>
+              <Link
+                to="/story"
+                className="apex-btn rounded-xl border border-menu-border bg-menu-surface px-5 py-3.5 text-[13px] text-menu-ink hover:border-gold"
+              >
+                <BookOpen className="h-4 w-4" /> Hikâye Atölyesi
+              </Link>
               <Link
                 to="/garage"
                 className="apex-btn rounded-xl border border-menu-border bg-menu-surface px-5 py-3.5 text-[13px] text-menu-ink hover:border-gold"
