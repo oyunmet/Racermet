@@ -30,7 +30,6 @@ export default class Environment {
     this._buildGround();
     this._buildHills();
     this._buildCity();
-    this._buildHouses();
     this._buildLamps();
     this._buildRoadsideProps();
     this._buildPedestrians();
@@ -327,47 +326,8 @@ export default class Environment {
   }
 
   _buildCity() {
-    const types = 5;
-    const perType = 12;
-    const rand = seededRandom(77);
-    for (let t = 0; t < types; t++) {
-      const tex = windowTexture(t * 13 + 3, 0.08);
-      const mat = new THREE.MeshStandardMaterial({
-        map: tex,
-        emissiveMap: tex,
-        emissive: 0xffffff,
-        emissiveIntensity: 0.08,
-        color: 0xd8dde4,
-        roughness: 0.8,
-        metalness: 0.08,
-      });
-      this.cityMats.push(mat);
-      const w = 16 + t * 4;
-      const d = 16 + ((t * 7) % 12);
-      const h = 34 + t * 16;
-      const geo = new THREE.BoxGeometry(w, h, d);
-      const mesh = new THREE.InstancedMesh(geo, mat, perType);
-      const dummy = new THREE.Object3D();
-      let placed = 0;
-      let guard = 0;
-      while (placed < perType && guard < perType * 60) {
-        guard++;
-        const spot = this._spot(56, 190);
-        const radius = Math.hypot(w, d) * 0.55;
-        if (!this._fits(spot.x, spot.z, radius)) continue;
-        const scale = 0.8 + rand() * 0.8;
-        dummy.position.set(spot.x, (h * scale) / 2 - 0.1, spot.z);
-        dummy.rotation.set(0, spot.yaw + rand() * 0.7, 0);
-        dummy.scale.set(scale, scale, scale);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(placed, dummy.matrix);
-        placed++;
-      }
-      mesh.count = placed;
-      mesh.instanceMatrix.needsUpdate = true;
-      this.group.add(mesh);
-    }
-
+    // Uzak siluette birkaç İstanbul işareti; yakın çevrede kutu bloklar yerine
+    // lisanslı, dokulu GLB mimari modelleri kullanılır.
     this._buildMosque(-470, 520, 1);
     this._buildTower(760, 470, 78);
     this._buildTower(-720, -380, 60);
@@ -484,30 +444,64 @@ export default class Environment {
   }
 
   async _loadGlbBuildings() {
-    const rand = seededRandom(123);
-    for (let i = 0; i < ENV_MODELS.buildings.length; i++) {
-      const model = await this.assets.loadProp(ENV_MODELS.buildings[i]);
-      if (!model || !this.group) continue;
-      const box = new THREE.Box3().setFromObject(model);
-      const size = box.getSize(new THREE.Vector3());
-      const targetHeight = 18 + rand() * 26;
-      const scale = targetHeight / (size.y || 1);
-      for (let k = 0; k < 3; k++) {
-        const spot = this._spot(46, 120);
-        const radius = (Math.max(size.x, size.z) * scale) / 2;
-        if (!this._fits(spot.x, spot.z, radius)) continue;
-        const clone = model.clone();
-        clone.scale.setScalar(scale);
-        clone.position.set(spot.x, 0, spot.z);
-        clone.rotation.y = rand() * Math.PI * 2;
-        clone.traverse((o) => {
-          if (o.isMesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
-          }
-        });
-        this.group.add(clone);
+    const urls = ENV_MODELS.buildings || [];
+    const lowPower = this.settings.quality === "low" ||
+      (typeof window !== "undefined" && window.innerWidth < 760);
+    const targetCount = lowPower ? 10 : 18;
+    const models = [];
+    for (const url of urls) {
+      try {
+        const model = await this.assets.loadProp(url);
+        if (model && this.group) {
+          model.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(model);
+          const size = box.getSize(new THREE.Vector3());
+          if (size.y > 0.1 && size.x > 0.1 && size.z > 0.1) models.push({ model, size });
+        }
+      } catch (error) {
+        console.warn("[APEX] Mimari GLB yüklenemedi:", error?.message || error);
       }
+    }
+    if (!this.group || !models.length) return;
+
+    // Yerleşimler pist örneklerinden deterministik üretilir; model tabanı zemine
+    // oturtulur, dönüşü yol teğetine göre yapılır ve pist güvenlik payı korunur.
+    let placed = 0;
+    for (let i = 0; i < targetCount * 3 && placed < targetCount; i++) {
+      const entry = models[i % models.length];
+      const dist = (i + 0.5) * (this.track.length / targetCount);
+      const sample = this.track.sampleAt(dist);
+      const side = i % 2 === 0 ? 1 : -1;
+      const lateral = 31 + (i % 3) * 4;
+      const x = sample.pos.x + sample.right.x * lateral * side;
+      const z = sample.pos.z + sample.right.z * lateral * side;
+      const targetHeight = 8.5 + (i % 4) * 1.1;
+      const scale = targetHeight / entry.size.y;
+      const radius = Math.max(entry.size.x, entry.size.z) * scale * 0.52;
+      if (!this._fits(x, z, radius)) continue;
+
+      const clone = entry.model.clone(true);
+      clone.scale.setScalar(scale);
+      clone.position.set(x, 0, z);
+      clone.rotation.y = Math.atan2(sample.tan.x, sample.tan.z) + (i % 3 - 1) * 0.12;
+      clone.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          if (obj.material) {
+            const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+            materials.forEach((material) => {
+              material.side = THREE.FrontSide;
+              material.needsUpdate = true;
+            });
+          }
+        }
+      });
+      this.group.add(clone);
+      placed++;
+    }
+    if (placed < targetCount) {
+      console.warn(`[APEX] Mimari yerleşimi: ${placed}/${targetCount} model pist açıklığına sığdı.`);
     }
   }
 
