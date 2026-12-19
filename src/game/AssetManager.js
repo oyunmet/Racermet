@@ -34,7 +34,13 @@ export default class AssetManager {
   async loadCarModel(id, paint) {
     const cfg = CAR_MODELS.find((c) => c.id === id) || CAR_MODELS[0];
     try {
-      const gltf = await this.load(cfg.url);
+      let gltf;
+      try {
+        gltf = await this.load(cfg.url);
+      } catch (primaryError) {
+        if (!cfg.fallbackUrl) throw primaryError;
+        gltf = await this.load(cfg.fallbackUrl);
+      }
       const built = this.prepareCar(gltf.scene, cfg, paint);
       built.modelId = cfg.id;
       return built;
@@ -76,7 +82,7 @@ export default class AssetManager {
     root.position.set(-center.x, -box.min.y, -center.z);
     root.updateMatrixWorld(true);
 
-    this.paintCar(root, paint);
+    if (!cfg.preserveMaterials) this.paintCar(root, paint);
 
     const wheels = [];
     const q = new THREE.Quaternion();
