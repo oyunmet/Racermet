@@ -45,8 +45,8 @@ async function generateStory({request}){
    method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},
    body:JSON.stringify({
     model:"gpt-5.5",...(previousResponseId&&!isStart?{previous_response_id:previousResponseId}:{}),
-    instructions,input,tools:[{type:"image_generation",size:"1536x1024",quality:"high"}],
-    tool_choice:"required",text:{format:{type:"json_object"}}
+    instructions,input,tools:[{type:"image_generation",model:"gpt-image-2.5-flare",action:"generate",size:"1536x1024",quality:"high"}],
+    tool_choice:{type:"image_generation"},text:{format:{type:"json_object"}}
    })
   });
   const payload=await upstream.json();
