@@ -24,9 +24,6 @@ export default class CarPhysics {
     this.nitro = stats.nitroCap;
     this.nitroActive = false;
     this.offTrack = false;
-    this.drifting = false;
-    this.driftAmount = 0;
-    this.driftAngle = 0;
     this.wheelSpin = 0;
     this.hint = -1;
     this.impact = 0;
@@ -45,11 +42,22 @@ export default class CarPhysics {
     this.steer = 0;
     this.speed = 0;
     this.vSide = 0;
+    this.drifting = false;
+    this.driftAmount = 0;
+    this.driftAngle = 0;
     this.gear = 1;
     this.rpm = 900;
+    this.nitro = this.stats.nitroCap;
+    this.nitroActive = false;
+    this.offTrack = false;
+    this.wheelSpin = 0;
     this.hint = -1;
     this.impact = 0;
-    this.nitro = this.stats.nitroCap;
+    this.lateral = 0;
+    this.trackDist = 0;
+    this.throttle = 0;
+    this.braking = false;
+    this.wrongWay = false;
     this.forward.set(Math.sin(yaw), 0, Math.cos(yaw));
     this.side.set(Math.cos(yaw), 0, -Math.sin(yaw));
   }
