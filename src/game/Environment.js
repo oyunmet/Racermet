@@ -456,7 +456,7 @@ export default class Environment {
           model.updateMatrixWorld(true);
           const box = new THREE.Box3().setFromObject(model);
           const size = box.getSize(new THREE.Vector3());
-          if (size.y > 0.1 && size.x > 0.1 && size.z > 0.1) models.push({ model, size });
+          if (size.y > 0.1 && size.x > 0.1 && size.z > 0.1) models.push({ model, size, minY: box.min.y });
         }
       } catch (error) {
         console.warn("[APEX] Mimari GLB yüklenemedi:", error?.message || error);
@@ -494,7 +494,7 @@ export default class Environment {
 
       const clone = entry.model.clone(true);
       clone.scale.setScalar(scale);
-      clone.position.set(x, 0, z);
+      clone.position.set(x, -entry.minY * scale, z);
       clone.rotation.y = Math.atan2(sample.tan.x, sample.tan.z) + (i % 3 - 1) * 0.12;
       clone.traverse((obj) => {
         if (obj.isMesh) {
