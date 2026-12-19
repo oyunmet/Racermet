@@ -138,6 +138,7 @@ export default class Effects {
     this.confettiMesh = null;
     this.confetti = [];
     this.flames = [];
+    this.flameTime = 0;
   }
 
   _createMarks(count) {
@@ -235,12 +236,15 @@ export default class Effects {
       this.flames.push(flame);
     }
     return {
-      setActive: (active, intensity = 1) => {
-        for (const flame of this.flames) {
+      setActive: (active, intensity = 1, dt = 1 / 60) => {
+        this.flameTime += Math.min(dt, 0.05);
+        const pulse = 0.88 + Math.sin(this.flameTime * 34) * 0.1 + Math.sin(this.flameTime * 19) * 0.05;
+        for (let i = 0; i < this.flames.length; i++) {
+          const flame = this.flames[i];
           flame.visible = active;
           if (active) {
-            const pulse = 0.7 + Math.random() * 0.6;
-            flame.scale.set(pulse, pulse, (1.1 + intensity * 0.9) * (0.7 + Math.random() * 0.5));
+            const sidePulse = pulse * (i === 0 ? 0.98 : 1.02);
+            flame.scale.set(sidePulse, sidePulse, (1.05 + intensity * 1.05) * sidePulse);
           }
         }
       },
