@@ -115,9 +115,9 @@ export default class Track {
     // Asfalt — gündüz için daha açık ton
     const asphalt = new THREE.MeshStandardMaterial({
       map: asphaltTexture(),
-      color: 0xb9bfc8,
-      roughness: 0.78,
-      metalness: 0.06,
+      color: 0x41464d,
+      roughness: 0.9,
+      metalness: 0.015,
     });
     asphalt.map.repeat.set(1, 1);
     this.roadMaterial = asphalt;
@@ -126,7 +126,7 @@ export default class Track {
     this.group.add(this.road);
 
     // Banket (açık beton)
-    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.92, metalness: 0.03 });
+    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x777d83, roughness: 0.94, metalness: 0.01 });
     this.group.add(this._ribbon(this.halfWidth + this.shoulder / 2, this.shoulder, -0.03, shoulderMat));
     this.group.add(this._ribbon(-(this.halfWidth + this.shoulder / 2), this.shoulder, -0.03, shoulderMat));
 
