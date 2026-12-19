@@ -19,13 +19,18 @@ export const TRACK = {
 };
 
 // Repodaki gerçek dosya adları (public/models/cars)
+const REALISTIC_CARS = {
+  blue: "https://cdn.mint.gg/owned-artifacts/ae7f89e79ee0f1ac526fe373eaf9c452a6e4840aebdeeca741fa8aac7dd50947",
+  gray: "https://cdn.mint.gg/owned-artifacts/8613efbd52c92ba1b9c577dc3845483bdc53861edad274584ec178b602b27cef",
+  supercar: "https://cdn.mint.gg/owned-artifacts/aaf9f259c48b347ee9a6cd24e5f0cbcd5926c8b4fe7af542b1937079cbb38166",
+};
 export const CAR_MODELS = [
-  { id: "sedan-sports", name: "Boğaz GT", url: `${CDN}/cars/sedan-sports.glb`, rotationY: Math.PI, scale: 1 },
-  { id: "race", name: "Apex R", url: `${CDN}/cars/race.glb`, rotationY: Math.PI, scale: 1 },
-  { id: "race-future", name: "Fütürist", url: `${CDN}/cars/race-future.glb`, rotationY: Math.PI, scale: 1 },
-  { id: "hatchback-sports", name: "Hatch Sport", url: `${CDN}/cars/hatchback-sports.glb`, rotationY: Math.PI, scale: 1 },
-  { id: "sedan", name: "Sedan", url: `${CDN}/cars/sedan.glb`, rotationY: Math.PI, scale: 1 },
-  { id: "van", name: "Van", url: `${CDN}/cars/van.glb`, rotationY: Math.PI, scale: 1 },
+  { id: "sedan-sports", name: "Boğaz GT", url: REALISTIC_CARS.blue, fallbackUrl: `${CDN}/cars/sedan-sports.glb`, rotationY: Math.PI, scale: 1, preserveMaterials: true },
+  { id: "race", name: "Apex R", url: REALISTIC_CARS.supercar, fallbackUrl: `${CDN}/cars/race.glb`, rotationY: Math.PI, scale: 1, preserveMaterials: true },
+  { id: "race-future", name: "Fütürist", url: REALISTIC_CARS.gray, fallbackUrl: `${CDN}/cars/race-future.glb`, rotationY: Math.PI, scale: 1, preserveMaterials: true },
+  { id: "hatchback-sports", name: "Hatch Sport", url: REALISTIC_CARS.blue, fallbackUrl: `${CDN}/cars/hatchback-sports.glb`, rotationY: Math.PI, scale: 1, preserveMaterials: true },
+  { id: "sedan", name: "Sedan LX", url: REALISTIC_CARS.gray, fallbackUrl: `${CDN}/cars/sedan.glb`, rotationY: Math.PI, scale: 1, preserveMaterials: true },
+  { id: "van", name: "Van Custom", url: REALISTIC_CARS.supercar, fallbackUrl: `${CDN}/cars/van.glb`, rotationY: Math.PI, scale: 1, preserveMaterials: true },
 ];
 
 export const PLAYER_MODEL = "sedan-sports";
@@ -60,12 +65,9 @@ export const RIVALS = [
 // Repodaki gerçek çevre dosyaları
 export const ENV_MODELS = {
   buildings: [
-    `${CDN}/buildings/building-type-a.glb`,
-    `${CDN}/buildings/building-type-c.glb`,
-    `${CDN}/buildings/building-type-e.glb`,
-    `${CDN}/buildings/building-type-g.glb`,
-    `${CDN}/buildings/building-type-i.glb`,
-    `${CDN}/buildings/building-type-k.glb`,
+    "https://cdn.mint.gg/owned-artifacts/771b8a98f2ed39ea5e6c3785952c02346407e775492f6d176d46326307cd42a3",
+    "https://cdn.mint.gg/owned-artifacts/3a7744c658fd2970101d362ab1579f3fb023b131e9f00c0312f52d43fc2a842d",
+    "https://cdn.mint.gg/owned-artifacts/dc9eb91b5df48312d60a1dbd2fb1105a8838f958b7a2be7b038fd2d1ed240b6e",
   ],
   trees: [`${CDN}/buildings/tree-large.glb`, `${CDN}/buildings/tree-small.glb`],
   props: [
