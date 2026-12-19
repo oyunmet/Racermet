@@ -23,6 +23,7 @@ export default class CarPhysics {
     this.offTrack = false;
     this.drifting = false;
     this.driftAmount = 0;
+    this.driftAngle = 0;
     this.wheelSpin = 0;
     this.hint = -1;
     this.impact = 0;
@@ -115,9 +116,15 @@ export default class CarPhysics {
     vF = clamp(vF, -P.maxReverse, maxSpeed);
 
     // 4) Yanal tutuş
+    // Viraj yükünde tutuş kademeli azalır; el freni kontrollü drift başlatır.
+    // Böylece araç yalnızca yön değiştirmek yerine ağırlığını dışarı taşır.
+    const steeringLoad = clamp(Math.abs(this.steer) * speedAbs0 / 24, 0, 1);
+    const cornerGrip = 1 - steeringLoad * 0.28;
+    const handbrakeGrip = input.handbrake ? 0.2 : 1;
     const grip =
       this.stats.grip *
-      (input.handbrake ? 0.16 : 1) *
+      cornerGrip *
+      handbrakeGrip *
       (this.offTrack ? 0.55 : 1) *
       (this.rain ? 0.8 : 1);
     vS *= Math.exp(-grip * dt);
@@ -150,8 +157,12 @@ export default class CarPhysics {
     this.speed = this.vel.dot(this.forward);
     this.vSide = this.vel.dot(this.side);
     const sp = Math.max(0, this.speed);
-    this.driftAmount = clamp(Math.abs(this.vSide) / 9, 0, 1);
-    this.drifting = Math.abs(this.vSide) > 3.2 && this.speed > 8;
+    this.driftAngle = Math.atan2(this.vSide, Math.max(Math.abs(this.speed), 1));
+    this.driftAmount = clamp(Math.abs(this.driftAngle) / 0.48, 0, 1);
+    this.drifting =
+      this.speed > 8 &&
+      Math.abs(this.driftAngle) > 0.12 &&
+      (Math.abs(this.steer) > 0.12 || !!input.handbrake);
     this.wheelSpin += (this.speed / P.wheelRadius) * dt;
 
     let gear = 1;
