@@ -152,12 +152,38 @@ export default class AssetManager {
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x171d25, roughness: 0.52, metalness: 0.58 });
     const frontLampMat = new THREE.MeshBasicMaterial({ color: 0xffedc2, toneMapped: false });
     const rearLampMat = new THREE.MeshBasicMaterial({ color: 0xf32620, toneMapped: false });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.52, 4.05), bodyMat);
-    body.position.y = 0.58;
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.12, 1.05), bodyMat);
-    hood.position.set(0, 0.86, 1.25);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.48, 1.82), glassMat);
-    cabin.position.set(0, 1.02, -0.22);
+    // Extruded side profiles replace the distant box silhouette with a sloped
+    // hood, raised beltline and a proper fastback roof without adding draw calls.
+    const bodyProfile = new THREE.Shape();
+    bodyProfile.moveTo(-2.08, 0.39);
+    bodyProfile.lineTo(-1.78, 0.57);
+    bodyProfile.lineTo(-0.98, 0.72);
+    bodyProfile.lineTo(1.12, 0.69);
+    bodyProfile.lineTo(1.9, 0.5);
+    bodyProfile.lineTo(2.08, 0.38);
+    bodyProfile.lineTo(1.82, 0.29);
+    bodyProfile.lineTo(-1.84, 0.29);
+    bodyProfile.closePath();
+    const bodyGeometry = new THREE.ExtrudeGeometry(bodyProfile, {
+      depth: 1.72, bevelEnabled: true, bevelSegments: 2,
+      steps: 1, bevelSize: 0.055, bevelThickness: 0.045,
+    });
+    bodyGeometry.translate(0, 0, -0.86);
+    bodyGeometry.rotateY(Math.PI / 2);
+    const body = new THREE.Mesh(bodyGeometry, bodyMat);
+    const cabinProfile = new THREE.Shape();
+    cabinProfile.moveTo(-1.02, 0.68);
+    cabinProfile.lineTo(-0.52, 1.2);
+    cabinProfile.lineTo(0.48, 1.2);
+    cabinProfile.lineTo(1.14, 0.68);
+    cabinProfile.closePath();
+    const cabinGeometry = new THREE.ExtrudeGeometry(cabinProfile, {
+      depth: 1.36, bevelEnabled: true, bevelSegments: 2,
+      steps: 1, bevelSize: 0.035, bevelThickness: 0.03,
+    });
+    cabinGeometry.translate(0, 0, -0.68);
+    cabinGeometry.rotateY(Math.PI / 2);
+    const cabin = new THREE.Mesh(cabinGeometry, glassMat);
     const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.16, 0.18), trimMat);
     frontBumper.position.set(0, 0.38, 2.06);
     const grille = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.13, 0.04), trimMat);
@@ -166,7 +192,7 @@ export default class AssetManager {
     rearDiffuser.position.set(0, 0.35, -2.06);
     const rearWing = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.07, 0.28), trimMat);
     rearWing.position.set(0, 1.12, -1.88);
-    proxy.add(body, hood, cabin, frontBumper, grille, rearDiffuser, rearWing);
+    proxy.add(body, cabin, frontBumper, grille, rearDiffuser, rearWing);
     for (const x of [-0.62, 0.62]) {
       const headlamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.11, 0.045), frontLampMat);
       headlamp.position.set(x, 0.72, 2.045);
