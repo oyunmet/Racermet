@@ -21,6 +21,7 @@ export default function RaceScreen() {
   const [paused, setPaused] = useState(false);
   const [results, setResults] = useState(null);
   const [error, setError] = useState(null);
+  const [musicInfo, setMusicInfo] = useState({ name: "Apex Overdrive", style: "Hard Rock", index: 1, total: 4 });
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -78,6 +79,14 @@ export default function RaceScreen() {
   }, [runId]);
 
   useEffect(() => {
+    const timer = window.setInterval(() => {
+      const info = engineRef.current?.audio?.getMusicInfo?.();
+      if (info) setMusicInfo(info);
+    }, 650);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
     const startAudio = () => engineRef.current?.audio?.start?.().catch?.(() => {});
     window.addEventListener("pointerdown", startAudio, { once: true });
     window.addEventListener("keydown", startAudio, { once: true });
@@ -127,6 +136,8 @@ export default function RaceScreen() {
         <PauseMenu
           settings={save.settings}
           onSettingsChange={changeSettings}
+          musicInfo={musicInfo}
+          onNextTrack={() => engineRef.current?.audio?.nextTrack?.()}
           camera={hud?.camera}
           onCamera={() => {
             engineRef.current?.cycleCamera();
