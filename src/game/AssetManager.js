@@ -733,10 +733,32 @@ export default class AssetManager {
       lugs.instanceMatrix.needsUpdate = true;
       wheel.add(lugs);
 
+      const rotorHoleGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.008, 8);
+      rotorHoleGeo.rotateZ(Math.PI / 2);
+      const rotorHoleMat = new THREE.MeshStandardMaterial({ color: 0x292e34, roughness: 0.88 });
+      const sidewallRingGeo = new THREE.TorusGeometry(0.286, 0.006, 5, 32);
+      sidewallRingGeo.rotateY(Math.PI / 2);
+      const sidewallMat = new THREE.MeshStandardMaterial({ color: 0x353a40, roughness: 0.86 });
       for (const side of [-1, 1]) {
         const rotor = new THREE.Mesh(rotorGeo, rotorMat);
         rotor.position.x = side * 0.105;
         wheel.add(rotor);
+
+        // Drilled rotor ventilation and a molded sidewall ring add detail at close range.
+        const holes = new THREE.InstancedMesh(rotorHoleGeo, rotorHoleMat, 12);
+        const holeDummy = new THREE.Object3D();
+        for (let hole = 0; hole < 12; hole++) {
+          const angle = (hole / 12) * Math.PI * 2;
+          holeDummy.position.set(side * 0.13, Math.cos(angle) * 0.15, Math.sin(angle) * 0.15);
+          holeDummy.updateMatrix();
+          holes.setMatrixAt(hole, holeDummy.matrix);
+        }
+        holes.instanceMatrix.needsUpdate = true;
+        wheel.add(holes);
+
+        const sidewallRing = new THREE.Mesh(sidewallRingGeo, sidewallMat);
+        sidewallRing.position.x = side * 0.145;
+        wheel.add(sidewallRing);
 
         const rim = new THREE.Mesh(rimGeo, rimMat);
         rim.position.x = side * 0.145;
