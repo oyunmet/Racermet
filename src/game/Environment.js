@@ -23,6 +23,14 @@ export default class Environment {
     this.houseMats = [];
     this.cityMats = [];
     this.walkers = [];
+    const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+    const smallViewport = typeof window !== "undefined" && Math.min(window.innerWidth, window.innerHeight) < 680;
+    this.qualityTier = settings.quality === "high" ? "high" :
+      (settings.quality === "low" || /Android|iPhone|iPad|iPod/i.test(ua) || smallViewport ? "low" : "medium");
+    this.cityCellSize = this.track.length / 12;
+    this.cityCells = new Map();
+    this._cityCullTimer = 0;
+    this.cityCullRange = this.qualityTier === "low" ? 430 : this.qualityTier === "medium" ? 610 : 820;
 
     this._buildLights();
     this._buildSky();
@@ -38,6 +46,36 @@ export default class Environment {
     this._buildRain();
     this.applyPreset(this.timeOfDay);
     this.setRain(this.rainOn);
+  }
+
+  _getCityCell(dist) {
+    const normalized = ((dist % this.track.length) + this.track.length) % this.track.length;
+    const index = Math.floor(normalized / this.cityCellSize);
+    let cell = this.cityCells.get(index);
+    if (!cell) {
+      const centerDist = (index + 0.5) * this.cityCellSize;
+      const sample = this.track.sampleAt(centerDist);
+      const group = new THREE.Group();
+      group.name = `city-cell-${index}`;
+      group.position.set(0, 0, 0);
+      this.group.add(group);
+      cell = { group, x: sample.pos.x, z: sample.pos.z, index };
+      this.cityCells.set(index, cell);
+    }
+    return cell.group;
+  }
+
+  _updateCityCells(camera, dt) {
+    if (!camera || !this.cityCells.size) return;
+    this._cityCullTimer += dt;
+    if (this._cityCullTimer < 0.18) return;
+    this._cityCullTimer = 0;
+    const rangeSq = this.cityCullRange * this.cityCullRange;
+    for (const cell of this.cityCells.values()) {
+      const dx = camera.position.x - cell.x;
+      const dz = camera.position.z - cell.z;
+      cell.group.visible = dx * dx + dz * dz <= rangeSq;
+    }
   }
 
   _buildLights() {
@@ -448,9 +486,8 @@ export default class Environment {
 
   async _loadGlbBuildings() {
     const urls = ENV_MODELS.buildings || [];
-    const lowPower = this.settings.quality === "low" ||
-      (typeof window !== "undefined" && window.innerWidth < 760);
-    const targetCount = lowPower ? 6 : 14;
+    const lowPower = this.qualityTier === "low";
+    const targetCount = this.qualityTier === "low" ? 6 : this.qualityTier === "medium" ? 10 : 14;
     const models = [];
     for (const url of urls) {
       try {
@@ -518,7 +555,7 @@ export default class Environment {
           }
         }
       });
-      this.group.add(clone);
+      this._getCityCell(dist).add(clone);
       placed++;
     }
     if (placed < targetCount) {
@@ -859,9 +896,8 @@ export default class Environment {
   }
 
   async _loadGlbRoadsideProps() {
-    const lowPower = this.settings.quality === "low" ||
-      (typeof window !== "undefined" && window.innerWidth < 760);
-    const targetCount = lowPower ? 6 : 12;
+    const lowPower = this.qualityTier === "low";
+    const targetCount = this.qualityTier === "low" ? 6 : this.qualityTier === "medium" ? 9 : 12;
     const models = [];
     for (const url of ENV_MODELS.props || []) {
       try {
@@ -913,7 +949,7 @@ export default class Environment {
         obj.receiveShadow = false;
         obj.frustumCulled = true;
       });
-      this.group.add(prop);
+      this._getCityCell(dist).add(prop);
       placed++;
     }
     if (placed < targetCount) {
@@ -923,7 +959,7 @@ export default class Environment {
 
   /** Pist kenarında yürüyen seyirciler */
   _buildPedestrians() {
-    const count = (this.settings.quality === "low" || (typeof window !== "undefined" && window.innerWidth < 760)) ? 48 : 96;
+    const count = this.qualityTier === "low" ? 48 : this.qualityTier === "medium" ? 72 : 96;
     const bodyGeo = new THREE.CapsuleGeometry(0.26, 0.72, 4, 8);
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
     const headGeo = new THREE.SphereGeometry(0.19, 8, 6);
@@ -983,9 +1019,8 @@ export default class Environment {
   }
 
   async _loadGlbTrees() {
-    const lowPower = this.settings.quality === "low" ||
-      (typeof window !== "undefined" && window.innerWidth < 760);
-    const targetCount = lowPower ? 34 : 76;
+    const lowPower = this.qualityTier === "low";
+    const targetCount = this.qualityTier === "low" ? 34 : this.qualityTier === "medium" ? 54 : 76;
     const models = [];
     for (const url of ENV_MODELS.trees || []) {
       try {
@@ -1030,7 +1065,7 @@ export default class Environment {
         obj.receiveShadow = false;
         obj.frustumCulled = true;
       });
-      this.group.add(tree);
+      this._getCityCell(spot.dist).add(tree);
       placed++;
     }
     if (placed < targetCount) {
@@ -1153,6 +1188,7 @@ export default class Environment {
   update(dt, camera, playerPos) {
     this._time += dt;
     this.seaMat.uniforms.uTime.value = this._time;
+    this._updateCityCells(camera, dt);
 
     if (this.sun && playerPos) {
       this.sun.position.set(playerPos.x + 110, 150, playerPos.z + 75);
