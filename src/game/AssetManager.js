@@ -34,19 +34,24 @@ export default class AssetManager {
   }
 
   async loadCarModel(id, paint, { forcePaint = false } = {}) {
+    if (this.disposed) throw new Error("AssetManager is disposed");
     const cfg = CAR_MODELS.find((c) => c.id === id) || CAR_MODELS[0];
     try {
       let gltf;
       try {
         gltf = await this.load(cfg.url);
       } catch (primaryError) {
+        if (this.disposed) throw primaryError;
         if (!cfg.fallbackUrl) throw primaryError;
         gltf = await this.load(cfg.fallbackUrl);
       }
+      // Dispose sırasında tamamlanan ağ isteği, yeni araç kopyası oluşturmamalı.
+      if (this.disposed) throw new Error("AssetManager disposed while loading");
       const built = this.prepareCar(gltf.scene, cfg, paint, { forcePaint });
       built.modelId = cfg.id;
       return built;
-    } catch {
+    } catch (error) {
+      if (this.disposed) throw error;
       const fallback = this.createFallbackCar(paint);
       fallback.modelId = "fallback";
       return fallback;
