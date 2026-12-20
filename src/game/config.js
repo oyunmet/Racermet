@@ -19,18 +19,14 @@ export const TRACK = {
 };
 
 // Repodaki gerçek dosya adları (public/models/cars)
-const REALISTIC_CARS = {
-  blue: "https://cdn.mint.gg/owned-artifacts/ae7f89e79ee0f1ac526fe373eaf9c452a6e4840aebdeeca741fa8aac7dd50947",
-  gray: "https://cdn.mint.gg/owned-artifacts/8613efbd52c92ba1b9c577dc3845483bdc53861edad274584ec178b602b27cef",
-  supercar: "https://cdn.mint.gg/owned-artifacts/aaf9f259c48b347ee9a6cd24e5f0cbcd5926c8b4fe7af542b1937079cbb38166",
-};
+// Altı farklı, repoda bulunan GLB araç modeli. Bu modellerin önü +Z yönündedir.
 export const CAR_MODELS = [
-  { id: "sedan-sports", name: "Boğaz GT", url: REALISTIC_CARS.blue, fallbackUrl: `${CDN}/cars/sedan-sports.glb`, rotationY: Math.PI, scale: 1, preserveMaterials: true },
-  { id: "race", name: "Apex R", url: REALISTIC_CARS.supercar, fallbackUrl: `${CDN}/cars/race.glb`, rotationY: Math.PI, scale: 1, preserveMaterials: true },
-  { id: "race-future", name: "Fütürist", url: REALISTIC_CARS.gray, fallbackUrl: `${CDN}/cars/race-future.glb`, rotationY: Math.PI, scale: 1, preserveMaterials: true },
-  { id: "hatchback-sports", name: "Hatch Sport", url: REALISTIC_CARS.blue, fallbackUrl: `${CDN}/cars/hatchback-sports.glb`, rotationY: Math.PI, scale: 1, preserveMaterials: true },
-  { id: "sedan", name: "Sedan LX", url: REALISTIC_CARS.gray, fallbackUrl: `${CDN}/cars/sedan.glb`, rotationY: Math.PI, scale: 1, preserveMaterials: true },
-  { id: "van", name: "Van Custom", url: REALISTIC_CARS.supercar, fallbackUrl: `${CDN}/cars/van.glb`, rotationY: Math.PI, scale: 1, preserveMaterials: true },
+  { id: "sedan-sports", name: "Boğaz GT", url: `${CDN}/cars/sedan-sports.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
+  { id: "race", name: "Apex R", url: `${CDN}/cars/race.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
+  { id: "race-future", name: "Fütürist", url: `${CDN}/cars/race-future.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
+  { id: "hatchback-sports", name: "Hatch Sport", url: `${CDN}/cars/hatchback-sports.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
+  { id: "sedan", name: "Sedan LX", url: `${CDN}/cars/sedan.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
+  { id: "van", name: "Van Custom", url: `${CDN}/cars/van.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
 ];
 
 export const PLAYER_MODEL = "sedan-sports";
@@ -196,9 +192,9 @@ export const TIME_PRESETS = {
     fog: 0x0d1626,
     fogDensity: 0.0015,
     ambient: 0x3a4a6a,
-    ambientIntensity: 0.7,
+    ambientIntensity: 0.55,
     sun: 0x9db6e6,
-    sunIntensity: 0.8,
+    sunIntensity: 0.55,
     stars: 1,
     glow: 0x2a3a5e,
     clouds: 0.25,
@@ -210,9 +206,9 @@ export const TIME_PRESETS = {
     fog: 0x5a4a4a,
     fogDensity: 0.0013,
     ambient: 0x8a7a80,
-    ambientIntensity: 1.0,
+    ambientIntensity: 0.78,
     sun: 0xffb066,
-    sunIntensity: 2.0,
+    sunIntensity: 1.25,
     stars: 0.1,
     glow: 0xc27a3a,
     clouds: 0.9,
@@ -224,9 +220,9 @@ export const TIME_PRESETS = {
     fog: 0xc4dcf0,
     fogDensity: 0.00085,
     ambient: 0xc4d6e6,
-    ambientIntensity: 1.5,
+    ambientIntensity: 0.92,
     sun: 0xfff8e8,
-    sunIntensity: 2.9,
+    sunIntensity: 1.65,
     stars: 0,
     glow: 0x8fb6d8,
     clouds: 1,
