@@ -225,33 +225,54 @@ export default class AssetManager {
     return mat;
   }
   paintCar(root, hex) {
-    const targets = [];
+    // Önce açıkça gövde/boya olarak etiketlenmiş yüzeyleri seç.
+    // Modelde bu adlandırma yoksa yalnızca en büyük uygun yüzeyi boya;
+    // cam, lastik, metal trim ve iç mekân materyallerini koru.
+    const bodyLabel = /body|paint|shell|car.?body|chassis.?paint|exterior/i;
+    const excludedLabel = /wheel|tyre|tire|glass|window|windshield|windscreen|chrome|rim|alloy|metal|exhaust|grill|grille|seat|interior|mirror|plate|shadow|brake|disc|badge|lamp|light|carbon|rubber|plastic|trim/i;
+    const explicitTargets = new Set();
+    const fallbackTargets = [];
     let biggest = null;
     let biggestVerts = -1;
+
     root.traverse((o) => {
-      if (!o.isMesh) return;
+      if (!o.isMesh || !o.geometry) return;
+      const verts = o.geometry.attributes?.position?.count || 0;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
-      const verts = o.geometry?.attributes?.position?.count || 0;
       mats.forEach((mat) => {
-        if (!mat) return;
-        const label = `${o.name} ${mat.name || ""}`;
-        if (SKIP_PAINT.test(label)) return;
+        if (!mat || !mat.color) return;
+        const label = `${o.name || ""} ${mat.name || ""}`;
+        if (excludedLabel.test(label)) return;
+        // Fiziksel cam/kaplama özellikleri, adlandırma eksik olsa da korunur.
+        if (mat.transparent || (mat.opacity !== undefined && mat.opacity < 0.98) ||
+            (mat.transmission !== undefined && mat.transmission > 0.01)) return;
+
+        const target = { material: mat, verts };
+        fallbackTargets.push(target);
+        if (bodyLabel.test(label)) explicitTargets.add(mat);
         if (verts > biggestVerts) {
           biggestVerts = verts;
           biggest = mat;
         }
-        targets.push(mat);
       });
     });
-    const chosen = targets.length ? targets : biggest ? [biggest] : [];
+
+    const chosen = explicitTargets.size
+      ? [...explicitTargets]
+      : biggest
+        ? [biggest]
+        : fallbackTargets.length
+          ? [fallbackTargets[0].material]
+          : [];
+
     for (const mat of chosen) {
-      if (mat.color) mat.color.setHex(hex);
-      if ("metalness" in mat) mat.metalness = 0.55;
-      if ("roughness" in mat) mat.roughness = 0.32;
-      if ("envMapIntensity" in mat) mat.envMapIntensity = 1.35;
+      mat.color.setHex(hex);
+      if ("metalness" in mat) mat.metalness = Math.max(mat.metalness ?? 0.35, 0.42);
+      if ("roughness" in mat) mat.roughness = Math.min(Math.max(mat.roughness ?? 0.34, 0.24), 0.4);
+      if ("envMapIntensity" in mat) mat.envMapIntensity = Math.min(Math.max(mat.envMapIntensity ?? 0.8, 0.8), 1.15);
       if ("clearcoat" in mat) {
-        mat.clearcoat = 1;
-        mat.clearcoatRoughness = 0.12;
+        mat.clearcoat = Math.max(mat.clearcoat ?? 0, 0.8);
+        mat.clearcoatRoughness = Math.min(mat.clearcoatRoughness ?? 0.2, 0.2);
       }
       mat.needsUpdate = true;
     }
