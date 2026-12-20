@@ -944,6 +944,7 @@ export default class RaceEngine {
     this.playerShadow?.material?.map?.dispose();
     this.playerShadow?.material?.dispose();
     this.rivals.forEach((r) => disposeCar(r.group));
+    this.assets?.dispose();
     if (this.ghostGroup) {
       this.ghostGroup.parent?.remove(this.ghostGroup);
       this.ghostMesh?.geometry?.dispose();
