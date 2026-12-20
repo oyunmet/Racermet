@@ -126,7 +126,7 @@ export default class Track {
     asphalt.bumpMap.colorSpace = THREE.NoColorSpace;
     asphalt.bumpMap.repeat.copy(asphalt.map.repeat);
     asphalt.bumpMap.needsUpdate = true;
-    asphalt.bumpScale = 0.035;
+    asphalt.bumpScale = 0.05;
     this.roadMaterial = asphalt;
     this.road = this._ribbon(0, this.width, 0, asphalt);
     this.road.name = "asphalt";
