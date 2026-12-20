@@ -698,6 +698,41 @@ export default class AssetManager {
       const tire = new THREE.Mesh(wheelGeo, rubber);
       tire.castShadow = true;
       wheel.add(tire);
+
+      // Instanced circumferential tread blocks add readable rubber detail without
+      // creating dozens of individual draw calls for each wheel.
+      const treadGeo = new THREE.BoxGeometry(0.22, 0.012, 0.034);
+      const treadMat = new THREE.MeshStandardMaterial({ color: 0x25282d, roughness: 0.98 });
+      const tread = new THREE.InstancedMesh(treadGeo, treadMat, 28);
+      const treadDummy = new THREE.Object3D();
+      for (let groove = 0; groove < 28; groove++) {
+        const angle = (groove / 28) * Math.PI * 2;
+        treadDummy.position.set(0, Math.cos(angle) * 0.337, Math.sin(angle) * 0.337);
+        treadDummy.rotation.set(angle, 0, 0);
+        treadDummy.updateMatrix();
+        tread.setMatrixAt(groove, treadDummy.matrix);
+      }
+      tread.instanceMatrix.needsUpdate = true;
+      wheel.add(tread);
+
+      // Five fasteners on each wheel face make the forged rim read as a real assembly.
+      const lugGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.025, 8);
+      lugGeo.rotateZ(Math.PI / 2);
+      const lugMat = new THREE.MeshStandardMaterial({ color: 0xc1c7ce, metalness: 0.92, roughness: 0.24 });
+      const lugs = new THREE.InstancedMesh(lugGeo, lugMat, 10);
+      const lugDummy = new THREE.Object3D();
+      let lugIndex = 0;
+      for (const side of [-1, 1]) {
+        for (let lug = 0; lug < 5; lug++) {
+          const angle = (lug / 5) * Math.PI * 2;
+          lugDummy.position.set(side * 0.174, Math.cos(angle) * 0.075, Math.sin(angle) * 0.075);
+          lugDummy.updateMatrix();
+          lugs.setMatrixAt(lugIndex++, lugDummy.matrix);
+        }
+      }
+      lugs.instanceMatrix.needsUpdate = true;
+      wheel.add(lugs);
+
       for (const side of [-1, 1]) {
         const rotor = new THREE.Mesh(rotorGeo, rotorMat);
         rotor.position.x = side * 0.105;
