@@ -87,8 +87,8 @@ export default class Environment {
     this.sun = new THREE.DirectionalLight(0xfff6e2, 1.45);
     this.sun.position.set(120, 160, 80);
     this.sun.castShadow = true;
-    const lowPower = (typeof window !== "undefined" && window.innerWidth < 900) || this.settings.quality === "low";
-    this.sun.shadow.mapSize.set(lowPower ? 1024 : 2048, lowPower ? 1024 : 2048);
+    const shadowSize = this.qualityTier === "low" ? 512 : this.qualityTier === "medium" ? 1024 : 2048;
+    this.sun.shadow.mapSize.set(shadowSize, shadowSize);
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = 320;
     this.sun.shadow.camera.left = -70;
@@ -545,8 +545,8 @@ export default class Environment {
       clone.rotation.y = Math.atan2(sample.tan.x, sample.tan.z) + (i % 3 - 1) * 0.12;
       clone.traverse((obj) => {
         if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
+          obj.castShadow = !lowPower;
+          obj.receiveShadow = !lowPower;
           if (obj.material) {
             const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
             materials.forEach((material) => {
@@ -639,8 +639,8 @@ export default class Environment {
     for (const mesh of [poles, arms, heads, lenses]) {
       mesh.count = i;
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.castShadow = mesh !== lenses;
-      mesh.receiveShadow = true;
+      mesh.castShadow = this.qualityTier === "high" && mesh !== lenses;
+      mesh.receiveShadow = this.qualityTier === "high";
     }
     this.group.add(poles, arms, heads, lenses);
   }
@@ -1234,7 +1234,7 @@ export default class Environment {
       });
     }
     this.walkerBodies.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
-    this.walkerBodies.castShadow = true;
+    this.walkerBodies.castShadow = this.qualityTier === "high";
     this.group.add(this.walkerBodies, this.walkerHeads);
     this._updateWalkers(0);
   }
