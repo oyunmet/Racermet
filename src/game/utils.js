@@ -161,11 +161,38 @@ export function concreteTexture() {
   return finish(c, { repeatX: 1, repeatY: 1 });
 }
 export function kerbTexture() {
-  const { c, ctx } = canvas2d(16, 64);
-  ctx.fillStyle = "#d8cdb4";
-  ctx.fillRect(0, 0, 16, 64);
-  ctx.fillStyle = "#c8102e";
-  ctx.fillRect(0, 0, 16, 32);
+  const { c, ctx } = canvas2d(64, 128);
+  ctx.fillStyle = "#d6d0c4";
+  ctx.fillRect(0, 0, 64, 128);
+
+  // Alternating race kerb blocks with narrow, dark expansion joints.
+  for (let y = 0; y < 128; y += 32) {
+    ctx.fillStyle = (y / 32) % 2 === 0 ? "#c8102e" : "#ece9df";
+    ctx.fillRect(0, y, 64, 32);
+    ctx.fillStyle = "rgba(20,24,30,0.22)";
+    ctx.fillRect(0, y + 30, 64, 2);
+    ctx.fillStyle = "rgba(255,255,255,0.18)";
+    ctx.fillRect(0, y, 64, 1);
+  }
+
+  // Fine aggregate, rubber scuffs and weathered paint at the exposed edges.
+  for (let i = 0; i < 34; i++) {
+    const x = (i * 37) % 64;
+    const y = (i * 53) % 128;
+    ctx.fillStyle = i % 3 === 0 ? "rgba(22,28,34,0.16)" : "rgba(255,255,255,0.12)";
+    ctx.fillRect(x, y, 2 + (i % 4), 1 + (i % 2));
+  }
+  ctx.fillStyle = "rgba(28,32,38,0.24)";
+  ctx.fillRect(0, 0, 2, 128);
+  ctx.fillRect(62, 0, 2, 128);
+  ctx.strokeStyle = "rgba(45,48,52,0.18)";
+  ctx.lineWidth = 1;
+  for (let y = 16; y < 128; y += 32) {
+    ctx.beginPath();
+    ctx.moveTo(3, y);
+    ctx.lineTo(61, y + 3);
+    ctx.stroke();
+  }
   return finish(c, { repeatX: 1, repeatY: 1 });
 }
 
