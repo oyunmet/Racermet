@@ -32,6 +32,7 @@ export default class Environment {
     this._buildCity();
     this._buildLamps();
     this._buildRoadsideProps();
+    this._loadGlbRoadsideProps();
     this._buildPedestrians();
     this._buildTrees();
     this._buildRain();
@@ -846,6 +847,54 @@ export default class Environment {
     group.rotation.y = 0.22;
     this.group.add(group);
     this.bridge = group;
+  }
+
+  async _loadGlbRoadsideProps() {
+    const lowPower = this.settings.quality === "low" ||
+      (typeof window !== "undefined" && window.innerWidth < 760);
+    const targetCount = lowPower ? 6 : 12;
+    const models = [];
+    for (const url of ENV_MODELS.props || []) {
+      const model = await this.assets.loadProp(url);
+      if (!this.group) return;
+      if (!model) continue;
+      model.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      if (size.x > 0.1 && size.y > 0.1 && size.z > 0.1) {
+        models.push({ model, size, minY: box.min.y });
+      }
+    }
+    if (!this.group || !models.length) return;
+
+    const rand = seededRandom(742);
+    let placed = 0;
+    for (let i = 0; i < targetCount * 3 && placed < targetCount; i++) {
+      const entry = models[i % models.length];
+      const dist = (i + 0.5) * this.track.length / targetCount;
+      const sample = this.track.sampleAt(dist);
+      const side = i % 2 === 0 ? 1 : -1;
+      const lateral = this.track.margin + 17 + rand() * 7;
+      const x = sample.pos.x + sample.right.x * lateral * side;
+      const z = sample.pos.z + sample.right.z * lateral * side;
+      const targetHeight = 4.5 + rand() * 3.5;
+      const scale = targetHeight / entry.size.y;
+      const radius = Math.max(entry.size.x, entry.size.z) * scale * 0.5;
+      if (!this._fits(x, z, radius)) continue;
+
+      const prop = entry.model.clone(true);
+      prop.scale.setScalar(scale);
+      prop.position.set(x, -entry.minY * scale, z);
+      prop.rotation.y = Math.atan2(sample.tan.x, sample.tan.z) + (rand() - 0.5) * 0.3;
+      prop.traverse((obj) => {
+        if (!obj.isMesh) return;
+        obj.castShadow = !lowPower;
+        obj.receiveShadow = false;
+        obj.frustumCulled = true;
+      });
+      this.group.add(prop);
+      placed++;
+    }
   }
 
   /** Pist kenarında yürüyen seyirciler */
