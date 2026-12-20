@@ -78,23 +78,41 @@ export default class Rival {
     if (blocker) {
       // Önce iki sollama tarafını da kontrol et; dolu olan şeride dalma.
       if (this.passingFor !== blocker.name || this.laneChangeCooldown <= 0) {
-        const candidates = [clamp(blocker.lane - 3.15, -maxLane, maxLane), clamp(blocker.lane + 3.15, -maxLane, maxLane)];
+        const candidates = [
+          clamp(blocker.lane - 3.15, -maxLane, maxLane),
+          clamp(blocker.lane + 3.15, -maxLane, maxLane),
+        ].filter((lane, index, all) => all.findIndex((value) => Math.abs(value - lane) < 0.15) === index);
         const scoreLane = (candidate) => {
           let score = Math.abs(candidate - this.lane) * 0.18;
           for (const other of rivals) {
             if (other === this || other === blocker || other.eliminated) continue;
             let gapToOther = other.totalDist - this.totalDist;
             if (gapToOther < -length * 0.5) gapToOther += length * (this.totalLaps || 1);
-            if (Math.abs(other.lane - candidate) < 2.25 && gapToOther > -10 && gapToOther < 25) score += 8 + (25 - Math.abs(gapToOther)) * 0.12;
+            const lateralGap = Math.abs(other.lane - candidate);
+            // A nearby car in the target lane is a hard block, not merely a
+            // small preference penalty. Include cars just behind the rival.
+            if (lateralGap < 2.35 && gapToOther > -7 && gapToOther < 19) {
+              score += 1000 + (19 - Math.abs(gapToOther)) * 4;
+            }
           }
           const edgeRoom = maxLane - Math.abs(candidate);
           if (edgeRoom < 0.5) score += 2;
           return score;
         };
         candidates.sort((a, b) => scoreLane(a) - scoreLane(b));
-        this.passingFor = blocker.name;
-        this.passingTargetLane = candidates[0];
-        this.laneChangeCooldown = 0.85;
+        const safestLane = candidates[0];
+        if (safestLane !== undefined && scoreLane(safestLane) < 1000) {
+          this.passingFor = blocker.name;
+          this.passingTargetLane = safestLane;
+          this.laneChangeCooldown = 0.85;
+        } else {
+          // Both sides are occupied: hold the current line and lift off
+          // rather than steering into traffic.
+          this.passingFor = blocker.name;
+          this.passingTargetLane = this.lane;
+          target *= 0.78;
+          this.laneChangeCooldown = 0.35;
+        }
       }
       desiredLane = this.passingTargetLane ?? this.lane;
       if (blockerGap < 7) target *= 0.9;
