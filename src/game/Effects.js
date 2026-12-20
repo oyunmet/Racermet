@@ -63,6 +63,7 @@ class ParticlePool {
 
     this.geometry = geo;
     this.material = mat;
+    this.texture = texture;
     this.points = new THREE.Points(geo, mat);
     this.points.frustumCulled = false;
     scene.add(this.points);
@@ -122,6 +123,7 @@ class ParticlePool {
     this.points.parent?.remove(this.points);
     this.geometry.dispose();
     this.material.dispose();
+    this.texture?.dispose?.();
   }
 }
 
@@ -138,6 +140,8 @@ export default class Effects {
     this.confettiMesh = null;
     this.confetti = [];
     this.flames = [];
+    this.flameResources = null;
+    this.disposed = false;
     this.flameTime = 0;
   }
 
@@ -225,6 +229,7 @@ export default class Effects {
     });
     const inner = mat.clone();
     inner.color.setHex(0xffffff);
+    this.flameResources = { geometry: geo, outerMaterial: mat, innerMaterial: inner };
     for (const sign of [-1, 1]) {
       const flame = new THREE.Mesh(geo, mat);
       flame.position.set(sign * 0.42, 0.5, -2.16);
@@ -323,6 +328,8 @@ export default class Effects {
   }
 
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
     this.smoke.dispose();
     this.sparks.dispose();
     this.marks.parent?.remove(this.marks);
@@ -333,10 +340,13 @@ export default class Effects {
       this.confettiMesh.geometry.dispose();
       this.confettiMesh.material.dispose();
     }
-    for (const flame of this.flames) {
-      flame.parent?.remove(flame);
-      flame.geometry?.dispose();
-    }
+    for (const flame of this.flames) flame.parent?.remove(flame);
     this.flames = [];
+    if (this.flameResources) {
+      this.flameResources.geometry.dispose();
+      this.flameResources.outerMaterial.dispose();
+      this.flameResources.innerMaterial.dispose();
+      this.flameResources = null;
+    }
   }
 }
