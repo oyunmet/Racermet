@@ -401,8 +401,13 @@ export default class RaceEngine {
   }
 
   setPaused(paused) {
-    if (this.state === "finished") return;
+    if (this.state === "finished" || this.paused === paused) return;
     this.paused = paused;
+    if (paused) {
+      // Pause UI pointer capture can interrupt a held touch button; never resume with stale input.
+      this.input?.reset();
+      this.acc = 0;
+    }
     this.audio?.setPaused(paused);
     this.onState(paused ? "paused" : this.state);
   }
