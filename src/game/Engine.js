@@ -146,6 +146,7 @@ export default class RaceEngine {
     this._onVisibility = () => {
       if (document.hidden) {
         this.audio?.setHidden(true);
+        this.input?.reset();
         if (this.state !== "finished") this.setPaused(true);
       } else {
         this.audio?.setHidden(false);
