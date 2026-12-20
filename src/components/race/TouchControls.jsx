@@ -6,14 +6,32 @@ function PadButton({ onTouch, action, children, className = "", active = false }
     event.stopPropagation();
     onTouch(action, value);
   };
+  const beginPress = (event) => {
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture may be unavailable in older embedded browsers.
+    }
+    press(true)(event);
+  };
+  const endPress = (event) => {
+    press(false)(event);
+    try {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // The browser may already have released the pointer.
+    }
+  };
   return (
     <button
       type="button"
       aria-label={action}
-      onPointerDown={press(true)}
-      onPointerUp={press(false)}
-      onPointerCancel={press(false)}
-      onPointerLeave={press(false)}
+      onPointerDown={beginPress}
+      onPointerUp={endPress}
+      onPointerCancel={endPress}
+      onLostPointerCapture={press(false)}
       onContextMenu={(event) => event.preventDefault()}
       className={`pointer-events-auto flex select-none items-center justify-center rounded-2xl border backdrop-blur-md transition-[transform,background-color] duration-75 active:scale-95 ${
         active ? "border-accent/70 bg-accent/25 text-white" : "border-white/20 bg-white/10 text-white/85"
