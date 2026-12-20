@@ -40,12 +40,12 @@ export default class Environment {
   }
 
   _buildLights() {
-    this.hemi = new THREE.HemisphereLight(0xbcd7f0, 0x4a5240, 1.1);
+    this.hemi = new THREE.HemisphereLight(0xbcd7f0, 0x4a5240, 0.72);
     this.group.add(this.hemi);
-    this.ambient = new THREE.AmbientLight(0xffffff, 0.35);
+    this.ambient = new THREE.AmbientLight(0xffffff, 0.18);
     this.group.add(this.ambient);
 
-    this.sun = new THREE.DirectionalLight(0xfff6e2, 2.6);
+    this.sun = new THREE.DirectionalLight(0xfff6e2, 1.45);
     this.sun.position.set(120, 160, 80);
     this.sun.castShadow = true;
     const lowPower = (typeof window !== "undefined" && window.innerWidth < 900) || this.settings.quality === "low";
@@ -293,7 +293,7 @@ export default class Environment {
       const angle = (i / 12) * Math.PI * 2 + rand() * 0.2;
       const radius = 1000 + rand() * 400;
       const height = 90 + rand() * 130;
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(280 + rand() * 220, height, 7, 1), mat);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(280 + rand() * 220, height, 24, 2), mat);
       cone.position.set(
         this._bbox.center.x + Math.cos(angle) * radius,
         height / 2 - 14,
@@ -427,11 +427,11 @@ export default class Environment {
   _buildTower(x, z, height) {
     const group = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color: 0xb9c1cc, roughness: 0.6, metalness: 0.3 });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(7, 12, height, 8), mat);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(7, 12, height, 24, 3), mat);
     body.position.y = height / 2;
     body.castShadow = true;
     group.add(body);
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(7, 26, 8), mat);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(7, 26, 24, 2), mat);
     spire.position.y = height + 13;
     group.add(spire);
     const glow = new THREE.Mesh(
@@ -448,7 +448,7 @@ export default class Environment {
     const urls = ENV_MODELS.buildings || [];
     const lowPower = this.settings.quality === "low" ||
       (typeof window !== "undefined" && window.innerWidth < 760);
-    const targetCount = lowPower ? 10 : 18;
+    const targetCount = lowPower ? 6 : 14;
     const models = [];
     for (const url of urls) {
       try {
@@ -999,7 +999,7 @@ export default class Environment {
     });
     const road = this.track?.roadMaterial;
     if (road && !this.rainOn) {
-      road.color.setHex(name === "day" ? 0xc6ccd4 : name === "sunset" ? 0xb8b0aa : 0x9aa0aa);
+      road.color.setHex(name === "day" ? 0x343a42 : name === "sunset" ? 0x38383d : 0x292e36);
     }
   }
 
@@ -1008,9 +1008,9 @@ export default class Environment {
     if (this.rain) this.rain.visible = on;
     const road = this.track?.roadMaterial;
     if (road) {
-      road.roughness = on ? 0.22 : 0.78;
-      road.metalness = on ? 0.5 : 0.06;
-      road.color.setHex(on ? 0x7b828c : this.timeOfDay === "day" ? 0xc6ccd4 : 0x9aa0aa);
+      road.roughness = on ? 0.58 : 0.96;
+      road.metalness = on ? 0.03 : 0;
+      road.color.setHex(on ? 0x343a42 : this.timeOfDay === "day" ? 0x343a42 : 0x292e36);
       road.needsUpdate = true;
     }
   }
