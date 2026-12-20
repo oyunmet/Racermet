@@ -163,9 +163,11 @@ export default class Effects {
     dummy.position.set(0, -999, 0);
     dummy.updateMatrix();
     for (let i = 0; i < count; i++) mesh.setMatrixAt(i, dummy.matrix);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.instanceMatrix.needsUpdate = true;
     this.scene.add(mesh);
     this._markIndex = 0;
+    this._marksDirty = false;
     this._markDummy = dummy;
     return mesh;
   }
@@ -177,7 +179,7 @@ export default class Effects {
     dummy.scale.set(scale, 1, 1);
     dummy.updateMatrix();
     this.marks.setMatrixAt(this._markIndex, dummy.matrix);
-    this.marks.instanceMatrix.needsUpdate = true;
+    this._marksDirty = true;
     this._markIndex = (this._markIndex + 1) % this.marks.count;
   }
 
@@ -296,6 +298,10 @@ export default class Effects {
   update(dt) {
     this.smoke.update(dt);
     this.sparks.update(dt);
+    if (this._marksDirty) {
+      this.marks.instanceMatrix.needsUpdate = true;
+      this._marksDirty = false;
+    }
 
     if (this.confetti.length) {
       const dummy = this._confDummy;
