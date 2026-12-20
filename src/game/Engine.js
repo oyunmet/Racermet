@@ -647,6 +647,9 @@ export default class RaceEngine {
       // Physical lamp lenses are siblings of the GLB/LOD groups; toggle them too.
       lights?.headLenses?.forEach((lens) => { lens.visible = !useLow; });
       lights?.tailLenses?.forEach((lens) => { lens.visible = !useLow; });
+      lights?.headLeds?.forEach((led) => { led.visible = !useLow; });
+      lights?.tailLeds?.forEach((led) => { led.visible = !useLow; });
+      if (lights?.centerBrake) lights.centerBrake.visible = !useLow;
     }
   }
   _updateRivals(dt, active) {
