@@ -137,6 +137,7 @@ export default class AssetManager {
     this.addGlbModelAccents(root, cfg.id);
     this.addGlbSedanDetails(root, cfg.id);
     this.addGlbVanUtilityDetails(root, cfg.id);
+    this.addGlbFutureHypercarDetails(root, cfg.id);
     this.addGlbWheelDetails(root, wheels);
 
     const group = new THREE.Group();
@@ -382,6 +383,110 @@ export default class AssetManager {
       }
       mat.needsUpdate = true;
     }
+  }
+
+  addGlbFutureHypercarDetails(root, modelId) {
+    if (modelId !== "race-future") return null;
+    root.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(root);
+    const size = bounds.getSize(new THREE.Vector3());
+    const width = size.x;
+    const length = size.z;
+    const front = bounds.max.z;
+    const rear = bounds.min.z;
+    const bottom = bounds.min.y;
+    const top = bounds.max.y;
+    const carbon = new THREE.MeshStandardMaterial({
+      color: 0x101820, metalness: 0.76, roughness: 0.3,
+    });
+    const alloy = new THREE.MeshStandardMaterial({
+      color: 0x738b9d, metalness: 0.9, roughness: 0.22,
+    });
+    const light = new THREE.MeshBasicMaterial({
+      color: 0x35d9ff, toneMapped: false,
+    });
+    const dark = new THREE.MeshStandardMaterial({
+      color: 0x080e16, metalness: 0.3, roughness: 0.58,
+    });
+    const hyper = new THREE.Group();
+    hyper.name = "apex-futurist-hypercar-aero";
+
+    // Floating rear wing and twin sculpted supports.
+    const wing = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.76, size.y * 0.045, length * 0.075),
+      carbon
+    );
+    wing.position.set(0, top + size.y * 0.065, rear + length * 0.12);
+    wing.rotation.x = -0.055;
+    hyper.add(wing);
+    for (const side of [-1, 1]) {
+      const support = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.035, size.y * 0.16, length * 0.035),
+        alloy
+      );
+      support.position.set(side * width * 0.22, top + size.y * 0.015, rear + length * 0.12);
+      hyper.add(support);
+    }
+
+    // Full-width rear light signature and deep lower diffuser.
+    const rearLight = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.62, size.y * 0.025, length * 0.018),
+      light
+    );
+    rearLight.position.set(0, bottom + size.y * 0.68, rear - length * 0.012);
+    hyper.add(rearLight);
+    const diffuser = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.7, size.y * 0.075, length * 0.09),
+      dark
+    );
+    diffuser.position.set(0, bottom + size.y * 0.09, rear - length * 0.018);
+    hyper.add(diffuser);
+    for (let fin = -2; fin <= 2; fin++) {
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.018, size.y * 0.105, length * 0.11),
+        alloy
+      );
+      blade.position.set(fin * width * 0.13, bottom + size.y * 0.12, rear + length * 0.025);
+      hyper.add(blade);
+    }
+
+    // Narrow side aero blades and illuminated front splitter edge.
+    for (const side of [-1, 1]) {
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.035, size.y * 0.075, length * 0.54),
+        carbon
+      );
+      blade.position.set(side * width * 0.49, bottom + size.y * 0.16, 0);
+      hyper.add(blade);
+    }
+    const splitter = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.82, size.y * 0.035, length * 0.085),
+      carbon
+    );
+    splitter.position.set(0, bottom + size.y * 0.095, front + length * 0.018);
+    hyper.add(splitter);
+    const frontLight = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.48, size.y * 0.018, length * 0.012),
+      light
+    );
+    frontLight.position.set(0, bottom + size.y * 0.37, front + length * 0.018);
+    hyper.add(frontLight);
+
+    // Raised central dorsal spine adds a recognizable electric-hypercar silhouette.
+    const spine = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.075, size.y * 0.035, length * 0.43),
+      alloy
+    );
+    spine.position.set(0, top + size.y * 0.018, length * 0.015);
+    hyper.add(spine);
+
+    hyper.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = false;
+    });
+    root.add(hyper);
+    return hyper;
   }
 
   addGlbVanUtilityDetails(root, modelId) {
