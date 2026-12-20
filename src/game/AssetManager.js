@@ -1086,7 +1086,12 @@ export default class AssetManager {
     discGeo.rotateZ(Math.PI / 2);
     const hubGeo = new THREE.CylinderGeometry(0.047 * unit, 0.047 * unit, 0.035 * unit, 16);
     hubGeo.rotateZ(Math.PI / 2);
-    const spokeGeo = new THREE.BoxGeometry(0.018 * unit, 0.142 * unit, 0.032 * unit);
+    const spokeGeo = new THREE.BoxGeometry(0.014 * unit, 0.145 * unit, 0.026 * unit);
+    const splitSpokeGeo = new THREE.BoxGeometry(0.011 * unit, 0.092 * unit, 0.022 * unit);
+    const barrelGeo = new THREE.CylinderGeometry(0.158 * unit, 0.158 * unit, 0.19 * unit, 32, 1, true);
+    barrelGeo.rotateZ(Math.PI / 2);
+    const lipGeo = new THREE.TorusGeometry(0.158 * unit, 0.009 * unit, 8, 32);
+    lipGeo.rotateY(Math.PI / 2);
     const caliperGeo = new THREE.BoxGeometry(0.052 * unit, 0.112 * unit, 0.078 * unit);
     const ventGeo = new THREE.CylinderGeometry(0.006 * unit, 0.006 * unit, 0.021 * unit, 8);
     ventGeo.rotateZ(Math.PI / 2);
@@ -1128,6 +1133,12 @@ export default class AssetManager {
         const face = new THREE.Group();
         face.position.x = side * 0.105 * unit;
         detail.add(face);
+        const barrel = new THREE.Mesh(barrelGeo, darkMat);
+        barrel.position.x = -side * 0.012 * unit;
+        face.add(barrel);
+        const lip = new THREE.Mesh(lipGeo, spokeMat);
+        lip.position.x = side * 0.025 * unit;
+        face.add(lip);
         const disc = new THREE.Mesh(discGeo, rotorMat);
         disc.position.x = -side * 0.018 * unit;
         face.add(disc);
@@ -1144,6 +1155,18 @@ export default class AssetManager {
           spoke.position.set(side * 0.02 * unit, Math.cos(angle) * 0.091 * unit, Math.sin(angle) * 0.091 * unit);
           spoke.rotation.x = -angle;
           face.add(spoke);
+          // Split each main spoke into a swept pair for a forged Y-spoke profile.
+          for (const branch of [-1, 1]) {
+            const fork = new THREE.Mesh(splitSpokeGeo, spokeMat);
+            const forkAngle = angle + branch * 0.17;
+            fork.position.set(
+              side * 0.021 * unit,
+              Math.cos(forkAngle) * 0.112 * unit,
+              Math.sin(forkAngle) * 0.112 * unit
+            );
+            fork.rotation.x = -forkAngle;
+            face.add(fork);
+          }
         }
         // Rotor cooling perforations and five visible wheel fasteners.
         for (let i = 0; i < 12; i++) {
