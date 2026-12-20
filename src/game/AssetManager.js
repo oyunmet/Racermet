@@ -465,6 +465,62 @@ export default class AssetManager {
     hoopBrace.position.set(0, top + size.y * 0.005, length * 0.02);
     formula.add(hoopBrace);
 
+    // Exposed double-wishbone suspension links connect the monocoque to each
+    // named wheel pivot, giving the open-wheel car a more credible race chassis.
+    const suspensionMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa5ae, metalness: 0.88, roughness: 0.28,
+    });
+    const suspensionDark = new THREE.MeshStandardMaterial({
+      color: 0x202832, metalness: 0.72, roughness: 0.34,
+    });
+    const suspensionRadius = Math.max(width * 0.006, 0.009);
+    const linkGeometry = new THREE.CylinderGeometry(suspensionRadius * 0.72, suspensionRadius, 1, 8);
+    const linkGeometryDark = new THREE.CylinderGeometry(suspensionRadius * 0.9, suspensionRadius * 0.9, 1, 8);
+    const linkAxis = new THREE.Vector3(0, 1, 0);
+    const linkStart = new THREE.Vector3();
+    const linkEnd = new THREE.Vector3();
+    const linkDirection = new THREE.Vector3();
+    const linkMid = new THREE.Vector3();
+    const suspension = new THREE.Group();
+    suspension.name = "apex-formula-suspension-links";
+    root.traverse((wheelNode) => {
+      if (!wheelNode.isObject3D || !/(?:wheel|tyre|tire)/i.test(wheelNode.name || "")) return;
+      let parent = wheelNode.parent;
+      while (parent && parent !== root) {
+        if (/(?:wheel|tyre|tire)/i.test(parent.name || "")) return;
+        parent = parent.parent;
+      }
+      const wheelWorld = wheelNode.getWorldPosition(new THREE.Vector3());
+      const wheelLocal = root.worldToLocal(wheelWorld.clone());
+      const frontAxle = /front/i.test(wheelNode.name || "");
+      const inboardX = wheelLocal.x * 0.48;
+      const inboardY = wheelLocal.y + size.y * (frontAxle ? 0.13 : 0.1);
+      const inboardZ = wheelLocal.z + (frontAxle ? -length * 0.045 : length * 0.045);
+      const anchors = [
+        [inboardX, inboardY, inboardZ - length * 0.035],
+        [inboardX, inboardY - size.y * 0.12, inboardZ + length * 0.035],
+        [inboardX * 0.9, inboardY + size.y * 0.18, inboardZ],
+      ];
+      for (let arm = 0; arm < anchors.length; arm++) {
+        linkStart.set(...anchors[arm]);
+        linkEnd.copy(wheelLocal);
+        linkEnd.y += arm === 2 ? size.y * 0.12 : -size.y * 0.025;
+        linkDirection.subVectors(linkEnd, linkStart);
+        const span = linkDirection.length();
+        if (span < 0.04) continue;
+        linkMid.addVectors(linkStart, linkEnd).multiplyScalar(0.5);
+        const rod = new THREE.Mesh(arm === 2 ? linkGeometryDark : linkGeometry, arm === 2 ? suspensionDark : suspensionMat);
+        rod.position.copy(linkMid);
+        rod.scale.y = span;
+        rod.quaternion.setFromUnitVectors(linkAxis, linkDirection.normalize());
+        suspension.add(rod);
+      }
+    });
+    suspension.traverse((object) => {
+      if (object.isMesh) object.castShadow = true;
+    });
+    formula.add(suspension);
+
     // Low central floor strake and subtle sidepod accents.
     const floorStrake = new THREE.Mesh(
       new THREE.BoxGeometry(width * 0.16, size.y * 0.045, length * 0.58),
