@@ -21,12 +21,12 @@ export const TRACK = {
 // Repodaki gerçek dosya adları (public/models/cars)
 // Altı farklı, repoda bulunan GLB araç modeli. Bu modellerin önü +Z yönündedir.
 export const CAR_MODELS = [
-  { id: "sedan-sports", name: "GT Race Pro", url: "https://cdn.mint.gg/owned-artifacts/5fd14cf8dd82a15b4716da69bd19d70293fa63db75b1f017f960e8b5439fff87", rotationY: 0, scale: 1, preserveMaterials: true },
-  { id: "race", name: "Formula Apex", url: "https://cdn.mint.gg/owned-artifacts/910d4e6be612e3bccbd79783ba2126b5b72afb91560347752eca1d1a215bee6b", rotationY: 0, scale: 1, preserveMaterials: true },
-  { id: "race-future", name: "Fütürist", url: `${CDN}/cars/race-future.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
-  { id: "hatchback-sports", name: "Hatch Sport", url: `${CDN}/cars/hatchback-sports.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
-  { id: "sedan", name: "Sedan LX", url: `${CDN}/cars/sedan.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
-  { id: "van", name: "Van Custom", url: `${CDN}/cars/van.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
+  { id: "sedan-sports", name: "GT Race Pro", url: "/models/cars/sedan-sports.glb", rotationY: 0, scale: 1, preserveMaterials: true },
+  { id: "race", name: "Formula Apex", url: "/models/cars/race.glb", rotationY: 0, scale: 1, preserveMaterials: true },
+  { id: "race-future", name: "Fütürist", url: "/models/cars/race-future.glb", rotationY: 0, scale: 1, preserveMaterials: true },
+  { id: "hatchback-sports", name: "Hatch Sport", url: "/models/cars/hatchback-sports.glb", rotationY: 0, scale: 1, preserveMaterials: true },
+  { id: "sedan", name: "Sedan LX", url: "/models/cars/sedan.glb", rotationY: 0, scale: 1, preserveMaterials: true },
+  { id: "van", name: "Van Custom", url: "/models/cars/van.glb", rotationY: 0, scale: 1, preserveMaterials: true },
 ];
 
 export const PLAYER_MODEL = "sedan-sports";
