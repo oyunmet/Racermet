@@ -47,6 +47,7 @@ Tekerlek mesh veya üst düğümlerinden en az birinde aşağıdaki adlandırmal
 - Yükleyici Three.js `GLTFLoader` ve `MeshoptDecoder` desteğiyle çalışır.
 - DRACO sıkıştırması şu anda etkin değildir; DRACO ile dışa aktarılan modeller bu haliyle yüklenmeyebilir.
 - Mobil/tablet cihazlarda da rakiplerin GLB modelleri yüklenir. Model geometrileri önbellekte tutulur; sahne örnekleri klonlanır.
+- Rakip araçlar kameraya 155 dünya biriminden daha uzakta olduğunda düşük poligonlu siluet proxy'sine geçer; yakına geldiklerinde tam GLB görünümü geri yüklenir. Bu eşik cihaz testiyle ayarlanabilir.
 - Hedef bütçeler modelin gerçek triangle sayısı ve cihaz testiyle doğrulanmalıdır. Henüz bu depodaki altı model için onaylanmış triangle bütçesi veya cihaz FPS ölçümü bulunmuyor.
 - Dışa aktarmadan önce gereksiz iç yüzeyleri, görünmeyen parçaları ve yüksek çözünürlüklü texture'ları azaltın; mümkünse Meshopt sıkıştırması kullanın.
 - Üçüncü taraf model eklerken kullanım/lisans koşullarını doğrulayın ve kaynağı/lisansı `CREDITS.md` dosyasına kaydedin.
