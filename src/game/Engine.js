@@ -93,14 +93,16 @@ export default class RaceEngine {
       return;
     }
 
-    this.maxRatio = Math.min(window.devicePixelRatio || 1, 2);
+    this.isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      Math.min(window.innerWidth, window.innerHeight) < 760;
+    this.maxRatio = Math.min(window.devicePixelRatio || 1, this.isMobileDevice ? 1.25 : 1.6);
     this.ratio = this.maxRatio;
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(width, height, false);
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !this.isMobileDevice && this.settings.quality !== "low";
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 0.88;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
@@ -137,7 +139,7 @@ export default class RaceEngine {
       onPause: () => this.togglePause(),
     });
 
-    if (this.settings.quality !== "low") await this._setupPost();
+    if (this.settings.quality !== "low" && !this.isMobileDevice) await this._setupPost();
 
     this.ro = new ResizeObserver(() => this._resize());
     this.ro.observe(container);
@@ -243,36 +245,15 @@ export default class RaceEngine {
       console.warn("[APEX] Oyuncu modeli yüklenemedi, yedek araç kullanılıyor.", error?.message);
     }
 
-    for (let i = 0; i < this.rivals.length; i++) {
-      const rival = this.rivals[i];
-      try {
-        const model = await this.assets.loadCarModel(rival.modelId, rival.color);
-        if (this.disposed) return;
-        this.scene.remove(rival.group);
-        rival.group = model;
-        rival.wheels = model.userData?.wheels || [];
-        model.rotation.order = "YXZ";
-        this.scene.add(model);
-        rival._place();
-      } catch (error) {
-        console.warn(`[APEX] Rakip modeli yüklenemedi: ${rival.modelId}`, error?.message);
-      }
-    }
-  }
+    if (this.isMobileDevice) return;
 
   _realism(root) {
     root.traverse((o) => {
       if (!o.isMesh) return;
-      o.castShadow = true;
-      o.receiveShadow = true;
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      mats.forEach((m) => {
-        if (!m || !m.isMeshStandardMaterial) return;
-        m.envMapIntensity = 1.45;
-        if (m.roughness > 0.6) m.roughness = 0.48;
-        if (m.metalness < 0.15) m.metalness = 0.22;
-        m.needsUpdate = true;
-      });
+      o.castShadow = !this.isMobileDevice;
+      o.receiveShadow = false;
+      // AssetManager yüzeye özel PBR ayarlarını zaten yaptı; burada tekrar
+      // parlaklık/metalness zorlaması yapıp modeli yıkamıyoruz.
     });
   }
 
