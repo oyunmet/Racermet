@@ -11,9 +11,11 @@ export default class AssetManager {
     this.loader = new GLTFLoader();
     this.loader.setMeshoptDecoder(MeshoptDecoder);
     this.cache = new Map();
+    this.disposed = false;
   }
 
   load(url) {
+    if (this.disposed) return Promise.reject(new Error("AssetManager is disposed"));
     if (!this.cache.has(url)) {
       const promise = new Promise((resolve, reject) => {
         this.loader.load(
@@ -471,7 +473,42 @@ export default class AssetManager {
     }
   }
 
+  _disposeGltf(gltf) {
+    const geometries = new Set();
+    const materials = new Set();
+    const textures = new Set();
+    gltf?.scene?.traverse?.((object) => {
+      if (object.geometry && !geometries.has(object.geometry)) {
+        geometries.add(object.geometry);
+        object.geometry.dispose();
+      }
+      const list = object.material
+        ? (Array.isArray(object.material) ? object.material : [object.material])
+        : [];
+      list.forEach((material) => {
+        if (!material || materials.has(material)) return;
+        materials.add(material);
+        Object.keys(material).forEach((key) => {
+          const value = material[key];
+          if (value?.isTexture && !textures.has(value)) {
+            textures.add(value);
+            value.dispose();
+          }
+        });
+        material.dispose();
+      });
+    });
+  }
+
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    // Loads already in flight are cleaned as soon as their GLTF arrives.
+    for (const pending of this.cache.values()) {
+      Promise.resolve(pending)
+        .then((gltf) => this._disposeGltf(gltf))
+        .catch(() => {});
+    }
     this.cache.clear();
   }
 }
