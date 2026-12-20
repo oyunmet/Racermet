@@ -520,16 +520,40 @@ export default class Environment {
 
   _buildLamps() {
     const spacing = 44;
-    const count = Math.floor(this.track.length / spacing) * 2;
-    const poleGeo = new THREE.CylinderGeometry(0.12, 0.18, 8.6, 6);
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a4149, metalness: 0.7, roughness: 0.35 });
+    const count = Math.ceil(this.track.length / spacing) * 2;
+    const poleGeo = new THREE.CylinderGeometry(0.12, 0.19, 8.6, 8);
+    const poleMat = new THREE.MeshStandardMaterial({
+      color: 0x303943, metalness: 0.78, roughness: 0.32,
+    });
     const poles = new THREE.InstancedMesh(poleGeo, poleMat, count);
 
-    const headGeo = new THREE.BoxGeometry(1.5, 0.22, 0.5);
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xd9dee5, metalness: 0.4, roughness: 0.4 });
+    // Direkten armatüre uzanan kısa metal kol ve aerodinamik lamba kasası.
+    const armGeo = new THREE.BoxGeometry(1.28, 0.14, 0.18);
+    const armMat = new THREE.MeshStandardMaterial({
+      color: 0x424c57, metalness: 0.82, roughness: 0.3,
+    });
+    const arms = new THREE.InstancedMesh(armGeo, armMat, count);
+
+    const headGeo = new THREE.BoxGeometry(1.55, 0.2, 0.72);
+    const headMat = new THREE.MeshStandardMaterial({
+      color: 0x687481, metalness: 0.68, roughness: 0.3,
+    });
     const heads = new THREE.InstancedMesh(headGeo, headMat, count);
 
+    // Geniş LED paneli; emissive yüzey gece presetinde daha belirgin görünür.
+    const lensGeo = new THREE.BoxGeometry(1.22, 0.035, 0.48);
+    const lensMat = new THREE.MeshStandardMaterial({
+      color: 0xfff2d2,
+      emissive: 0xffd99a,
+      emissiveIntensity: 0.48,
+      roughness: 0.28,
+      metalness: 0.02,
+    });
+    const lenses = new THREE.InstancedMesh(lensGeo, lensMat, count);
+
     const dummy = new THREE.Object3D();
+    const across = new THREE.Vector3();
+    const lampAxis = new THREE.Vector3(1, 0, 0);
     let i = 0;
     const offset = this.track.halfWidth + this.track.shoulder + 1.9;
     for (let d = 0; d < this.track.length; d += spacing) {
@@ -538,23 +562,41 @@ export default class Environment {
         const s = this.track.sampleAt(d + (sign > 0 ? 0 : spacing / 2));
         const x = s.pos.x + s.right.x * offset * sign;
         const z = s.pos.z + s.right.z * offset * sign;
-        const yaw = Math.atan2(s.tan.x, s.tan.z);
+
         dummy.position.set(x, 4.3, z);
-        dummy.rotation.set(0, yaw, 0);
+        dummy.rotation.set(0, 0, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         poles.setMatrixAt(i, dummy.matrix);
-        dummy.position.set(x - s.right.x * 0.55 * sign, 8.6, z - s.right.z * 0.55 * sign);
+
+        // Kol, direğin üzerinden yol tarafına doğru uzanır.
+        across.set(-s.right.x * sign, 0, -s.right.z * sign).normalize();
+        dummy.position.set(x + across.x * 0.62, 8.42, z + across.z * 0.62);
+        dummy.quaternion.setFromUnitVectors(lampAxis, across);
+        dummy.updateMatrix();
+        arms.setMatrixAt(i, dummy.matrix);
+
+        const headX = x + across.x * 1.22;
+        const headZ = z + across.z * 1.22;
+        dummy.position.set(headX, 8.48, headZ);
+        dummy.quaternion.setFromUnitVectors(lampAxis, across);
         dummy.updateMatrix();
         heads.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(headX, 8.365, headZ);
+        dummy.updateMatrix();
+        lenses.setMatrixAt(i, dummy.matrix);
         i++;
       }
     }
-    poles.count = i;
-    heads.count = i;
-    poles.instanceMatrix.needsUpdate = true;
-    heads.instanceMatrix.needsUpdate = true;
-    this.group.add(poles, heads);
+
+    for (const mesh of [poles, arms, heads, lenses]) {
+      mesh.count = i;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = mesh !== lenses;
+      mesh.receiveShadow = true;
+    }
+    this.group.add(poles, arms, heads, lenses);
   }
 
   _buildRoadsideProps() {
