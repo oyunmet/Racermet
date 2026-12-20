@@ -146,7 +146,7 @@ export default class AssetManager {
     const lodProxy = this.createCarLodProxy(paint);
     lodProxy.visible = false;
     group.add(lodProxy);
-    const lights = this.addCarLights(group);
+    const lights = this.addCarLights(group, root);
     const aeroDetails = this.addCarAeroDetails(group, root);
     group.userData.aeroDetails = aeroDetails;
     group.userData.lod = { high: root, low: lodProxy, switchDistance: 155 };
@@ -1235,10 +1235,25 @@ export default class AssetManager {
     return details;
   }
 
-  addCarLights(group) {
-    // Araç 4.4 m uzunluğa normalize edilir; ışıklar bu ölçüye göre yerleştirilir
-    const halfLength = 2.2;
-    const halfWidth = 1.86;
+  addCarLights(group, referenceRoot = null) {
+    // Işıkları sabit varsayılan ölçü yerine gerçek GLB sınırlarına yerleştir.
+    let halfLength = 2.2;
+    let lampOffsetX = 0.62;
+    let lampY = 0.68;
+    let lampScale = 1;
+    if (referenceRoot?.isObject3D) {
+      referenceRoot.updateWorldMatrix(true, true);
+      const bounds = new THREE.Box3().setFromObject(referenceRoot);
+      const size = bounds.getSize(new THREE.Vector3());
+      const center = bounds.getCenter(new THREE.Vector3());
+      if (size.x > 0 && size.y > 0 && size.z > 0) {
+        halfLength = size.z * 0.5;
+        lampOffsetX = size.x * 0.28;
+        lampY = bounds.min.y + size.y * 0.58;
+        lampScale = THREE.MathUtils.clamp(size.x / 2.2, 0.55, 1.35);
+        void center;
+      }
+    }
     const tex = glowTexture();
     const headMat = new THREE.SpriteMaterial({
       map: tex,
@@ -1283,33 +1298,33 @@ export default class AssetManager {
     const tailLeds = [];
     for (const sign of [-1, 1]) {
       const head = new THREE.Sprite(headMat.clone());
-      head.scale.set(1.15, 0.72, 1);
-      head.position.set(sign * 0.62, 0.68, halfLength * 0.96);
+      head.scale.set(1.15 * lampScale, 0.72 * lampScale, 1);
+      head.position.set(sign * lampOffsetX, lampY, halfLength * 0.96);
       group.add(head);
       heads.push(head);
 
       const headLens = new THREE.Mesh(lensGeo, headLensMat.clone());
-      headLens.position.set(sign * 0.62, 0.68, halfLength * 0.985);
+      headLens.position.set(sign * lampOffsetX, lampY, halfLength * 0.985);
       group.add(headLens);
       headLenses.push(headLens);
       const headLed = new THREE.Mesh(ledGeo, headLedMat);
-      headLed.position.set(sign * 0.62, 0.68, halfLength * 1.006);
+      headLed.position.set(sign * lampOffsetX, lampY, halfLength * 1.006);
       group.add(headLed);
       headLeds.push(headLed);
 
       const tail = new THREE.Sprite(tailMat.clone());
-      tail.scale.set(0.82, 0.56, 1);
-      tail.position.set(sign * 0.62, 0.7, -halfLength * 0.96);
+      tail.scale.set(0.82 * lampScale, 0.56 * lampScale, 1);
+      tail.position.set(sign * lampOffsetX, lampY, -halfLength * 0.96);
       group.add(tail);
       tails.push(tail);
 
       const tailLens = new THREE.Mesh(lensGeo, tailLensMat.clone());
-      tailLens.position.set(sign * 0.62, 0.7, -halfLength * 0.985);
+      tailLens.position.set(sign * lampOffsetX, lampY, -halfLength * 0.985);
       group.add(tailLens);
       tailLenses.push(tailLens);
       const tailLed = new THREE.Mesh(ledGeo, tailLedMat);
       tailLed.scale.x = 1.12;
-      tailLed.position.set(sign * 0.62, 0.7, -halfLength * 1.006);
+      tailLed.position.set(sign * lampOffsetX, lampY, -halfLength * 1.006);
       group.add(tailLed);
       tailLeds.push(tailLed);
     }
@@ -1317,7 +1332,7 @@ export default class AssetManager {
     const centerBrake = new THREE.Mesh(
       new THREE.BoxGeometry(0.72, 0.025, 0.018), tailLedMat
     );
-    centerBrake.position.set(0, 0.7, -halfLength * 1.008);
+    centerBrake.position.set(0, lampY, -halfLength * 1.008);
     group.add(centerBrake);
     return { heads, tails, headLenses, tailLenses, headLeds, tailLeds, centerBrake, headMat, tailMat };
   }
