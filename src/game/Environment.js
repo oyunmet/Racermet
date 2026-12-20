@@ -373,6 +373,7 @@ export default class Environment {
     this._buildTower(760, 470, 78);
     this._buildTower(-720, -380, 60);
     this._loadGlbBuildings();
+    this._buildBosphorusTraffic();
   }
 
   /** Pist kenarındaki gerçekçi evler */
@@ -658,8 +659,145 @@ export default class Environment {
       else this._buildFlags(dist);
     }
     this._buildBridge();
+    this._buildPedestrianBridge();
+    this._buildStreetFurniture();
   }
 
+  _buildPedestrianBridge() {
+    // Yaya köprüsü pistin üzerinden geçer; ayaklar bariyerlerin dışında kalır.
+    const dist = this.track.length * 0.34;
+    const sample = this.track.sampleAt(dist);
+    const yaw = Math.atan2(sample.tan.x, sample.tan.z);
+    const halfSpan = this.track.halfWidth + this.track.shoulder + 5.5;
+    const span = halfSpan * 2;
+    const group = new THREE.Group();
+    const concrete = new THREE.MeshStandardMaterial({ color: 0xb9c3cc, roughness: 0.78, metalness: 0.12 });
+    const rail = new THREE.MeshStandardMaterial({ color: 0x3d596c, roughness: 0.38, metalness: 0.72 });
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(span, 0.7, 3.8), concrete);
+    deck.position.y = 8.55;
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    group.add(deck);
+    for (const z of [-1.72, 1.72]) {
+      const handrail = new THREE.Mesh(new THREE.BoxGeometry(span, 0.16, 0.16), rail);
+      handrail.position.set(0, 9.35, z);
+      group.add(handrail);
+    }
+    for (const x of [-halfSpan, halfSpan]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 8.2, 1.0), concrete);
+      leg.position.set(x, 4.1, 0);
+      leg.castShadow = true;
+      group.add(leg);
+      // Dış tarafta zemine inen basamaklı erişim; pist açıklığına girmez.
+      for (let step = 0; step < 7; step++) {
+        const stair = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 0.72), concrete);
+        stair.position.set(x + Math.sign(x) * (2.2 + step * 0.52), 0.55 + step * 1.02, 0);
+        group.add(stair);
+      }
+    }
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0xffe0a6 });
+    for (let x = -halfSpan + 4; x < halfSpan; x += 8) {
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.42), lightMat);
+      lamp.position.set(x, 9.12, 0);
+      group.add(lamp);
+    }
+    group.position.set(sample.pos.x, 0, sample.pos.z);
+    group.rotation.y = yaw;
+    this.group.add(group);
+    this.pedestrianBridge = group;
+  }
+
+  _buildStreetFurniture() {
+    const count = this.qualityTier === "low" ? 18 : this.qualityTier === "medium" ? 30 : 44;
+    const benchMetal = new THREE.MeshStandardMaterial({ color: 0x344958, metalness: 0.68, roughness: 0.42 });
+    const benchWood = new THREE.MeshStandardMaterial({ color: 0x98704c, roughness: 0.78 });
+    const planterMat = new THREE.MeshStandardMaterial({ color: 0x7d8588, roughness: 0.9 });
+    const shrubMat = new THREE.MeshStandardMaterial({ color: 0x356b43, roughness: 0.96 });
+    const dummy = new THREE.Object3D();
+    const benches = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 0.16, 0.62), benchWood, count);
+    const backs = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 0.72, 0.12), benchWood, count);
+    const legs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.48, 0.52), benchMetal, count * 2);
+    const planters = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, 0.72, 1.25), planterMat, count);
+    const shrubs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.72, 7, 5), shrubMat, count * 2);
+    let placed = 0;
+    for (let i = 0; i < count * 3 && placed < count; i++) {
+      const dist = (i * 37.7 + 18) % this.track.length;
+      const sample = this.track.sampleAt(dist);
+      const side = i % 2 === 0 ? 1 : -1;
+      const lateral = this.track.margin + 15 + (i % 3) * 3.5;
+      const x = sample.pos.x + sample.right.x * lateral * side;
+      const z = sample.pos.z + sample.right.z * lateral * side;
+      if (!this._fits(x, z, 2.2)) continue;
+      const yaw = Math.atan2(sample.tan.x, sample.tan.z) + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
+      dummy.position.set(x, 0.58, z);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      benches.setMatrixAt(placed, dummy.matrix);
+      dummy.position.set(x, 1.02, z);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.updateMatrix();
+      backs.setMatrixAt(placed, dummy.matrix);
+      for (let k = 0; k < 2; k++) {
+        dummy.position.set(x + (k ? 0.82 : -0.82) * Math.cos(yaw), 0.28, z - (k ? 0.82 : -0.82) * Math.sin(yaw));
+        dummy.rotation.set(0, yaw, 0);
+        dummy.updateMatrix();
+        legs.setMatrixAt(placed * 2 + k, dummy.matrix);
+      }
+      dummy.position.set(x + sample.right.x * side * 2.6, 0.36, z + sample.right.z * side * 2.6);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.updateMatrix();
+      planters.setMatrixAt(placed, dummy.matrix);
+      for (let k = 0; k < 2; k++) {
+        dummy.position.set(x + sample.right.x * side * (2.35 + k * 0.5), 1.0, z + sample.right.z * side * (2.35 + k * 0.5));
+        dummy.scale.set(0.85, 0.8 + (k % 2) * 0.2, 0.85);
+        dummy.updateMatrix();
+        shrubs.setMatrixAt(placed * 2 + k, dummy.matrix);
+      }
+      placed++;
+    }
+    for (const mesh of [benches, backs, legs, planters, shrubs]) {
+      mesh.count = mesh === legs || mesh === shrubs ? placed * 2 : placed;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = this.qualityTier !== "low";
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+    }
+  }
+
+  _buildBosphorusTraffic() {
+    // Uzak su hattında küçük feribot siluetleri; pist fiziğiyle ilişkileri yoktur.
+    const ferryMat = new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.72 });
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0x263c50, roughness: 0.62, metalness: 0.18 });
+    const windowMat = new THREE.MeshBasicMaterial({ color: 0x8dc2d9 });
+    const boats = new THREE.Group();
+    const rand = seededRandom(2026);
+    const center = this._bbox?.center || new THREE.Vector3();
+    const positions = [[-640, -430], [520, -620], [760, 380], [-820, 260]];
+    for (let i = 0; i < positions.length; i++) {
+      const [dx, dz] = positions[i];
+      const boat = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(34, 4.2, 9), hullMat);
+      hull.position.y = -3.5;
+      boat.add(hull);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(19, 7, 7), ferryMat);
+      cabin.position.set(-1, 2, 0);
+      boat.add(cabin);
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(10, 3.2, 6), ferryMat);
+      upper.position.set(-2, 7, 0);
+      boat.add(upper);
+      for (let w = 0; w < 6; w++) {
+        const windowMesh = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 0.12), windowMat);
+        windowMesh.position.set(-8 + w * 3, 2.3, 3.58);
+        boat.add(windowMesh);
+      }
+      boat.position.set(center.x + dx, -2.5, center.z + dz);
+      boat.rotation.y = rand() * Math.PI * 2;
+      boats.add(boat);
+    }
+    this.group.add(boats);
+    this.ferries = boats;
+  }
   _buildGrandstand(dist, side) {
     const s = this.track.sampleAt(dist);
     const yaw = Math.atan2(s.tan.x, s.tan.z);
