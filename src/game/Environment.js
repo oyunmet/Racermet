@@ -922,7 +922,41 @@ export default class Environment {
   _buildFlags(dist) {
     const s = this.track.sampleAt(dist);
     const offset = this.track.margin + 5.5;
-    const mat = new THREE.MeshStandardMaterial({ color: 0xd0141c, side: THREE.DoubleSide, roughness: 0.8 });
+    if (!this.turkishFlagTexture) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 160;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#e30a17";
+      ctx.fillRect(0, 0, 256, 160);
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(92, 80, 47, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e30a17";
+      ctx.beginPath();
+      ctx.arc(108, 70, 38, 0, Math.PI * 2);
+      ctx.fill();
+      const cx = 151, cy = 80, outer = 22, inner = 9;
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const radius = k % 2 === 0 ? outer : inner;
+        const angle = -Math.PI / 2 + k * Math.PI / 5;
+        const x = cx + Math.cos(angle) * radius;
+        const y = cy + Math.sin(angle) * radius;
+        if (k === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      this.turkishFlagTexture = new THREE.CanvasTexture(canvas);
+      this.turkishFlagTexture.colorSpace = THREE.SRGBColorSpace;
+    }
+    const mat = new THREE.MeshStandardMaterial({
+      map: this.turkishFlagTexture,
+      side: THREE.DoubleSide,
+      roughness: 0.8,
+    });
     for (const sign of [1, -1]) {
       const pole = new THREE.Mesh(
         new THREE.CylinderGeometry(0.08, 0.08, 5.4, 6),
