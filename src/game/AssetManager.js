@@ -203,22 +203,63 @@ export default class AssetManager {
       taillamp.position.set(x, 0.72, -2.045);
       proxy.add(taillamp);
     }
-    const wheelGeometry = new THREE.CylinderGeometry(0.29, 0.29, 0.2, 8);
+    const wheelGeometry = new THREE.CylinderGeometry(0.29, 0.29, 0.2, 10);
     wheelGeometry.rotateZ(Math.PI / 2);
-    const hubGeometry = new THREE.CylinderGeometry(0.105, 0.105, 0.035, 8);
+    const hubGeometry = new THREE.CylinderGeometry(0.105, 0.105, 0.035, 10);
     hubGeometry.rotateZ(Math.PI / 2);
+    const rotorGeometry = new THREE.CylinderGeometry(0.205, 0.205, 0.025, 12);
+    rotorGeometry.rotateZ(Math.PI / 2);
+    const rotorMat = new THREE.MeshStandardMaterial({
+      color: 0x77818a, metalness: 0.88, roughness: 0.48,
+    });
+    const caliperGeometry = new THREE.BoxGeometry(0.055, 0.14, 0.1);
+    const caliperMat = new THREE.MeshStandardMaterial({
+      color: 0xb52b25, metalness: 0.35, roughness: 0.52,
+    });
+    const spokeGeometry = new THREE.BoxGeometry(0.025, 0.255, 0.035);
+    const rotors = new THREE.InstancedMesh(rotorGeometry, rotorMat, 8);
+    const calipers = new THREE.InstancedMesh(caliperGeometry, caliperMat, 8);
+    const spokes = new THREE.InstancedMesh(spokeGeometry, trimMat, 40);
+    const dummy = new THREE.Object3D();
+    let rotorIndex = 0;
+    let spokeIndex = 0;
+    let caliperIndex = 0;
     for (const x of [-0.88, 0.88]) {
       for (const z of [-1.35, 1.35]) {
         const wheel = new THREE.Mesh(wheelGeometry, tireMat);
         wheel.position.set(x, 0.32, z);
         proxy.add(wheel);
         for (const side of [-1, 1]) {
+          const faceX = x + side * 0.105;
           const hub = new THREE.Mesh(hubGeometry, trimMat);
           hub.position.set(x + side * 0.105, 0.32, z);
           proxy.add(hub);
+
+          dummy.position.set(x + side * 0.075, 0.32, z);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          rotors.setMatrixAt(rotorIndex++, dummy.matrix);
+
+          for (let spoke = 0; spoke < 5; spoke++) {
+            const angle = (spoke / 5) * Math.PI * 2;
+            dummy.position.set(faceX + side * 0.012, 0.32 + Math.cos(angle) * 0.105, z + Math.sin(angle) * 0.105);
+            dummy.rotation.set(angle, 0, 0);
+            dummy.updateMatrix();
+            spokes.setMatrixAt(spokeIndex++, dummy.matrix);
+          }
+
+          dummy.position.set(faceX + side * 0.018, 0.37, z + 0.15);
+          dummy.rotation.set(0, 0, 0);
+          dummy.updateMatrix();
+          calipers.setMatrixAt(caliperIndex++, dummy.matrix);
         }
       }
     }
+    rotors.instanceMatrix.needsUpdate = true;
+    spokes.instanceMatrix.needsUpdate = true;
+    calipers.instanceMatrix.needsUpdate = true;
+    proxy.add(rotors, spokes, calipers);
     proxy.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     return proxy;
   }
