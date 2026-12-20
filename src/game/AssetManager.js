@@ -31,7 +31,7 @@ export default class AssetManager {
     return this.cache.get(url);
   }
 
-  async loadCarModel(id, paint) {
+  async loadCarModel(id, paint, { forcePaint = false } = {}) {
     const cfg = CAR_MODELS.find((c) => c.id === id) || CAR_MODELS[0];
     try {
       let gltf;
@@ -41,7 +41,7 @@ export default class AssetManager {
         if (!cfg.fallbackUrl) throw primaryError;
         gltf = await this.load(cfg.fallbackUrl);
       }
-      const built = this.prepareCar(gltf.scene, cfg, paint);
+      const built = this.prepareCar(gltf.scene, cfg, paint, { forcePaint });
       built.modelId = cfg.id;
       return built;
     } catch {
@@ -51,7 +51,7 @@ export default class AssetManager {
     }
   }
 
-  prepareCar(scene, cfg, paint) {
+  prepareCar(scene, cfg, paint, { forcePaint = false } = {}) {
     const root = new THREE.Group();
     const inner = scene.clone(true);
     inner.traverse((o) => {
@@ -82,14 +82,22 @@ export default class AssetManager {
     root.position.set(-center.x, -box.min.y, -center.z);
     root.updateMatrixWorld(true);
 
-    if (!cfg.preserveMaterials) this.paintCar(root, paint);
+    if (!cfg.preserveMaterials || forcePaint) this.paintCar(root, paint);
 
     const wheels = [];
     const q = new THREE.Quaternion();
     const inv = new THREE.Quaternion();
     const worldPos = new THREE.Vector3();
     root.traverse((o) => {
-      if (!o.isMesh || !/wheel/i.test(o.name || "")) return;
+      if (!o.isMesh) return;
+      // Tekerlek düğümleri wheel / tire / tyre adlarıyla gelebilir.
+      let node = o;
+      let wheelLabel = "";
+      while (node && node !== root) {
+        wheelLabel += " " + (node.name || "");
+        node = node.parent;
+      }
+      if (!/(?:wheel|tyre|tire)(?:[_ .-]|$)/i.test(wheelLabel)) return;
       o.getWorldQuaternion(q);
       inv.copy(q).invert();
       const axle = new THREE.Vector3(1, 0, 0).applyQuaternion(inv).normalize();
@@ -110,6 +118,16 @@ export default class AssetManager {
     const lights = this.addCarLights(group);
     group.userData.wheels = wheels;
     group.userData.lights = lights;
+    let triangleCount = 0;
+    let meshCount = 0;
+    root.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      meshCount += 1;
+      const indexCount = o.geometry.index?.count;
+      const vertexCount = o.geometry.attributes?.position?.count || 0;
+      triangleCount += Math.floor((indexCount || vertexCount) / 3);
+    });
+    group.userData.stats = { triangleCount, meshCount, wheelCount: wheels.length };
     group.userData.inner = root;
     return group;
   }
