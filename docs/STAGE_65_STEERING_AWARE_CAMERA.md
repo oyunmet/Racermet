@@ -2,7 +2,7 @@
 
 ## Change
 - The chase-camera look target now shifts gently in the steering direction.
-- The offset scales with steering input and speed, and fades at low speed.
+- The offset follows the actual yaw-change direction, scales with steering input and speed, and fades at low speed.
 - The camera can reveal more of the corner exit before the car body has fully rotated, while retaining the existing drift-follow offset and smoothing.
 
 ## Validation
