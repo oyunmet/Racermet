@@ -532,6 +532,11 @@ export default class AssetManager {
       metalness: 0.12,
     });
     const lensGeo = new THREE.BoxGeometry(0.42, 0.16, 0.08);
+    const ledGeo = new THREE.BoxGeometry(0.3, 0.022, 0.025);
+    const headLedMat = new THREE.MeshBasicMaterial({ color: 0xfff0c5, toneMapped: false });
+    const tailLedMat = new THREE.MeshBasicMaterial({ color: 0xff251c, toneMapped: false });
+    const headLeds = [];
+    const tailLeds = [];
     for (const sign of [-1, 1]) {
       const head = new THREE.Sprite(headMat.clone());
       head.scale.set(1.15, 0.72, 1);
@@ -543,6 +548,10 @@ export default class AssetManager {
       headLens.position.set(sign * 0.62, 0.68, halfLength * 0.985);
       group.add(headLens);
       headLenses.push(headLens);
+      const headLed = new THREE.Mesh(ledGeo, headLedMat);
+      headLed.position.set(sign * 0.62, 0.68, halfLength * 1.006);
+      group.add(headLed);
+      headLeds.push(headLed);
 
       const tail = new THREE.Sprite(tailMat.clone());
       tail.scale.set(0.82, 0.56, 1);
@@ -554,8 +563,19 @@ export default class AssetManager {
       tailLens.position.set(sign * 0.62, 0.7, -halfLength * 0.985);
       group.add(tailLens);
       tailLenses.push(tailLens);
+      const tailLed = new THREE.Mesh(ledGeo, tailLedMat);
+      tailLed.scale.x = 1.12;
+      tailLed.position.set(sign * 0.62, 0.7, -halfLength * 1.006);
+      group.add(tailLed);
+      tailLeds.push(tailLed);
     }
-    return { heads, tails, headLenses, tailLenses, headMat, tailMat };
+    // A slim center brake strip visually links the rear lamp clusters.
+    const centerBrake = new THREE.Mesh(
+      new THREE.BoxGeometry(0.72, 0.025, 0.018), tailLedMat
+    );
+    centerBrake.position.set(0, 0.7, -halfLength * 1.008);
+    group.add(centerBrake);
+    return { heads, tails, headLenses, tailLenses, headLeds, tailLeds, centerBrake, headMat, tailMat };
   }
 
   createFallbackCar(paint = 0xc8102e) {
