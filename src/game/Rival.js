@@ -143,6 +143,12 @@ export default class Rival {
       lights.tailLenses?.forEach((lens) => {
         lens.material.emissiveIntensity = braking ? 2.1 : 0.65;
       });
+      lights.tailLeds?.forEach((led) => {
+        led.material.color.setHex(braking ? 0xff8178 : 0xff251c);
+      });
+      if (lights.centerBrake) {
+        lights.centerBrake.material.color.setHex(braking ? 0xff8178 : 0xff251c);
+      }
     }
     return s;
   }
