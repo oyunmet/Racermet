@@ -833,10 +833,55 @@ export default class Environment {
     deck.castShadow = true;
     deck.receiveShadow = true;
     group.add(deck);
+
+    // Twin longitudinal girders and cross members make the bridge read as a structure.
+    const girder = new THREE.Mesh(new THREE.BoxGeometry(span, 0.42, 0.34), rail);
+    girder.position.y = 8.02;
+    group.add(girder);
+    const crossCount = Math.max(4, Math.floor(span / 5));
+    const crossGeo = new THREE.BoxGeometry(0.22, 0.28, 3.45);
+    const crossMembers = new THREE.InstancedMesh(crossGeo, rail, crossCount);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < crossCount; i++) {
+      const x = -halfSpan + (i / Math.max(1, crossCount - 1)) * span;
+      dummy.position.set(x, 8.04, 0);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      crossMembers.setMatrixAt(i, dummy.matrix);
+    }
+    crossMembers.instanceMatrix.needsUpdate = true;
+    group.add(crossMembers);
+
+    const balusterSpacing = 1.85;
+    const balusterCount = Math.ceil(span / balusterSpacing) + 1;
+    const balusters = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.11, 0.62, 0.11),
+      rail,
+      balusterCount * 2
+    );
+    let balusterIndex = 0;
+    for (const z of [-1.72, 1.72]) {
+      for (let i = 0; i < balusterCount; i++) {
+        const x = -halfSpan + (i / Math.max(1, balusterCount - 1)) * span;
+        dummy.position.set(x, 9.13, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        balusters.setMatrixAt(balusterIndex++, dummy.matrix);
+      }
+    }
+    balusters.count = balusterIndex;
+    balusters.instanceMatrix.needsUpdate = true;
+    group.add(balusters);
+
     for (const z of [-1.72, 1.72]) {
       const handrail = new THREE.Mesh(new THREE.BoxGeometry(span, 0.16, 0.16), rail);
       handrail.position.set(0, 9.35, z);
       group.add(handrail);
+      const midRail = new THREE.Mesh(new THREE.BoxGeometry(span, 0.09, 0.09), rail);
+      midRail.position.set(0, 8.98, z);
+      group.add(midRail);
     }
     for (const x of [-halfSpan, halfSpan]) {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 8.2, 1.0), concrete);
