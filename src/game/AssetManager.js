@@ -133,6 +133,7 @@ export default class AssetManager {
     }
 
     this.addGlbCabinGlazing(root, cfg.id);
+    this.addGlbGtBodywork(root, cfg.id);
     this.addGlbWheelDetails(root, wheels);
 
     const group = new THREE.Group();
@@ -378,6 +379,110 @@ export default class AssetManager {
       }
       mat.needsUpdate = true;
     }
+  }
+
+  addGlbGtBodywork(root, modelId) {
+    // GT Race Pro için yüksek detaylı, gerçek GLB gövdesine bağlı aero parçaları.
+    if (modelId !== "sedan-sports") return null;
+    root.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(root);
+    const size = bounds.getSize(new THREE.Vector3());
+    const halfWidth = size.x * 0.5;
+    const front = bounds.max.z;
+    const rear = bounds.min.z;
+    const floor = bounds.min.y;
+    const darkCarbon = new THREE.MeshStandardMaterial({
+      color: 0x101820, metalness: 0.68, roughness: 0.34,
+    });
+    const graphite = new THREE.MeshStandardMaterial({
+      color: 0x343d47, metalness: 0.82, roughness: 0.3,
+    });
+    const ventDark = new THREE.MeshStandardMaterial({
+      color: 0x080c11, metalness: 0.22, roughness: 0.72,
+    });
+    const aero = new THREE.Group();
+    aero.name = "apex-gt-race-pro-bodywork";
+
+    const splitter = new THREE.Mesh(
+      new THREE.BoxGeometry(size.x * 0.88, 0.075, size.z * 0.105),
+      darkCarbon
+    );
+    splitter.position.set(0, floor + 0.11, front + 0.015);
+    aero.add(splitter);
+
+    const rearDiffuser = new THREE.Mesh(
+      new THREE.BoxGeometry(size.x * 0.72, 0.105, size.z * 0.105),
+      darkCarbon
+    );
+    rearDiffuser.position.set(0, floor + 0.13, rear - 0.012);
+    aero.add(rearDiffuser);
+
+    // Diffuser fins run front-to-back and remain within the body width.
+    for (let i = -2; i <= 2; i++) {
+      const fin = new THREE.Mesh(
+        new THREE.BoxGeometry(0.028, 0.13, size.z * 0.12),
+        graphite
+      );
+      fin.position.set(i * halfWidth * 0.22, floor + 0.17, rear + size.z * 0.035);
+      aero.add(fin);
+    }
+
+    // Side skirts and front canards are dimensioned from this model's bounds.
+    for (const side of [-1, 1]) {
+      const skirt = new THREE.Mesh(
+        new THREE.BoxGeometry(size.x * 0.055, 0.105, size.z * 0.62),
+        darkCarbon
+      );
+      skirt.position.set(side * halfWidth * 0.88, floor + 0.16, (front + rear) * 0.5);
+      aero.add(skirt);
+
+      const canard = new THREE.Mesh(
+        new THREE.BoxGeometry(size.x * 0.17, 0.035, size.z * 0.07),
+        graphite
+      );
+      canard.position.set(side * halfWidth * 0.34, floor + 0.22, front + 0.045);
+      canard.rotation.y = side * 0.13;
+      aero.add(canard);
+
+      // Three recessed-looking hood extraction louvers per side.
+      for (let vent = 0; vent < 3; vent++) {
+        const louver = new THREE.Mesh(
+          new THREE.BoxGeometry(size.x * 0.035, 0.018, size.z * 0.105),
+          ventDark
+        );
+        louver.position.set(
+          side * halfWidth * (0.2 + vent * 0.105),
+          bounds.max.y * 0.91,
+          front - size.z * (0.22 + vent * 0.095)
+        );
+        aero.add(louver);
+      }
+    }
+
+    // A raised GT rear wing with two supports, scaled to the real body bounds.
+    const wing = new THREE.Mesh(
+      new THREE.BoxGeometry(size.x * 0.78, 0.065, size.z * 0.085),
+      darkCarbon
+    );
+    wing.position.set(0, bounds.max.y * 0.94, rear + size.z * 0.13);
+    wing.rotation.x = -0.045;
+    aero.add(wing);
+    for (const side of [-1, 1]) {
+      const support = new THREE.Mesh(
+        new THREE.BoxGeometry(0.045, 0.22, 0.055),
+        graphite
+      );
+      support.position.set(side * halfWidth * 0.27, bounds.max.y * 0.86, rear + size.z * 0.13);
+      aero.add(support);
+    }
+
+    aero.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = false;
+    });
+    root.add(aero);
+    return aero;
   }
 
   addGlbCabinGlazing(root, modelId) {
