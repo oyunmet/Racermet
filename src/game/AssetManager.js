@@ -135,6 +135,7 @@ export default class AssetManager {
     this.addGlbCabinGlazing(root, cfg.id);
     this.addGlbGtBodywork(root, cfg.id);
     this.addGlbModelAccents(root, cfg.id);
+    this.addGlbSedanDetails(root, cfg.id);
     this.addGlbWheelDetails(root, wheels);
 
     const group = new THREE.Group();
@@ -380,6 +381,86 @@ export default class AssetManager {
       }
       mat.needsUpdate = true;
     }
+  }
+
+  addGlbSedanDetails(root, modelId) {
+    if (modelId !== "sedan") return null;
+    root.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(root);
+    const size = bounds.getSize(new THREE.Vector3());
+    const width = size.x;
+    const length = size.z;
+    const front = bounds.max.z;
+    const rear = bounds.min.z;
+    const midY = bounds.min.y + size.y * 0.36;
+    const chrome = new THREE.MeshStandardMaterial({
+      color: 0xaab6c2, metalness: 0.92, roughness: 0.2,
+    });
+    const dark = new THREE.MeshStandardMaterial({
+      color: 0x101820, metalness: 0.52, roughness: 0.4,
+    });
+    const gloss = new THREE.MeshPhysicalMaterial({
+      color: 0x151d26, metalness: 0.48, roughness: 0.24, clearcoat: 0.8,
+    });
+    const trim = new THREE.Group();
+    trim.name = "apex-sedan-lx-exterior-trim";
+
+    // Front fascia: a recessed dark grille with four slim metallic horizontal bars.
+    const grille = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.34, size.y * 0.105, length * 0.014),
+      dark
+    );
+    grille.position.set(0, midY, front + length * 0.006);
+    trim.add(grille);
+    for (let i = 0; i < 4; i++) {
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.32, size.y * 0.009, length * 0.008),
+        chrome
+      );
+      bar.position.set(0, midY - size.y * 0.035 + i * size.y * 0.023, front + length * 0.016);
+      trim.add(bar);
+    }
+
+    // Thin trunk lip and rear bumper accent define the sedan's separate rear profile.
+    const trunkLip = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.58, size.y * 0.025, length * 0.035),
+      gloss
+    );
+    trunkLip.position.set(0, bounds.max.y - size.y * 0.19, rear + length * 0.065);
+    trunkLip.rotation.x = -0.035;
+    trim.add(trunkLip);
+    const rearAccent = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.62, size.y * 0.018, length * 0.012),
+      chrome
+    );
+    rearAccent.position.set(0, bounds.min.y + size.y * 0.28, rear - length * 0.008);
+    trim.add(rearAccent);
+
+    // Subtle bright beltline strips and flush handles on both sides.
+    for (const side of [-1, 1]) {
+      const beltline = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.012, size.y * 0.014, length * 0.52),
+        chrome
+      );
+      beltline.position.set(side * width * 0.49, bounds.min.y + size.y * 0.47, 0);
+      trim.add(beltline);
+      for (const zFactor of [-0.12, 0.18]) {
+        const handle = new THREE.Mesh(
+          new THREE.BoxGeometry(width * 0.014, size.y * 0.018, length * 0.045),
+          chrome
+        );
+        handle.position.set(side * width * 0.495, bounds.min.y + size.y * 0.52, zFactor * length);
+        trim.add(handle);
+      }
+    }
+
+    trim.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = false;
+    });
+    root.add(trim);
+    return trim;
   }
 
   addGlbModelAccents(root, modelId) {
