@@ -11,7 +11,7 @@ export default class Input {
 
     this._down = (event) => this._onKey(event, true);
     this._up = (event) => this._onKey(event, false);
-    this._blur = () => this.keys.clear();
+    this._blur = () => this.reset();
     this._noScroll = (event) => {
       if (event.target === element) event.preventDefault();
     };
@@ -52,6 +52,14 @@ export default class Input {
     if (key in this.touch) this.touch[key] = value;
   }
 
+  reset() {
+    this.keys.clear();
+    Object.keys(this.touch).forEach((key) => {
+      this.touch[key] = typeof this.touch[key] === "boolean" ? false : 0;
+    });
+    this.steer = 0;
+  }
+
   update(dt) {
     const left = this.keys.has("KeyA") || this.keys.has("ArrowLeft") ? 1 : this.touch.left;
     const right = this.keys.has("KeyD") || this.keys.has("ArrowRight") ? 1 : this.touch.right;
@@ -78,6 +86,6 @@ export default class Input {
       this.element.removeEventListener("touchstart", this._noScroll);
       this.element.removeEventListener("touchmove", this._noScroll);
     }
-    this.keys.clear();
+    this.reset();
   }
 }
