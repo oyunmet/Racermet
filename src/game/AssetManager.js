@@ -136,6 +136,7 @@ export default class AssetManager {
     this.addGlbGtBodywork(root, cfg.id);
     this.addGlbModelAccents(root, cfg.id);
     this.addGlbSedanDetails(root, cfg.id);
+    this.addGlbVanUtilityDetails(root, cfg.id);
     this.addGlbWheelDetails(root, wheels);
 
     const group = new THREE.Group();
@@ -381,6 +382,99 @@ export default class AssetManager {
       }
       mat.needsUpdate = true;
     }
+  }
+
+  addGlbVanUtilityDetails(root, modelId) {
+    if (modelId !== "van") return null;
+    root.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(root);
+    const size = bounds.getSize(new THREE.Vector3());
+    const width = size.x;
+    const length = size.z;
+    const rear = bounds.min.z;
+    const top = bounds.max.y;
+    const bottom = bounds.min.y;
+    const metal = new THREE.MeshStandardMaterial({
+      color: 0x87939e, metalness: 0.88, roughness: 0.3,
+    });
+    const black = new THREE.MeshStandardMaterial({
+      color: 0x151a20, metalness: 0.28, roughness: 0.68,
+    });
+    const darkRubber = new THREE.MeshStandardMaterial({
+      color: 0x20252b, metalness: 0.12, roughness: 0.86,
+    });
+    const utility = new THREE.Group();
+    utility.name = "apex-van-custom-utility-kit";
+
+    // Two roof rails with three crossbars, scaled to the van's actual roof footprint.
+    const railGeo = new THREE.BoxGeometry(width * 0.035, size.y * 0.035, length * 0.58);
+    for (const side of [-1, 1]) {
+      const rail = new THREE.Mesh(railGeo, black);
+      rail.position.set(side * width * 0.34, top + size.y * 0.018, length * 0.015);
+      utility.add(rail);
+      for (let foot = -1; foot <= 1; foot++) {
+        const mount = new THREE.Mesh(
+          new THREE.BoxGeometry(width * 0.045, size.y * 0.045, length * 0.035),
+          metal
+        );
+        mount.position.set(
+          side * width * 0.34,
+          top + size.y * 0.008,
+          foot * length * 0.22
+        );
+        utility.add(mount);
+      }
+    }
+    for (const zFactor of [-0.23, 0, 0.23]) {
+      const crossbar = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.78, size.y * 0.025, length * 0.025),
+        metal
+      );
+      crossbar.position.set(0, top + size.y * 0.045, zFactor * length);
+      utility.add(crossbar);
+    }
+
+    // Rear access ladder: twin rails and four evenly spaced rungs.
+    for (const side of [-1, 1]) {
+      const rail = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.025, size.y * 0.48, length * 0.025),
+        metal
+      );
+      rail.position.set(side * width * 0.29, bottom + size.y * 0.49, rear - length * 0.012);
+      utility.add(rail);
+    }
+    for (let rung = 0; rung < 4; rung++) {
+      const step = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.58, size.y * 0.022, length * 0.025),
+        black
+      );
+      step.position.set(0, bottom + size.y * (0.25 + rung * 0.14), rear - length * 0.022);
+      utility.add(step);
+    }
+
+    // Protective lower side cladding and a rear loading step.
+    for (const side of [-1, 1]) {
+      const cladding = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.025, size.y * 0.12, length * 0.46),
+        darkRubber
+      );
+      cladding.position.set(side * width * 0.49, bottom + size.y * 0.19, 0);
+      utility.add(cladding);
+    }
+    const loadingStep = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.72, size.y * 0.055, length * 0.065),
+      black
+    );
+    loadingStep.position.set(0, bottom + size.y * 0.09, rear - length * 0.025);
+    utility.add(loadingStep);
+
+    utility.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = false;
+    });
+    root.add(utility);
+    return utility;
   }
 
   addGlbSedanDetails(root, modelId) {
