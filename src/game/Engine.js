@@ -247,6 +247,32 @@ export default class RaceEngine {
 
     if (this.isMobileDevice) return;
 
+    // Masaüstünde rakiplerin GLB modellerini yükle; dış grup fizik ve konum için sabit kalır.
+    await Promise.all(this.rivals.map(async (rival) => {
+      try {
+        const model = await this.assets.loadCarModel(rival.modelId, rival.color);
+        if (this.disposed) return;
+        this._realism(model);
+        const oldChildren = [...rival.group.children];
+        for (const child of oldChildren) {
+          child.traverse?.((object) => {
+            object.geometry?.dispose?.();
+            const materials = object.material
+              ? (Array.isArray(object.material) ? object.material : [object.material])
+              : [];
+            materials.forEach((material) => material?.dispose?.());
+          });
+        }
+        rival.group.clear();
+        rival.group.add(model);
+        rival.group.userData = model.userData;
+        rival.wheels = model.userData?.wheels || [];
+      } catch (error) {
+        console.warn("[APEX] Rakip modeli yüklenemedi; yedek araç korunuyor.", error?.message);
+      }
+    }));
+  }
+
   _realism(root) {
     root.traverse((o) => {
       if (!o.isMesh) return;
