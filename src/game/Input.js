@@ -30,22 +30,23 @@ export default class Input {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) {
       event.preventDefault();
     }
-    const tag = event.target?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA") return;
-    if (down) {
-      if (event.repeat) return;
-      if (code === "KeyC") {
-        this.onCamera?.();
-        return;
-      }
-      if (code === "Escape") {
-        this.onPause?.();
-        return;
-      }
-      this.keys.add(code);
-    } else {
+    // Key-up must always clear a previously held key, even if focus moved to a form control.
+    if (!down) {
       this.keys.delete(code);
+      return;
     }
+    const tag = event.target?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || event.target?.isContentEditable) return;
+    if (event.repeat) return;
+    if (code === "KeyC") {
+      this.onCamera?.();
+      return;
+    }
+    if (code === "Escape") {
+      this.onPause?.();
+      return;
+    }
+    this.keys.add(code);
   }
 
   setTouch(key, value) {
