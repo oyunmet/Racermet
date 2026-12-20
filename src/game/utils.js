@@ -48,14 +48,14 @@ function finish(c, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
 export function asphaltTexture() {
   const { c, ctx } = canvas2d(512, 512);
   const rand = seededRandom(7);
-  ctx.fillStyle = "#292d32";
+  ctx.fillStyle = "#202429";
   ctx.fillRect(0, 0, 512, 512);
 
   // İnce agrega: asfaltın düz plastik yüzey gibi görünmesini engeller.
   for (let i = 0; i < 26000; i++) {
     const x = rand() * 512;
     const y = rand() * 512;
-    const g = 35 + Math.floor(rand() * 48);
+    const g = 28 + Math.floor(rand() * 38);
     const a = 0.12 + rand() * 0.28;
     ctx.fillStyle = `rgba(${g},${g + 2},${g + 4},${a})`;
     ctx.fillRect(x, y, rand() > 0.92 ? 2 : 1, rand() > 0.92 ? 2 : 1);
@@ -86,15 +86,12 @@ export function asphaltTexture() {
     ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
   }
 
-  // Çok ince agrega parlamaları.
-  for (let i = 0; i < 110; i++) {
-    ctx.strokeStyle = `rgba(170,178,186,${0.025 + rand() * 0.035})`;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
+  // Parlak çizgiler yerine mat, ince mineral agrega dokusu.
+  for (let i = 0; i < 220; i++) {
+    const x = rand() * 512;
     const y = rand() * 512;
-    ctx.moveTo(0, y);
-    ctx.lineTo(512, y + rand() * 5 - 2.5);
-    ctx.stroke();
+    ctx.fillStyle = `rgba(125,132,140,${0.025 + rand() * 0.025})`;
+    ctx.fillRect(x, y, 1, 1);
   }
   return finish(c, { repeatX: 1, repeatY: 1 });
 }
