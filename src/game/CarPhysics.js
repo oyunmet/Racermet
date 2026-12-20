@@ -108,7 +108,10 @@ export default class CarPhysics {
       accel += this.stats.accel * throttle * (0.32 + 0.68 * powerBand);
     }
     if (brake > 0.01) {
-      if (vF > 0.6) accel -= P.brakeForce * brake;
+      // Wet asphalt and loose runoff reduce tire-to-ground braking force as
+      // well as cornering grip; keep the penalty progressive and predictable.
+      const brakingGrip = this.offTrack ? 0.64 : this.rain ? 0.86 : 1;
+      if (vF > 0.6) accel -= P.brakeForce * brake * brakingGrip;
       else if (vF > -P.maxReverse) accel -= P.reverseAccel * brake;
     }
     if (input.handbrake) accel -= Math.sign(vF) * 5.0 * clamp(Math.abs(vF) / 6, 0, 1);
