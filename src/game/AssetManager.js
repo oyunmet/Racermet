@@ -127,6 +127,7 @@ export default class AssetManager {
         base: wheelNode.quaternion.clone(),
         axle,
         up,
+        side: Math.sign(worldPos.x),
         front: isFront,
       });
     }
@@ -732,6 +733,7 @@ export default class AssetManager {
         base: wheel.quaternion.clone(),
         axle: new THREE.Vector3(1, 0, 0),
         up: new THREE.Vector3(0, 1, 0),
+        side: Math.sign(x),
         front,
       });
     }
