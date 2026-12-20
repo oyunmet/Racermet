@@ -643,6 +643,8 @@ export default class RaceEngine {
       if (lod.high.visible === !useLow) continue;
       lod.high.visible = !useLow;
       lod.low.visible = useLow;
+      const aeroDetails = rival.group.userData?.aeroDetails;
+      if (aeroDetails) aeroDetails.visible = !useLow;
       const lights = rival.group.userData?.lights;
       lights?.heads?.forEach((light) => { light.visible = !useLow; });
       lights?.tails?.forEach((light) => { light.visible = !useLow; });
