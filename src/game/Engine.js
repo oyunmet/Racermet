@@ -512,6 +512,7 @@ export default class RaceEngine {
         braking: this.player.braking,
         drifting: this.player.drifting,
         offTrack: this.player.offTrack,
+        rain: this.env?.rainOn || false,
         nitro: this.player.nitroActive,
         gameState: this.state,
         rivals: this._getAudioRivals(),
