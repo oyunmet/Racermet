@@ -111,6 +111,29 @@ export function grassTexture() {
   return finish(c, { repeatX: 24, repeatY: 24 });
 }
 
+export function concreteTexture() {
+  const { c, ctx } = canvas2d(256, 256);
+  const rand = seededRandom(19);
+  ctx.fillStyle = "#777b80";
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 9000; i++) {
+    const v = 92 + Math.floor(rand() * 68);
+    const a = 0.08 + rand() * 0.16;
+    ctx.fillStyle = `rgba(${v},${v + 2},${v + 4},${a})`;
+    const size = rand() > 0.96 ? 2 : 1;
+    ctx.fillRect(rand() * 256, rand() * 256, size, size);
+  }
+  for (let i = 0; i < 18; i++) {
+    ctx.strokeStyle = "rgba(35,39,43,0.08)";
+    ctx.lineWidth = 1 + rand() * 2;
+    ctx.beginPath();
+    const x = rand() * 256;
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + rand() * 8 - 4, 256);
+    ctx.stroke();
+  }
+  return finish(c, { repeatX: 1, repeatY: 1 });
+}
 export function kerbTexture() {
   const { c, ctx } = canvas2d(16, 64);
   ctx.fillStyle = "#d8cdb4";
