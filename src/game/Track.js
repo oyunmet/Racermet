@@ -171,20 +171,41 @@ export default class Track {
     // Blue-white paved runoff bands sit inside the existing concrete shoulder.
     // A tiny canvas texture repeats along the full circuit without extra meshes.
     const runoffCanvas = document.createElement("canvas");
-    runoffCanvas.width = 64;
-    runoffCanvas.height = 128;
+    runoffCanvas.width = 128;
+    runoffCanvas.height = 256;
     const runoffCtx = runoffCanvas.getContext("2d");
     runoffCtx.fillStyle = "#176d9c";
-    runoffCtx.fillRect(0, 0, 64, 128);
+    runoffCtx.fillRect(0, 0, 128, 256);
     runoffCtx.fillStyle = "#edf3f7";
-    for (let y = -32; y < 160; y += 32) {
+    for (let y = -64; y < 320; y += 64) {
       runoffCtx.beginPath();
-      runoffCtx.moveTo(0, y + 12);
-      runoffCtx.lineTo(64, y - 8);
-      runoffCtx.lineTo(64, y + 12);
-      runoffCtx.lineTo(0, y + 32);
+      runoffCtx.moveTo(0, y + 24);
+      runoffCtx.lineTo(128, y - 16);
+      runoffCtx.lineTo(128, y + 24);
+      runoffCtx.lineTo(0, y + 64);
       runoffCtx.closePath();
       runoffCtx.fill();
+    }
+    // Subtle rubber transfer and grime break up the otherwise perfectly clean paint.
+    runoffCtx.save();
+    runoffCtx.globalCompositeOperation = "multiply";
+    for (let i = 0; i < 34; i++) {
+      const x = (i * 47 + 19) % 128;
+      const y = (i * 83 + 31) % 256;
+      const width = 5 + (i % 5) * 3;
+      runoffCtx.fillStyle = i % 3 === 0 ? "rgba(25, 31, 35, 0.22)" : "rgba(92, 100, 103, 0.13)";
+      runoffCtx.beginPath();
+      runoffCtx.ellipse(x, y, width, 1.2 + (i % 3) * 0.7, (i % 7) * 0.16, 0, Math.PI * 2);
+      runoffCtx.fill();
+    }
+    runoffCtx.restore();
+    runoffCtx.strokeStyle = "rgba(35, 43, 48, 0.18)";
+    runoffCtx.lineWidth = 1;
+    for (let y = 0; y <= 256; y += 64) {
+      runoffCtx.beginPath();
+      runoffCtx.moveTo(0, y);
+      runoffCtx.lineTo(128, y + 12);
+      runoffCtx.stroke();
     }
     const runoffTexture = new THREE.CanvasTexture(runoffCanvas);
     runoffTexture.colorSpace = THREE.SRGBColorSpace;
