@@ -195,7 +195,7 @@ export default class Obstacles {
     this.cones.instanceMatrix.needsUpdate = true;
   }
 
-  update(dt, player) {
+  update(dt, player, lap = 1) {
     this.time += dt;
     if (this.kind === "moving") this._updateBarrels();
 
@@ -210,8 +210,10 @@ export default class Obstacles {
       if (dd < -len / 2) dd += len;
 
       if (item.type === "gate" || item.type === "checkpoint") {
-        if (!item.passed && Math.abs(dd) < 2.4 && Math.abs(info.lateral) < item.radius) {
-          item.passed = true;
+        // Puan kapıları ve kontrol noktaları her turda yeniden kullanılabilir.
+        // Aynı tur içinde tekrar tetiklenmelerini önlemek için son geçilen turu sakla.
+        if (item.passedLap !== lap && Math.abs(dd) < 2.4 && Math.abs(info.lateral) < item.radius) {
+          item.passedLap = lap;
           passed += 1;
         }
         continue;
