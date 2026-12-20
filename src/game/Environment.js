@@ -1653,9 +1653,13 @@ export default class Environment {
     if (this.rain) this.rain.visible = on;
     const road = this.track?.roadMaterial;
     if (road) {
-      road.roughness = on ? 0.58 : 0.96;
-      road.metalness = on ? 0.03 : 0;
-      road.color.setHex(on ? 0x343a42 : this.timeOfDay === "day" ? 0x343a42 : 0x292e36);
+      road.roughness = on ? 0.48 : 0.99;
+      road.metalness = on ? 0.04 : 0;
+      if (road.bumpMap) road.bumpScale = on ? 0.032 : 0.05;
+      const dryRoadColor = this.timeOfDay === "day"
+        ? 0x343a42
+        : this.timeOfDay === "sunset" ? 0x38383d : 0x292e36;
+      road.color.setHex(on ? 0x343a42 : dryRoadColor);
       road.needsUpdate = true;
     }
   }
