@@ -1240,6 +1240,8 @@ export default class Environment {
 
     this.walkerBodies = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
     this.walkerHeads = new THREE.InstancedMesh(headGeo, headMat, count);
+    // Reuse one transform helper across frames instead of allocating an Object3D per frame.
+    this._walkerDummy = new THREE.Object3D();
     const colors = new Float32Array(count * 3);
     const rand = seededRandom(311);
     for (let i = 0; i < count; i++) {
@@ -1261,8 +1263,8 @@ export default class Environment {
   }
 
   _updateWalkers(dt) {
-    if (!this.walkerBodies) return;
-    const dummy = new THREE.Object3D();
+    if (!this.walkerBodies || !this._walkerDummy) return;
+    const dummy = this._walkerDummy;
     for (let i = 0; i < this.walkers.length; i++) {
       const w = this.walkers[i];
       w.dist += w.speed * dt * 1.6;
@@ -1524,6 +1526,8 @@ export default class Environment {
     });
     this.scene.remove(this.group);
     this.group = null;
+    this._walkerDummy = null;
+    this.walkers = [];
     if (this.scene.fog) this.scene.fog = null;
   }
 }
