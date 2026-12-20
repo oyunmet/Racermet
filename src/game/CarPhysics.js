@@ -77,7 +77,9 @@ export default class CarPhysics {
     const speedAbs0 = Math.abs(vF);
     const dir = vF < -0.4 ? -1 : 1;
     const authority = clamp(speedAbs0 / 2.2, 0, 1) * clamp(1.08 - speedAbs0 / 62, 0.28, 1);
-    this.yaw -= this.steer * P.maxTurnRate * authority * dt * dir;
+    // El freni, hız yeterliyken arka tarafın kontrollü biçimde açılmasına yardım eder.
+    const handbrakeYaw = input.handbrake && speedAbs0 > 7 ? 1.14 : 1;
+    this.yaw -= this.steer * P.maxTurnRate * authority * handbrakeYaw * dt * dir;
     this.forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     this.side.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
@@ -109,7 +111,7 @@ export default class CarPhysics {
       if (vF > 0.6) accel -= P.brakeForce * brake;
       else if (vF > -P.maxReverse) accel -= P.reverseAccel * brake;
     }
-    if (input.handbrake) accel -= Math.sign(vF) * 4.2 * clamp(Math.abs(vF) / 6, 0, 1);
+    if (input.handbrake) accel -= Math.sign(vF) * 5.0 * clamp(Math.abs(vF) / 6, 0, 1);
 
     this.nitroActive = !!input.nitro && this.nitro > 0.5 && throttle > 0.1;
     if (this.nitroActive) {
@@ -131,13 +133,12 @@ export default class CarPhysics {
     // Böylece araç yalnızca yön değiştirmek yerine ağırlığını dışarı taşır.
     const steeringLoad = clamp(Math.abs(this.steer) * speedAbs0 / 24, 0, 1);
     const cornerGrip = 1 - steeringLoad * 0.28;
-    const handbrakeGrip = input.handbrake ? 0.2 : 1;
-    const grip =
-      this.stats.grip *
-      cornerGrip *
-      handbrakeGrip *
-      (this.offTrack ? 0.55 : 1) *
-      (this.rain ? 0.8 : 1);
+    const handbrakeGrip = input.handbrake ? 0.17 : 1;
+    // Çok yüksek hızda lastik tutuşu hafifçe düşer; ıslak/zemin dışı yüzeyler
+    // daha belirgin kaydırır. Katsayılar ani tutuş kaybı yaratmayacak aralıktadır.
+    const speedGrip = 1 - clamp((speedAbs0 - 42) / 180, 0, 0.12);
+    const surfaceGrip = this.offTrack ? 0.5 : this.rain ? 0.76 : 1;
+    const grip = this.stats.grip * cornerGrip * handbrakeGrip * speedGrip * surfaceGrip;
     vS *= Math.exp(-grip * dt);
 
     // 5) Hızı yeniden kur ve konumu ilerlet
