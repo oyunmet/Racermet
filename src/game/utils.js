@@ -61,29 +61,55 @@ export function asphaltTexture() {
     ctx.fillRect(x, y, rand() > 0.92 ? 2 : 1, rand() > 0.92 ? 2 : 1);
   }
 
-  // Yol boyunca uzanan hafif lastik izleri ve fren aşınmaları.
-  for (let i = 0; i < 22; i++) {
-    const x = 70 + rand() * 372;
-    const width = 2 + rand() * 7;
-    ctx.strokeStyle = `rgba(8,10,13,${0.035 + rand() * 0.07})`;
-    ctx.lineWidth = width;
+  // Yarış çizgisinde biriken kauçuk: iki ana lastik izi ve dağınık fren izleri.
+  for (let lane = 0; lane < 2; lane++) {
+    const baseX = lane === 0 ? 190 : 322;
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.bezierCurveTo(x + rand() * 10 - 5, 150, x + rand() * 12 - 6, 350, x + rand() * 8 - 4, 512);
+    ctx.moveTo(baseX, 0);
+    ctx.bezierCurveTo(baseX + 7, 150, baseX - 6, 350, baseX + 3, 512);
+    ctx.strokeStyle = "rgba(5,7,10,0.19)";
+    ctx.lineWidth = 13;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(baseX, 0);
+    ctx.bezierCurveTo(baseX + 7, 150, baseX - 6, 350, baseX + 3, 512);
+    ctx.strokeStyle = "rgba(2,3,5,0.22)";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
+  for (let i = 0; i < 34; i++) {
+    const x = 54 + rand() * 404;
+    ctx.strokeStyle = `rgba(8,10,13,${0.025 + rand() * 0.075})`;
+    ctx.lineWidth = 1 + rand() * 6;
+    ctx.beginPath();
+    ctx.moveTo(x, rand() * 40);
+    ctx.bezierCurveTo(x + rand() * 14 - 7, 150, x + rand() * 18 - 9, 350, x + rand() * 14 - 7, 512);
     ctx.stroke();
   }
 
-  // Eski asfalt yama izleri: düşük kontrastlı, tekrarda belli olmayan yüzey kırıkları.
-  for (let i = 0; i < 7; i++) {
+  // Düşük kontrastlı yama ve agrega kümeleri, tekrarlayan deseni kırar.
+  for (let i = 0; i < 16; i++) {
     const x = rand() * 512;
     const y = rand() * 512;
-    const w = 28 + rand() * 82;
-    const h = 18 + rand() * 58;
-    ctx.fillStyle = `rgba(12,15,19,${0.07 + rand() * 0.05})`;
+    const w = 18 + rand() * 90;
+    const h = 12 + rand() * 64;
+    ctx.fillStyle = `rgba(12,15,19,${0.035 + rand() * 0.075})`;
     ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = "rgba(115,120,126,0.07)";
+    ctx.strokeStyle = "rgba(145,151,158,0.055)";
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  }
+  // İnce çatlaklar ve tamir çizgileri.
+  for (let i = 0; i < 12; i++) {
+    const x = rand() * 512;
+    const y = rand() * 512;
+    ctx.strokeStyle = "rgba(7,9,12,0.16)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + rand() * 18 - 9, y + 8 + rand() * 24);
+    ctx.lineTo(x + rand() * 26 - 13, y + 20 + rand() * 38);
+    ctx.stroke();
   }
 
   // Parlak çizgiler yerine mat, ince mineral agrega dokusu.
@@ -187,8 +213,33 @@ export function windowTexture(seed = 1, tint = 0) {
       } else {
         ctx.fillStyle = palette[Math.floor(rand() * palette.length)] + (0.45 + rand() * 0.55) + ")";
       }
-      ctx.fillRect(x * cw + cw * 0.18, y * ch + ch * 0.22, cw * 0.64, ch * 0.5);
+      const wx = x * cw + cw * 0.18;
+      const wy = y * ch + ch * 0.22;
+      const ww = cw * 0.64;
+      const wh = ch * 0.5;
+      ctx.fillRect(wx, wy, ww, wh);
+      // İnce beton söve, orta kayıt ve denizlik detayları.
+      ctx.strokeStyle = "rgba(178,190,204,0.48)";
+      ctx.lineWidth = 1.25;
+      ctx.strokeRect(wx - 1.2, wy - 1.2, ww + 2.4, wh + 2.4);
+      ctx.strokeStyle = "rgba(8,12,18,0.72)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(wx + ww * 0.5, wy);
+      ctx.lineTo(wx + ww * 0.5, wy + wh);
+      ctx.moveTo(wx, wy + wh * 0.58);
+      ctx.lineTo(wx + ww, wy + wh * 0.58);
+      ctx.stroke();
+      if (y % 3 === 2 && x % 2 === 0) {
+        ctx.fillStyle = "rgba(92,105,119,0.82)";
+        ctx.fillRect(wx - 2, wy + wh + 2, ww + 4, 2);
+      }
     }
+  }
+  // Kat döşemeleri ve cephe derzleri.
+  for (let y = 0; y <= rows; y++) {
+    ctx.fillStyle = "rgba(150,162,174,0.13)";
+    ctx.fillRect(0, y * ch, 128, 1);
   }
   if (tint) {
     ctx.fillStyle = `rgba(255,170,90,${tint})`;
