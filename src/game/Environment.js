@@ -990,7 +990,45 @@ export default class Environment {
     railPosts.count = postIndex;
     rails.instanceMatrix.needsUpdate = true;
     railPosts.instanceMatrix.needsUpdate = true;
-    group.add(crowd, heads, seats, seatBacks, rails, railPosts);
+    // Exposed steel roof purlins and edge girders add a readable grandstand structure.
+    const trussMat = new THREE.MeshStandardMaterial({
+      color: 0x465462, metalness: 0.82, roughness: 0.36,
+    });
+    const roofRibs = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(34.4, 0.16, 0.2), trussMat, 5
+    );
+    const roofGirders = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.18, 0.18, 15.2), trussMat, 2
+    );
+    const roofBraces = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.12, 2.1, 0.12), trussMat, 4
+    );
+    for (let i = 0; i < 5; i++) {
+      dummy.position.set(0, 7.12, -2 + i * 3.5);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      roofRibs.setMatrixAt(i, dummy.matrix);
+    }
+    for (let i = 0; i < 2; i++) {
+      dummy.position.set(i === 0 ? -16.7 : 16.7, 7.08, 5);
+      dummy.updateMatrix();
+      roofGirders.setMatrixAt(i, dummy.matrix);
+    }
+    let braceIndex = 0;
+    for (const x of [-15.8, 15.8]) {
+      for (const z of [0.4, 9.6]) {
+        dummy.position.set(x, 6.05, z);
+        dummy.rotation.set(0, 0, x < 0 ? -0.24 : 0.24);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        roofBraces.setMatrixAt(braceIndex++, dummy.matrix);
+      }
+    }
+    roofRibs.instanceMatrix.needsUpdate = true;
+    roofGirders.instanceMatrix.needsUpdate = true;
+    roofBraces.instanceMatrix.needsUpdate = true;
+    group.add(crowd, heads, seats, seatBacks, rails, railPosts, roofRibs, roofGirders, roofBraces);
 
     // Tribünün 34 m genişliği yolun enine bakar; merkezi yalnızca 11 m
     // dışarı almak iç kenarı bankete taşıyordu. Yarı genişlik + güvenlik payı ekle.
