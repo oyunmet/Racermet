@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { TRACK } from "./config";
-import { clamp, asphaltTexture, kerbTexture, dashTexture, checkerTexture, bannerTexture } from "./utils";
+import { clamp, asphaltTexture, concreteTexture, grassTexture, kerbTexture, dashTexture, checkerTexture, bannerTexture } from "./utils";
 
 /**
  * Pist: asfalt, kırmızı-beyaz kerb, beyaz kenar çizgileri, orta şerit,
@@ -121,18 +121,38 @@ export default class Track {
     
     });
     asphalt.map.repeat.set(1, 1);
+    // Fine aggregate relief breaks highlights across the asphalt surface.
+    asphalt.bumpMap = asphalt.map.clone();
+    asphalt.bumpMap.colorSpace = THREE.NoColorSpace;
+    asphalt.bumpMap.repeat.copy(asphalt.map.repeat);
+    asphalt.bumpMap.needsUpdate = true;
+    asphalt.bumpScale = 0.035;
     this.roadMaterial = asphalt;
     this.road = this._ribbon(0, this.width, 0, asphalt);
     this.road.name = "asphalt";
     this.group.add(this.road);
 
     // Banket (açık beton)
-    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x656b72, roughness: 0.99, metalness: 0 });
+    const concrete = concreteTexture();
+    concrete.repeat.set(1, 0.28);
+    const shoulderMat = new THREE.MeshStandardMaterial({
+      map: concrete,
+      color: 0xc2c5c8,
+      roughness: 0.96,
+      metalness: 0,
+    });
     this.group.add(this._ribbon(this.halfWidth + this.shoulder / 2, this.shoulder, -0.03, shoulderMat));
     this.group.add(this._ribbon(-(this.halfWidth + this.shoulder / 2), this.shoulder, -0.03, shoulderMat));
 
-    // Çim/bordür dışı zemin şeridi (pistin kenarını belli eder)
-    const vergeMat = new THREE.MeshStandardMaterial({ color: 0x3f5a3a, roughness: 1, metalness: 0 });
+    // Textured grass verge outside the curb.
+    const grass = grassTexture();
+    grass.repeat.set(1, 0.035);
+    const vergeMat = new THREE.MeshStandardMaterial({
+      map: grass,
+      color: 0x9aa77d,
+      roughness: 1,
+      metalness: 0,
+    });
     this.group.add(this._ribbon(this.halfWidth + this.shoulder + 3, 6, -0.07, vergeMat));
     this.group.add(this._ribbon(-(this.halfWidth + this.shoulder + 3), 6, -0.07, vergeMat));
 
