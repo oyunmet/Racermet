@@ -95,30 +95,41 @@ export default class AssetManager {
     const q = new THREE.Quaternion();
     const inv = new THREE.Quaternion();
     const worldPos = new THREE.Vector3();
+    const wheelName = /(?:wheel|tyre|tire)(?:[_ .-]|$)/i;
+    const wheelNodes = [];
     root.traverse((o) => {
-      if (!o.isMesh) return;
-      // Tekerlek düğümleri wheel / tire / tyre adlarıyla gelebilir.
-      let node = o;
-      let wheelLabel = "";
-      while (node && node !== root) {
-        wheelLabel += " " + (node.name || "");
-        node = node.parent;
+      if (o === root || !wheelName.test(o.name || "")) return;
+      // Prefer the named wheel pivot/group; do not rotate every tyre/rim child separately.
+      let parent = o.parent;
+      while (parent && parent !== root) {
+        if (wheelName.test(parent.name || "")) return;
+        parent = parent.parent;
       }
-      if (!/(?:wheel|tyre|tire)(?:[_ .-]|$)/i.test(wheelLabel)) return;
-      o.getWorldQuaternion(q);
+      wheelNodes.push(o);
+    });
+    for (const wheelNode of wheelNodes) {
+      let label = "";
+      let ancestor = wheelNode;
+      while (ancestor && ancestor !== root) {
+        label += " " + (ancestor.name || "");
+        ancestor = ancestor.parent;
+      }
+      wheelNode.getWorldQuaternion(q);
       inv.copy(q).invert();
       const axle = new THREE.Vector3(1, 0, 0).applyQuaternion(inv).normalize();
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(inv).normalize();
-      o.getWorldPosition(worldPos);
-      const isFront = /front/i.test(o.name) ? true : /rear|back/i.test(o.name) ? false : worldPos.z > 0;
+      wheelNode.getWorldPosition(worldPos);
+      const isFront = /front/i.test(label)
+        ? true
+        : /rear|back/i.test(label) ? false : worldPos.z > 0;
       wheels.push({
-        mesh: o,
-        base: o.quaternion.clone(),
+        mesh: wheelNode,
+        base: wheelNode.quaternion.clone(),
         axle,
         up,
         front: isFront,
       });
-    });
+    }
 
     const group = new THREE.Group();
     group.add(root);
