@@ -909,7 +909,14 @@ export default class RaceEngine {
     g.rotation.x = damp(g.rotation.x, pitch, 5, dt);
 
     const wheels = this.playerModel?.userData?.wheels;
-    if (wheels) updateWheels(wheels, p.wheelSpin, p.steer * 0.42);
+    if (wheels) {
+      const suspension = {
+        front: p.brakeInput * speedLoad * 0.055 - p.throttle * speedLoad * 0.018,
+        rear: -p.brakeInput * speedLoad * 0.025 + p.throttle * speedLoad * 0.03,
+        lateral: clamp(Math.abs(p.lateralAccel) * 0.0015, 0, 0.045) * Math.sign(p.lateralAccel || 0),
+      };
+      updateWheels(wheels, p.wheelSpin, p.steer * 0.42, suspension);
+    }
 
     const lights = this.playerModel?.userData?.lights;
     if (lights) {
