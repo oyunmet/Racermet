@@ -69,6 +69,7 @@ export default class RaceEngine {
     this._fpsStart = 0;
     this._qualityChecks = 0;
     this._skidTimer = 0;
+    this._skidDistance = 0;
     this._ghostTimer = 0;
     this.currentLapSamples = [];
     this.pendingGhost = null;
@@ -759,27 +760,42 @@ export default class RaceEngine {
     }
 
     if (p.drifting && Math.abs(p.speed) > 6) {
-      this._skidTimer += dt;
-      if (this._skidTimer > 0.05) {
-        this._skidTimer = 0;
-        const bx = p.pos.x - Math.sin(p.yaw) * 1.35;
-        const bz = p.pos.z - Math.cos(p.yaw) * 1.35;
-        const sx = Math.cos(p.yaw) * 0.8;
-        const sz = -Math.sin(p.yaw) * 0.8;
-        this.effects.addTireMark(bx + sx, bz + sz, p.yaw, 1);
-        this.effects.addTireMark(bx - sx, bz - sz, p.yaw, 1);
-        this.effects.emitSmoke(new THREE.Vector3(bx, 0, bz), 1, 1.1, 1.1);
+      // Emit marks by travelled distance, not frame time, so spacing stays
+      // consistent across different frame rates and vehicle speeds.
+      this._skidDistance += Math.hypot(p.vel.x, p.vel.z) * dt;
+      const bx = p.pos.x - Math.sin(p.yaw) * 1.35;
+      const bz = p.pos.z - Math.cos(p.yaw) * 1.35;
+      const sx = Math.cos(p.yaw) * 0.8;
+      const sz = -Math.sin(p.yaw) * 0.8;
+      const travelYaw = Math.atan2(p.vel.x, p.vel.z);
+      const markWidth = 0.72 + p.driftAmount * 0.48;
+      let emitted = 0;
+      while (this._skidDistance >= 1.15 && emitted < 4) {
+        this._skidDistance -= 1.15;
+        this.effects.addTireMark(bx + sx, bz + sz, travelYaw, markWidth);
+        this.effects.addTireMark(bx - sx, bz - sz, travelYaw, markWidth);
+        emitted += 1;
       }
-    } else if (p.offTrack && Math.abs(p.speed) > 5) {
       this._skidTimer += dt;
-      if (this._skidTimer > 0.12) {
+      if (this._skidTimer >= 0.09) {
         this._skidTimer = 0;
-        this.effects.emitSmoke(
-          new THREE.Vector3(p.pos.x - Math.sin(p.yaw) * 1.3, 0, p.pos.z - Math.cos(p.yaw) * 1.3),
-          1,
-          1.4,
-          0.6
-        );
+        this.effects.emitSmoke(new THREE.Vector3(bx, 0, bz), 1, 0.75 + p.driftAmount * 0.55, 0.9 + p.driftAmount * 0.45);
+      }
+    } else {
+      this._skidDistance = 0;
+      if (p.offTrack && Math.abs(p.speed) > 5) {
+        this._skidTimer += dt;
+        if (this._skidTimer > 0.12) {
+          this._skidTimer = 0;
+          this.effects.emitSmoke(
+            new THREE.Vector3(p.pos.x - Math.sin(p.yaw) * 1.3, 0, p.pos.z - Math.cos(p.yaw) * 1.3),
+            1,
+            1.4,
+            0.6
+          );
+        }
+      } else {
+        this._skidTimer = 0;
       }
     }
   }
