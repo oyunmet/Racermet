@@ -907,6 +907,7 @@ export default class Environment {
       seatMat,
       seatCount
     );
+    const seatPalette = [0x123f68, 0x176b87, 0xb52e32, 0xe0a52a, 0x263746];
     const colors = new Float32Array(crowdCount * 3);
     const rand = seededRandom(dist + 5);
     const dummy = new THREE.Object3D();
@@ -942,12 +943,47 @@ export default class Environment {
         dummy.position.z -= 0.22;
         dummy.updateMatrix();
         seatBacks.setMatrixAt(seatIndex, dummy.matrix);
+        const seatColor = new THREE.Color(seatPalette[Math.floor(column / 2) % seatPalette.length]);
+        seats.setColorAt(seatIndex, seatColor);
+        seatBacks.setColorAt(seatIndex, seatColor);
         seatIndex++;
       }
     }
     crowd.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
     heads.instanceColor = new THREE.InstancedBufferAttribute(colors.slice(), 3);
-    group.add(crowd, heads, seats, seatBacks);
+    seats.instanceMatrix.needsUpdate = true;
+    seatBacks.instanceMatrix.needsUpdate = true;
+    if (seats.instanceColor) seats.instanceColor.needsUpdate = true;
+    if (seatBacks.instanceColor) seatBacks.instanceColor.needsUpdate = true;
+
+    // Side access rails and upper perimeter guardrails make the stand read as a venue.
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x53616e, metalness: 0.78, roughness: 0.34 });
+    const railGeo = new THREE.BoxGeometry(0.12, 0.12, 12.5);
+    const rails = new THREE.InstancedMesh(railGeo, railMat, 8);
+    const railPosts = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.1, 1.05, 0.1), railMat, 20
+    );
+    let railIndex = 0;
+    let postIndex = 0;
+    for (const x of [-16.8, 16.8]) {
+      for (const y of [2.2, 4.3, 6.4, 7.15]) {
+        dummy.position.set(x, y, 6.25);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        rails.setMatrixAt(railIndex++, dummy.matrix);
+      }
+      for (let z = 0; z <= 10; z += 2.5) {
+        dummy.position.set(x, 1.0 + Math.min(z / 2.5, 4) * 1.05, z);
+        dummy.updateMatrix();
+        railPosts.setMatrixAt(postIndex++, dummy.matrix);
+      }
+    }
+    rails.count = railIndex;
+    railPosts.count = postIndex;
+    rails.instanceMatrix.needsUpdate = true;
+    railPosts.instanceMatrix.needsUpdate = true;
+    group.add(crowd, heads, seats, seatBacks, rails, railPosts);
 
     // Tribünün 34 m genişliği yolun enine bakar; merkezi yalnızca 11 m
     // dışarı almak iç kenarı bankete taşıyordu. Yarı genişlik + güvenlik payı ekle.
