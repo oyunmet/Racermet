@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { CloudRain, Gauge, Moon, Sun, Sunset, Volume2, VolumeX } from "lucide-react";
+import { CloudRain, Gauge, Moon, Music2, SkipForward, Sun, Sunset, Volume2, VolumeX } from "lucide-react";
 
 const TIME = [
   { id: "night", label: "Gece", icon: Moon },
@@ -40,7 +40,7 @@ function Segmented({ options, value, onSelect }) {
   );
 }
 
-export default function SettingsPanel({ settings, onChange }) {
+export default function SettingsPanel({ settings, onChange, musicInfo, onNextTrack }) {
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
@@ -115,6 +115,23 @@ export default function SettingsPanel({ settings, onChange }) {
             className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-accent"
           />
         </label>
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/25 px-3 py-2.5">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.16em] text-accent">
+              <Music2 className="h-3 w-3" /> Şimdi çalıyor
+            </p>
+            <p className="mt-1 truncate text-xs font-bold text-foreground">{musicInfo?.name || "Apex Overdrive"}</p>
+            <p className="text-[10px] text-muted-foreground">{musicInfo?.style || "Hard Rock"} · {musicInfo?.index || 1}/{musicInfo?.total || 4} parça</p>
+          </div>
+          <button
+            type="button"
+            onClick={onNextTrack}
+            className="flex shrink-0 items-center gap-1.5 rounded-md border border-accent/40 bg-accent/10 px-2.5 py-2 text-[10px] font-bold uppercase tracking-wider text-foreground transition-colors hover:bg-accent/20"
+            aria-label="Sonraki rock parçasına geç"
+          >
+            <SkipForward className="h-3.5 w-3.5" /> Sonraki
+          </button>
+        </div>
         <label className="block space-y-1.5">
           <span className="flex justify-between text-[11px] text-muted-foreground">
             <span>Motor ve Efektler</span><span>{Math.round((settings.sfxVolume ?? 0.8) * 100)}%</span>
