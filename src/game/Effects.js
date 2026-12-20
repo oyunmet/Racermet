@@ -178,6 +178,12 @@ export default class Effects {
     return mesh;
   }
 
+  setWetSurface(wet) {
+    if (!this.marks?.material) return;
+    this.marks.material.color.setHex(wet ? 0x202a32 : 0x08090b);
+    this.marks.material.opacity = wet ? 0.28 : 0.42;
+  }
+
   addTireMark(x, z, yaw, scale = 1) {
     const dummy = this._markDummy;
     dummy.position.set(x, 0.025, z);
