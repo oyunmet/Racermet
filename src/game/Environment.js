@@ -438,29 +438,36 @@ export default class Environment {
       dummy.updateMatrix();
       const roofMatrix = dummy.matrix.clone();
 
-      // Repeated track-facing balconies make the apartments read as multi-floor homes.
+      // Balconies face the circuit, not along the street tangent.
+      // Their local depth axis is rotated onto the inward track normal.
       const balconyFloors = [];
       const balconyFronts = [];
       const balconySides = [];
+      const balconyYaw = yaw + side * Math.PI / 2;
+      const balconyOffset = d * 0.5 + 0.42;
+      const balconyX = x - sample.right.x * side * balconyOffset;
+      const balconyZ = z - sample.right.z * side * balconyOffset;
       const balconyLevels = h > 7.2 ? 2 : 1;
       for (let level = 0; level < balconyLevels; level++) {
         const balconyY = h * (level === 0 ? 0.31 : 0.69);
-        dummy.position.set(x + Math.sin(yaw) * (d * 0.5 + 0.42), balconyY, z + Math.cos(yaw) * (d * 0.5 + 0.42));
-        dummy.rotation.set(0, yaw, 0);
+        dummy.position.set(balconyX, balconyY, balconyZ);
+        dummy.rotation.set(0, balconyYaw, 0);
         dummy.scale.set(w * 0.62, 0.14, 0.9);
         dummy.updateMatrix();
         balconyFloors.push(dummy.matrix.clone());
 
-        dummy.position.set(x + Math.sin(yaw) * (d * 0.5 + 0.86), balconyY + 0.42, z + Math.cos(yaw) * (d * 0.5 + 0.86));
+        const frontX = balconyX + Math.sin(balconyYaw) * 0.46;
+        const frontZ = balconyZ + Math.cos(balconyYaw) * 0.46;
+        dummy.position.set(frontX, balconyY + 0.42, frontZ);
         dummy.scale.set(w * 0.62, 0.72, 0.07);
         dummy.updateMatrix();
         balconyFronts.push(dummy.matrix.clone());
 
         for (const sign of [-1, 1]) {
           dummy.position.set(
-            x + Math.sin(yaw) * (d * 0.5 + 0.42) + Math.cos(yaw) * sign * (w * 0.31),
+            balconyX + Math.cos(balconyYaw) * sign * (w * 0.31),
             balconyY + 0.42,
-            z + Math.cos(yaw) * (d * 0.5 + 0.42) - Math.sin(yaw) * sign * (w * 0.31)
+            balconyZ - Math.sin(balconyYaw) * sign * (w * 0.31)
           );
           dummy.scale.set(0.07, 0.72, 0.88);
           dummy.updateMatrix();
