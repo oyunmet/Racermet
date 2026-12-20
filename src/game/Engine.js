@@ -126,6 +126,7 @@ export default class RaceEngine {
     this.track = new Track(this.scene);
     this.env = new Environment(this.scene, this.track, this.settings, this.assets);
     this.effects = new Effects(this.scene);
+    this.effects.setWetSurface?.(!!this.settings.rain);
     this.audio = new AudioEngine(this.settings);
 
     this._buildPlayer();
@@ -437,6 +438,7 @@ export default class RaceEngine {
     this.settings = { ...this.settings, ...patch };
     this.player.rain = !!this.settings.rain;
     if (patch.rain !== undefined) this.env.setRain(patch.rain);
+    if (patch.rain !== undefined) this.effects.setWetSurface?.(patch.rain);
     if (patch.timeOfDay) this.env.applyPreset(patch.timeOfDay);
     if (patch.volume !== undefined || patch.muted !== undefined ||
         patch.musicVolume !== undefined || patch.sfxVolume !== undefined) {
