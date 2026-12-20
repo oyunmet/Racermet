@@ -24,7 +24,7 @@ export const DEFAULT_SAVE = {
     quality: "auto",
     rain: false,
     volume: 0.7,
-    musicVolume: 0.42,
+    musicVolume: 0.58,
     sfxVolume: 0.8,
     muted: false,
   },
