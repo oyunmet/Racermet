@@ -446,6 +446,41 @@ export default class AssetManager {
         details.add(vent);
       }
     }
+
+    // Fine body shut-lines and functional-looking intake/grille inserts.
+    const seamMat = new THREE.MeshStandardMaterial({
+      color: 0x202832, metalness: 0.28, roughness: 0.68,
+    });
+    const grilleSlatGeo = new THREE.BoxGeometry(0.92, 0.018, 0.018);
+    for (let i = 0; i < 4; i++) {
+      const slat = new THREE.Mesh(grilleSlatGeo, darkMetal);
+      slat.position.set(0, 0.43 + i * 0.038, 2.105);
+      details.add(slat);
+    }
+    const intakeGeo = new THREE.BoxGeometry(0.34, 0.16, 0.035);
+    for (const side of [-1, 1]) {
+      const intake = new THREE.Mesh(intakeGeo, carbon);
+      intake.position.set(side * 0.66, 0.36, 2.075);
+      details.add(intake);
+
+      const hoodSeam = new THREE.Mesh(
+        new THREE.BoxGeometry(0.018, 0.012, 0.82), seamMat
+      );
+      hoodSeam.position.set(side * 0.48, 0.665, 1.38);
+      details.add(hoodSeam);
+
+      const doorSeam = new THREE.Mesh(
+        new THREE.BoxGeometry(0.012, 0.22, 0.018), seamMat
+      );
+      doorSeam.position.set(side * 0.955, 0.51, -0.38);
+      details.add(doorSeam);
+
+      const rearVent = new THREE.Mesh(
+        new THREE.BoxGeometry(0.34, 0.025, 0.04), darkMetal
+      );
+      rearVent.position.set(side * 0.48, 0.42, -2.105);
+      details.add(rearVent);
+    }
     details.traverse((object) => {
       if (object.isMesh) {
         object.castShadow = true;
