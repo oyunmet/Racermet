@@ -144,7 +144,12 @@ export default class RaceEngine {
     this.ro = new ResizeObserver(() => this._resize());
     this.ro.observe(container);
     this._onVisibility = () => {
-      if (document.hidden && this.state !== "finished") this.setPaused(true);
+      if (document.hidden) {
+        this.audio?.setHidden(true);
+        if (this.state !== "finished") this.setPaused(true);
+      } else {
+        this.audio?.setHidden(false);
+      }
     };
     document.addEventListener("visibilitychange", this._onVisibility);
 
@@ -375,6 +380,7 @@ export default class RaceEngine {
   setPaused(paused) {
     if (this.state === "finished") return;
     this.paused = paused;
+    this.audio?.setPaused(paused);
     this.onState(paused ? "paused" : this.state);
   }
 
@@ -392,9 +398,37 @@ export default class RaceEngine {
     this.player.rain = !!this.settings.rain;
     if (patch.rain !== undefined) this.env.setRain(patch.rain);
     if (patch.timeOfDay) this.env.applyPreset(patch.timeOfDay);
-    if (patch.volume !== undefined || patch.muted !== undefined) {
-      this.audio.setSettings({ volume: this.settings.volume, muted: this.settings.muted });
+    if (patch.volume !== undefined || patch.muted !== undefined ||
+        patch.musicVolume !== undefined || patch.sfxVolume !== undefined) {
+      this.audio.setSettings({
+        volume: this.settings.volume,
+        musicVolume: this.settings.musicVolume,
+        sfxVolume: this.settings.sfxVolume,
+        muted: this.settings.muted,
+      });
     }
+  }
+
+  _getAudioRivals() {
+    if (!this.player || !this.rivals?.length) return [];
+    const p = this.player.pos;
+    const yaw = this.player.yaw;
+    return this.rivals
+      .filter((r) => !r.eliminated && r.group?.visible !== false)
+      .map((r) => {
+        const dx = r.group.position.x - p.x;
+        const dz = r.group.position.z - p.z;
+        const forward = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+        const side = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+        return {
+          distance: Math.hypot(dx, dz),
+          pan: clamp(side / (Math.abs(forward) + Math.abs(side) + 1), -1, 1),
+          speed: Math.abs(r.speed || this.player.speed),
+        };
+      })
+      .filter((r) => r.distance < 100)
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 2);
   }
 
   _loop = (now) => {
@@ -433,9 +467,13 @@ export default class RaceEngine {
         rpm: this.player.rpm,
         throttle: this.player.throttle,
         speed: Math.abs(this.player.speed),
+        gear: this.player.gear,
+        braking: this.player.braking,
         drifting: this.player.drifting,
         offTrack: this.player.offTrack,
         nitro: this.player.nitroActive,
+        gameState: this.state,
+        rivals: this._getAudioRivals(),
       });
     }
 
