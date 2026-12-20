@@ -142,18 +142,46 @@ export default class AssetManager {
     const bodyMat = new THREE.MeshStandardMaterial({ color: paint, roughness: 0.48, metalness: 0.28 });
     const glassMat = new THREE.MeshStandardMaterial({ color: 0x182532, roughness: 0.34, metalness: 0.12 });
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.92 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x171d25, roughness: 0.52, metalness: 0.58 });
+    const frontLampMat = new THREE.MeshBasicMaterial({ color: 0xffedc2, toneMapped: false });
+    const rearLampMat = new THREE.MeshBasicMaterial({ color: 0xf32620, toneMapped: false });
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.52, 4.05), bodyMat);
     body.position.y = 0.58;
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.12, 1.05), bodyMat);
+    hood.position.set(0, 0.86, 1.25);
     const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.48, 1.82), glassMat);
     cabin.position.set(0, 1.02, -0.22);
-    proxy.add(body, cabin);
+    const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.16, 0.18), trimMat);
+    frontBumper.position.set(0, 0.38, 2.06);
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.13, 0.04), trimMat);
+    grille.position.set(0, 0.49, 2.12);
+    const rearDiffuser = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.16, 0.2), trimMat);
+    rearDiffuser.position.set(0, 0.35, -2.06);
+    const rearWing = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.07, 0.28), trimMat);
+    rearWing.position.set(0, 1.12, -1.88);
+    proxy.add(body, hood, cabin, frontBumper, grille, rearDiffuser, rearWing);
+    for (const x of [-0.62, 0.62]) {
+      const headlamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.11, 0.045), frontLampMat);
+      headlamp.position.set(x, 0.72, 2.045);
+      proxy.add(headlamp);
+      const taillamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.11, 0.045), rearLampMat);
+      taillamp.position.set(x, 0.72, -2.045);
+      proxy.add(taillamp);
+    }
     const wheelGeometry = new THREE.CylinderGeometry(0.29, 0.29, 0.2, 8);
     wheelGeometry.rotateZ(Math.PI / 2);
+    const hubGeometry = new THREE.CylinderGeometry(0.105, 0.105, 0.035, 8);
+    hubGeometry.rotateZ(Math.PI / 2);
     for (const x of [-0.88, 0.88]) {
       for (const z of [-1.35, 1.35]) {
         const wheel = new THREE.Mesh(wheelGeometry, tireMat);
         wheel.position.set(x, 0.32, z);
         proxy.add(wheel);
+        for (const side of [-1, 1]) {
+          const hub = new THREE.Mesh(hubGeometry, trimMat);
+          hub.position.set(x + side * 0.105, 0.32, z);
+          proxy.add(hub);
+        }
       }
     }
     proxy.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
