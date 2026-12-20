@@ -413,14 +413,15 @@ export default class Environment {
       const h = 5 + rand() * 3.6;
       if (!this._fits(x, z, Math.hypot(w, d) * 0.5)) continue;
 
+      const yaw = Math.atan2(sample.tan.x, sample.tan.z) + (rand() - 0.5) * 0.25;
       dummy.position.set(x, h / 2, z);
-      dummy.rotation.set(0, Math.atan2(sample.tan.x, sample.tan.z) + (rand() - 0.5) * 0.25, 0);
+      dummy.rotation.set(0, yaw, 0);
       dummy.scale.set(w, h, d);
       dummy.updateMatrix();
       const bodyMatrix = dummy.matrix.clone();
 
       dummy.position.set(x, h + 1.5, z);
-      dummy.rotation.set(0, Math.atan2(sample.tan.x, sample.tan.z) + (rand() - 0.5) * 0.25 + Math.PI / 4, 0);
+      dummy.rotation.set(0, yaw + Math.PI / 4, 0);
       dummy.scale.set(w * 1.12, 4.2, d * 1.12);
       dummy.updateMatrix();
 
