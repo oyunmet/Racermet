@@ -394,6 +394,49 @@ export default class AssetManager {
     wing.rotation.x = -0.04;
     details.add(wing);
 
+    // Subtle exterior hardware: mirror stalks/pods, flush door handles and twin exhaust tips.
+    const mirrorPodGeo = new THREE.BoxGeometry(0.22, 0.105, 0.16);
+    const mirrorGlassGeo = new THREE.BoxGeometry(0.012, 0.068, 0.112);
+    const mirrorGlassMat = new THREE.MeshStandardMaterial({
+      color: 0x8fa6b8, metalness: 0.82, roughness: 0.18,
+    });
+    const handleGeo = new THREE.BoxGeometry(0.13, 0.035, 0.025);
+    const exhaustGeo = new THREE.CylinderGeometry(0.052, 0.058, 0.16, 10);
+    exhaustGeo.rotateX(Math.PI / 2);
+    const exhaustMat = new THREE.MeshStandardMaterial({
+      color: 0x89939d, metalness: 0.9, roughness: 0.24,
+    });
+    const exhaustInnerGeo = new THREE.CylinderGeometry(0.034, 0.038, 0.012, 10);
+    exhaustInnerGeo.rotateX(Math.PI / 2);
+    const exhaustInnerMat = new THREE.MeshStandardMaterial({
+      color: 0x171b20, metalness: 0.32, roughness: 0.76,
+    });
+    for (const side of [-1, 1]) {
+      const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.045), darkMetal);
+      stalk.position.set(side * 0.91, 0.82, 0.72);
+      stalk.rotation.z = side * -0.12;
+      details.add(stalk);
+
+      const mirror = new THREE.Mesh(mirrorPodGeo, carbon);
+      mirror.position.set(side * 1.0, 0.87, 0.72);
+      details.add(mirror);
+      const mirrorGlass = new THREE.Mesh(mirrorGlassGeo, mirrorGlassMat);
+      mirrorGlass.position.set(side * 1.112, 0.875, 0.72);
+      details.add(mirrorGlass);
+
+      const handle = new THREE.Mesh(handleGeo, darkMetal);
+      handle.position.set(side * 0.91, 0.62, -0.12);
+      details.add(handle);
+    }
+    for (const x of [-0.42, 0.42]) {
+      const exhaust = new THREE.Mesh(exhaustGeo, exhaustMat);
+      exhaust.position.set(x, 0.235, -2.12);
+      details.add(exhaust);
+      const inner = new THREE.Mesh(exhaustInnerGeo, exhaustInnerMat);
+      inner.position.set(x, 0.235, -2.205);
+      details.add(inner);
+    }
+
     const ventGeo = new THREE.BoxGeometry(0.22, 0.025, 0.48);
     for (const side of [-1, 1]) {
       for (let i = 0; i < 3; i++) {
