@@ -207,6 +207,30 @@ export default class RaceEngine {
 
     this.playerModel = this.assets.createFallbackCar(this.paintHex);
     this.playerVisual.add(this.playerModel);
+    // Lightweight contact shadow keeps the car grounded on tablets where real-time shadows are disabled.
+    const shadowCanvas = document.createElement("canvas");
+    shadowCanvas.width = 128;
+    shadowCanvas.height = 256;
+    const shadowContext = shadowCanvas.getContext("2d");
+    const gradient = shadowContext.createRadialGradient(64, 128, 12, 64, 128, 116);
+    gradient.addColorStop(0, "rgba(0,0,0,0.48)");
+    gradient.addColorStop(0.55, "rgba(0,0,0,0.22)");
+    gradient.addColorStop(1, "rgba(0,0,0,0)");
+    shadowContext.fillStyle = gradient;
+    shadowContext.fillRect(0, 0, 128, 256);
+    this.playerShadowTexture = new THREE.CanvasTexture(shadowCanvas);
+    const shadowMaterial = new THREE.MeshBasicMaterial({
+      map: this.playerShadowTexture,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.playerShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 5.6), shadowMaterial);
+    this.playerShadow.rotation.x = -Math.PI / 2;
+    this.playerShadow.position.set(this.player.pos.x, 0.018, this.player.pos.z);
+    this.playerShadow.renderOrder = 1;
+    this.scene.add(this.playerShadow);
     this.nitroFx = this.effects.attachNitroFlames(this.playerVisual);
 
     this.rigTarget = this.player;
@@ -819,6 +843,11 @@ export default class RaceEngine {
     const g = this.playerVisual;
     g.position.set(p.pos.x, 0, p.pos.z);
     g.rotation.y = p.yaw;
+    if (this.playerShadow) {
+      this.playerShadow.position.set(p.pos.x, 0.018, p.pos.z);
+      this.playerShadow.rotation.z = -p.yaw;
+      this.playerShadow.material.opacity = p.speed > 2 ? 0.72 : 0.48;
+    }
 
     const roll = clamp(-p.vSide * 0.006 - p.steer * Math.min(0.05, Math.abs(p.speed) * 0.0011), -0.075, 0.075);
     g.rotation.z = damp(g.rotation.z, roll, 6, dt);
@@ -900,6 +929,10 @@ export default class RaceEngine {
       group?.parent?.remove(group);
     };
     disposeCar(this.playerVisual);
+    this.playerShadow?.parent?.remove(this.playerShadow);
+    this.playerShadow?.geometry?.dispose();
+    this.playerShadow?.material?.map?.dispose();
+    this.playerShadow?.material?.dispose();
     this.rivals.forEach((r) => disposeCar(r.group));
     if (this.ghostGroup) {
       this.ghostGroup.parent?.remove(this.ghostGroup);
