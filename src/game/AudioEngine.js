@@ -6,6 +6,9 @@ export default class AudioEngine {
     this.musicTimer = null;
     this.musicStep = 0;
     this.musicNext = 0;
+    this.musicTrackIndex = 0;
+    this.musicBars = 0;
+    this.musicTrackName = "Apex Overdrive";
     this.nodes = {};
     this._lastGear = 1;
     this._lastNitro = false;
@@ -153,56 +156,144 @@ export default class AudioEngine {
   _startMusic() {
     if (!this.ctx || this.musicTimer) return;
     this.musicNext = this.ctx.currentTime + 0.12;
-    this.musicTimer = setInterval(() => this._scheduleMusic(), 120);
+    this.musicTimer = setInterval(() => this._scheduleMusic(), 80);
+  }
+
+  _musicTracks() {
+    return [
+      { name: "Apex Overdrive", style: "Hard Rock", bpm: 148, root: 82.41, riff: [0, 0, 7, 0, 10, 7, 3, 7, 0, 0, 12, 10, 7, 3, 5, 7], chords: [0, 3, 5, 7] },
+      { name: "Redline Riot", style: "Punk Rock", bpm: 176, root: 73.42, riff: [0, 7, 10, 7, 0, 7, 12, 10, 5, 5, 12, 10, 7, 3, 5, 7], chords: [0, 5, 7, 3] },
+      { name: "Full Throttle", style: "Metal Drive", bpm: 158, root: 65.41, riff: [0, 0, 3, 0, 7, 0, 10, 7, 0, 0, 5, 3, 7, 10, 7, 3], chords: [0, 3, 7, 5] },
+      { name: "Victory Lane", style: "Arena Rock", bpm: 140, root: 87.31, riff: [0, 7, 12, 7, 10, 7, 5, 7, 0, 7, 14, 12, 10, 7, 5, 3], chords: [0, 7, 5, 3] },
+    ];
+  }
+
+  _playRockGuitar(frequency, time, duration, accent) {
+    const ctx = this.ctx;
+    const voice = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    const drive = ctx.createWaveShaper();
+    const curve = new Float32Array(256);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i * 2) / (curve.length - 1) - 1;
+      curve[i] = Math.tanh(x * 3.8);
+    }
+    drive.curve = curve;
+    drive.oversample = "2x";
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(2400, time);
+    filter.Q.value = 0.8;
+    voice.gain.setValueAtTime(0.0001, time);
+    voice.gain.exponentialRampToValueAtTime(0.12 * accent, time + 0.012);
+    voice.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+    drive.connect(filter).connect(voice).connect(this.nodes.musicGain);
+    [1, 1.006].forEach((detune) => {
+      const osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(frequency * detune, time);
+      osc.connect(drive);
+      osc.start(time);
+      osc.stop(time + duration + 0.025);
+    });
+    setTimeout(() => { try { drive.disconnect(); filter.disconnect(); voice.disconnect(); } catch {} }, Math.max(100, (duration + 0.1) * 1000));
+  }
+
+  _playRockDrum(kind, time, accent) {
+    const ctx = this.ctx;
+    if (kind === "kick") {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(145, time);
+      osc.frequency.exponentialRampToValueAtTime(42, time + 0.13);
+      gain.gain.setValueAtTime(0.32 * accent, time);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.19);
+      osc.connect(gain).connect(this.nodes.musicGain);
+      osc.start(time); osc.stop(time + 0.2);
+      return;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = this.nodes.noise;
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    if (kind === "snare") {
+      filter.type = "bandpass";
+      filter.frequency.value = 1850;
+      filter.Q.value = 0.7;
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.exponentialRampToValueAtTime(0.19 * accent, time + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.13);
+      source.connect(filter).connect(gain).connect(this.nodes.musicGain);
+      source.start(time); source.stop(time + 0.14);
+      const body = ctx.createOscillator();
+      const bodyGain = ctx.createGain();
+      body.type = "triangle";
+      body.frequency.setValueAtTime(190, time);
+      body.frequency.exponentialRampToValueAtTime(95, time + 0.08);
+      bodyGain.gain.setValueAtTime(0.12 * accent, time);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.09);
+      body.connect(bodyGain).connect(this.nodes.musicGain);
+      body.start(time); body.stop(time + 0.1);
+    } else {
+      filter.type = "highpass";
+      filter.frequency.value = 7200;
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.exponentialRampToValueAtTime(0.045 * accent, time + 0.002);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
+      source.connect(filter).connect(gain).connect(this.nodes.musicGain);
+      source.start(time); source.stop(time + 0.05);
+    }
   }
 
   _scheduleMusic() {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== "running" || this._hidden) return;
-    const menuPattern = [0, 7, 12, 15, 10, 7, 3, 10];
-    const racePattern = [0, 7, 12, 10, 15, 12, 7, 3];
-    const pattern = this._lastState === "racing" ? racePattern : menuPattern;
-    const bass = [0, 0, -5, -5, -2, -2, -7, -7];
-    while (this.musicNext < ctx.currentTime + 0.42) {
-      const step = this.musicStep % 8;
-      const t = this.musicNext;
-      const accent = this._lastState === "racing" ? 1 : 0.62;
-      const bassOsc = ctx.createOscillator();
-      bassOsc.type = "sine";
-      bassOsc.frequency.value = 55 * Math.pow(2, bass[step] / 12);
+    if (!ctx || ctx.state !== "running" || this._hidden || this._paused) return;
+    const tracks = this._musicTracks();
+    while (this.musicNext < ctx.currentTime + 0.32) {
+      const track = tracks[this.musicTrackIndex % tracks.length];
+      const step = this.musicStep % 16;
+      const time = this.musicNext;
+      const racing = this._lastState === "racing";
+      const accent = racing ? 1 : 0.68;
+      const beat = 60 / track.bpm;
+      const root = track.root;
+      const riffNote = track.riff[step];
+      const bassFrequency = root * Math.pow(2, riffNote / 12);
+      const bass = ctx.createOscillator();
+      const bassFilter = ctx.createBiquadFilter();
       const bassGain = ctx.createGain();
-      bassGain.gain.setValueAtTime(0.0001, t);
-      bassGain.gain.exponentialRampToValueAtTime(0.28 * accent, t + 0.035);
-      bassGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-      bassOsc.connect(bassGain).connect(this.nodes.musicGain);
-      bassOsc.start(t); bassOsc.stop(t + 0.3);
+      bass.type = "sawtooth";
+      bass.frequency.setValueAtTime(bassFrequency * 0.5, time);
+      bassFilter.type = "lowpass";
+      bassFilter.frequency.value = 430;
+      bassGain.gain.setValueAtTime(0.0001, time);
+      bassGain.gain.exponentialRampToValueAtTime(0.12 * accent, time + 0.008);
+      bassGain.gain.exponentialRampToValueAtTime(0.0001, time + beat * 0.82);
+      bass.connect(bassFilter).connect(bassGain).connect(this.nodes.musicGain);
+      bass.start(time); bass.stop(time + beat * 0.86);
 
-      const arp = ctx.createOscillator();
-      arp.type = "triangle";
-      arp.frequency.value = 220 * Math.pow(2, pattern[step] / 12);
-      const arpFilter = ctx.createBiquadFilter();
-      arpFilter.type = "lowpass";
-      arpFilter.frequency.value = this._lastState === "racing" ? 1800 : 1050;
-      const arpGain = ctx.createGain();
-      arpGain.gain.setValueAtTime(0.0001, t);
-      arpGain.gain.exponentialRampToValueAtTime(0.105 * accent, t + 0.015);
-      arpGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
-      arp.connect(arpFilter).connect(arpGain).connect(this.nodes.musicGain);
-      arp.start(t); arp.stop(t + 0.22);
-
-      if (step % 2 === 0 && this._lastState === "racing") {
-        const kick = ctx.createOscillator();
-        kick.type = "sine";
-        kick.frequency.setValueAtTime(135, t);
-        kick.frequency.exponentialRampToValueAtTime(42, t + 0.14);
-        const kg = ctx.createGain();
-        kg.gain.setValueAtTime(0.25, t);
-        kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-        kick.connect(kg).connect(this.nodes.musicGain);
-        kick.start(t); kick.stop(t + 0.22);
+      if ([0, 4, 8, 12].includes(step)) {
+        const chordRoot = root * Math.pow(2, track.chords[Math.floor(step / 4)] / 12);
+        this._playRockGuitar(chordRoot, time, beat * 0.72, accent);
+        this._playRockGuitar(chordRoot * 1.5, time, beat * 0.72, accent * 0.72);
+      } else if (step === 6 || step === 14) {
+        this._playRockGuitar(bassFrequency, time, beat * 0.28, accent * 0.72);
       }
+
+      if (step === 0 || step === 7 || step === 8 || step === 14) this._playRockDrum("kick", time, accent);
+      if (step === 4 || step === 12) this._playRockDrum("snare", time, accent);
+      if (step % 2 === 0) this._playRockDrum("hat", time, accent);
+
       this.musicStep++;
-      this.musicNext += 0.28;
+      if (this.musicStep % 16 === 0) {
+        this.musicBars++;
+        if (this.musicBars >= 16) {
+          this.musicBars = 0;
+          this.musicTrackIndex = (this.musicTrackIndex + 1) % tracks.length;
+          this.musicTrackName = tracks[this.musicTrackIndex].name;
+        }
+      }
+      this.musicNext += beat / 4;
     }
   }
 
