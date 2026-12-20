@@ -166,6 +166,37 @@ export default class Track {
     });
     this.group.add(this._ribbon(this.halfWidth + 0.58, 1.16, 0.035, kerbMat, { vScale: 1 / 5 }));
     this.group.add(this._ribbon(-(this.halfWidth + 0.58), 1.16, 0.035, kerbMat, { vScale: 1 / 5 }));
+
+    // Blue-white paved runoff bands sit inside the existing concrete shoulder.
+    // A tiny canvas texture repeats along the full circuit without extra meshes.
+    const runoffCanvas = document.createElement("canvas");
+    runoffCanvas.width = 64;
+    runoffCanvas.height = 128;
+    const runoffCtx = runoffCanvas.getContext("2d");
+    runoffCtx.fillStyle = "#176d9c";
+    runoffCtx.fillRect(0, 0, 64, 128);
+    runoffCtx.fillStyle = "#edf3f7";
+    for (let y = -32; y < 160; y += 32) {
+      runoffCtx.beginPath();
+      runoffCtx.moveTo(0, y + 12);
+      runoffCtx.lineTo(64, y - 8);
+      runoffCtx.lineTo(64, y + 12);
+      runoffCtx.lineTo(0, y + 32);
+      runoffCtx.closePath();
+      runoffCtx.fill();
+    }
+    const runoffTexture = new THREE.CanvasTexture(runoffCanvas);
+    runoffTexture.colorSpace = THREE.SRGBColorSpace;
+    runoffTexture.wrapS = THREE.RepeatWrapping;
+    runoffTexture.wrapT = THREE.RepeatWrapping;
+    runoffTexture.repeat.set(1, 1);
+    const runoffMat = new THREE.MeshStandardMaterial({
+      map: runoffTexture,
+      roughness: 0.92,
+      metalness: 0,
+    });
+    this.group.add(this._ribbon(this.halfWidth + 2.25, 0.9, 0.008, runoffMat, { vScale: 1 / 5 }));
+    this.group.add(this._ribbon(-(this.halfWidth + 2.25), 0.9, 0.008, runoffMat, { vScale: 1 / 5 }));
   }
 
   _buildMarkings() {
