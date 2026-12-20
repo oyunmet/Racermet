@@ -9,6 +9,8 @@ export default class AudioEngine {
     this.musicTrackIndex = 0;
     this.musicBars = 0;
     this.musicTrackName = "Apex Overdrive";
+    this._pendingTrackIndex = null;
+    this._shuffleBag = [];
     this.nodes = {};
     this._lastGear = 1;
     this._lastNitro = false;
@@ -186,7 +188,7 @@ export default class AudioEngine {
     filter.frequency.setValueAtTime(2400, time);
     filter.Q.value = 0.8;
     voice.gain.setValueAtTime(0.0001, time);
-    voice.gain.exponentialRampToValueAtTime(0.12 * accent, time + 0.012);
+    voice.gain.exponentialRampToValueAtTime(0.17 * accent, time + 0.012);
     voice.gain.exponentialRampToValueAtTime(0.0001, time + duration);
     drive.connect(filter).connect(voice).connect(this.nodes.musicGain);
     [1, 1.006].forEach((detune) => {
@@ -235,15 +237,55 @@ export default class AudioEngine {
       bodyGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.09);
       body.connect(bodyGain).connect(this.nodes.musicGain);
       body.start(time); body.stop(time + 0.1);
+    } else if (kind === "crash") {
+      filter.type = "highpass";
+      filter.frequency.value = 5200;
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.exponentialRampToValueAtTime(0.11 * accent, time + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.42);
+      source.connect(filter).connect(gain).connect(this.nodes.musicGain);
+      source.start(time); source.stop(time + 0.44);
     } else {
       filter.type = "highpass";
       filter.frequency.value = 7200;
       gain.gain.setValueAtTime(0.0001, time);
-      gain.gain.exponentialRampToValueAtTime(0.045 * accent, time + 0.002);
+      gain.gain.exponentialRampToValueAtTime(0.055 * accent, time + 0.002);
       gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
       source.connect(filter).connect(gain).connect(this.nodes.musicGain);
       source.start(time); source.stop(time + 0.05);
     }
+  }
+
+  _pickNextTrack() {
+    const tracks = this._musicTracks();
+    if (!this._shuffleBag.length) {
+      this._shuffleBag = tracks.map((_, index) => index).filter((index) => index !== this.musicTrackIndex);
+      for (let i = this._shuffleBag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [this._shuffleBag[i], this._shuffleBag[j]] = [this._shuffleBag[j], this._shuffleBag[i]];
+      }
+    }
+    return this._shuffleBag.pop() ?? (this.musicTrackIndex + 1) % tracks.length;
+  }
+
+  _advanceMusicTrack() {
+    const tracks = this._musicTracks();
+    this.musicTrackIndex = this._pendingTrackIndex ?? this._pickNextTrack();
+    this._pendingTrackIndex = null;
+    this.musicTrackName = tracks[this.musicTrackIndex].name;
+    this.musicTrackStyle = tracks[this.musicTrackIndex].style;
+    this.musicBars = 0;
+  }
+
+  nextTrack() {
+    if (!this.started) return;
+    this._pendingTrackIndex = this._pickNextTrack();
+  }
+
+  getMusicInfo() {
+    const tracks = this._musicTracks();
+    const track = tracks[this.musicTrackIndex] || tracks[0];
+    return { name: this.musicTrackName || track.name, style: track.style, index: this.musicTrackIndex + 1, total: tracks.length };
   }
 
   _scheduleMusic() {
@@ -251,11 +293,14 @@ export default class AudioEngine {
     if (!ctx || ctx.state !== "running" || this._hidden || this._paused) return;
     const tracks = this._musicTracks();
     while (this.musicNext < ctx.currentTime + 0.32) {
+      if (this.musicStep > 0 && this.musicStep % 16 === 0 && this._pendingTrackIndex !== null) {
+        this._advanceMusicTrack();
+      }
       const track = tracks[this.musicTrackIndex % tracks.length];
       const step = this.musicStep % 16;
       const time = this.musicNext;
       const racing = this._lastState === "racing";
-      const accent = racing ? 1 : 0.68;
+      const accent = racing ? 1.12 : 0.76;
       const beat = 60 / track.bpm;
       const root = track.root;
       const riffNote = track.riff[step];
@@ -266,33 +311,30 @@ export default class AudioEngine {
       bass.type = "sawtooth";
       bass.frequency.setValueAtTime(bassFrequency * 0.5, time);
       bassFilter.type = "lowpass";
-      bassFilter.frequency.value = 430;
+      bassFilter.frequency.value = 520;
       bassGain.gain.setValueAtTime(0.0001, time);
-      bassGain.gain.exponentialRampToValueAtTime(0.12 * accent, time + 0.008);
+      bassGain.gain.exponentialRampToValueAtTime(0.15 * accent, time + 0.008);
       bassGain.gain.exponentialRampToValueAtTime(0.0001, time + beat * 0.82);
       bass.connect(bassFilter).connect(bassGain).connect(this.nodes.musicGain);
       bass.start(time); bass.stop(time + beat * 0.86);
 
       if ([0, 4, 8, 12].includes(step)) {
         const chordRoot = root * Math.pow(2, track.chords[Math.floor(step / 4)] / 12);
-        this._playRockGuitar(chordRoot, time, beat * 0.72, accent);
-        this._playRockGuitar(chordRoot * 1.5, time, beat * 0.72, accent * 0.72);
-      } else if (step === 6 || step === 14) {
-        this._playRockGuitar(bassFrequency, time, beat * 0.28, accent * 0.72);
+        this._playRockGuitar(chordRoot, time, beat * 0.78, accent);
+        this._playRockGuitar(chordRoot * 1.5, time, beat * 0.78, accent * 0.86);
+      } else if ([2, 6, 10, 14].includes(step)) {
+        this._playRockGuitar(bassFrequency * 2, time, beat * 0.24, accent * 0.82);
       }
 
-      if (step === 0 || step === 7 || step === 8 || step === 14) this._playRockDrum("kick", time, accent);
+      if ([0, 3, 7, 8, 11, 14].includes(step)) this._playRockDrum("kick", time, accent);
       if (step === 4 || step === 12) this._playRockDrum("snare", time, accent);
+      if (step === 0) this._playRockDrum("crash", time, accent);
       if (step % 2 === 0) this._playRockDrum("hat", time, accent);
 
       this.musicStep++;
       if (this.musicStep % 16 === 0) {
         this.musicBars++;
-        if (this.musicBars >= 16) {
-          this.musicBars = 0;
-          this.musicTrackIndex = (this.musicTrackIndex + 1) % tracks.length;
-          this.musicTrackName = tracks[this.musicTrackIndex].name;
-        }
+        if (this.musicBars >= 16) this._advanceMusicTrack();
       }
       this.musicNext += beat / 4;
     }
