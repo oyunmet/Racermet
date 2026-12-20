@@ -530,6 +530,12 @@ export default class AssetManager {
     hubGeo.rotateZ(Math.PI / 2);
     const rimMat = new THREE.MeshStandardMaterial({ color: 0x9ca7b2, metalness: 0.88, roughness: 0.24 });
     const hubMat = new THREE.MeshStandardMaterial({ color: 0x303943, metalness: 0.82, roughness: 0.3 });
+    const rotorGeo = new THREE.CylinderGeometry(0.205, 0.205, 0.045, 24);
+    rotorGeo.rotateZ(Math.PI / 2);
+    const rotorMat = new THREE.MeshStandardMaterial({ color: 0x737b83, metalness: 0.92, roughness: 0.42 });
+    const caliperGeo = new THREE.BoxGeometry(0.09, 0.2, 0.13);
+    const caliperMat = new THREE.MeshStandardMaterial({ color: 0xb52b25, metalness: 0.48, roughness: 0.38 });
+    const spokeGeo = new THREE.BoxGeometry(0.045, 0.235, 0.055);
     for (const [x, z, front] of [
       [0.86, 1.42, true],
       [-0.86, 1.42, true],
@@ -542,12 +548,33 @@ export default class AssetManager {
       tire.castShadow = true;
       wheel.add(tire);
       for (const side of [-1, 1]) {
+        const rotor = new THREE.Mesh(rotorGeo, rotorMat);
+        rotor.position.x = side * 0.105;
+        wheel.add(rotor);
+
         const rim = new THREE.Mesh(rimGeo, rimMat);
         rim.position.x = side * 0.145;
         wheel.add(rim);
         const hub = new THREE.Mesh(hubGeo, hubMat);
         hub.position.x = side * 0.16;
         wheel.add(hub);
+
+        // Ten radial spokes per wheel face, instanced to keep the added detail inexpensive.
+        const spokes = new THREE.InstancedMesh(spokeGeo, rimMat, 10);
+        const spokeDummy = new THREE.Object3D();
+        for (let spoke = 0; spoke < 10; spoke++) {
+          const angle = (spoke / 10) * Math.PI * 2;
+          spokeDummy.position.set(side * 0.176, Math.cos(angle) * 0.105, Math.sin(angle) * 0.105);
+          spokeDummy.rotation.set(-angle, 0, 0);
+          spokeDummy.updateMatrix();
+          spokes.setMatrixAt(spoke, spokeDummy.matrix);
+        }
+        spokes.instanceMatrix.needsUpdate = true;
+        wheel.add(spokes);
+
+        const caliper = new THREE.Mesh(caliperGeo, caliperMat);
+        caliper.position.set(side * 0.13, 0.02, 0.17);
+        wheel.add(caliper);
       }
       group.add(wheel);
       wheels.push({
