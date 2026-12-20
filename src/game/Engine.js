@@ -140,6 +140,9 @@ export default class RaceEngine {
     });
 
     if (this.settings.quality !== "low" && !this.isMobileDevice) await this._setupPost();
+    // The component may unmount while post-processing modules are being imported.
+    // Do not attach observers, listeners, or restart the render loop after disposal.
+    if (this.disposed || !this.renderer) return;
 
     this.ro = new ResizeObserver(() => this._resize());
     this.ro.observe(container);
@@ -176,6 +179,8 @@ export default class RaceEngine {
         import("three/examples/jsm/postprocessing/UnrealBloomPass.js"),
         import("three/examples/jsm/postprocessing/OutputPass.js"),
       ]);
+      // Dynamic imports can resolve after RaceEngine.dispose() has released the renderer.
+      if (this.disposed || !this.renderer || !this.scene || !this.camera) return;
       const composer = new EffectComposer(this.renderer);
       composer.setPixelRatio(this.ratio);
       composer.setSize(this.width, this.height);
