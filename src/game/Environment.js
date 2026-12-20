@@ -440,13 +440,13 @@ export default class Environment {
 
       // Track-facing balcony: slab, front rail and two short side rails.
       const balconyY = h * 0.48;
-      dummy.position.set(x, balconyY, z + Math.sin(yaw) * (d * 0.5 + 0.42));
+      dummy.position.set(x + Math.sin(yaw) * (d * 0.5 + 0.42), balconyY, z + Math.cos(yaw) * (d * 0.5 + 0.42));
       dummy.rotation.set(0, yaw, 0);
       dummy.scale.set(w * 0.62, 0.14, 0.9);
       dummy.updateMatrix();
       const balconyFloor = dummy.matrix.clone();
 
-      dummy.position.set(x, balconyY + 0.42, z + Math.sin(yaw) * (d * 0.5 + 0.86));
+      dummy.position.set(x + Math.sin(yaw) * (d * 0.5 + 0.86), balconyY + 0.42, z + Math.cos(yaw) * (d * 0.5 + 0.86));
       dummy.scale.set(w * 0.62, 0.72, 0.07);
       dummy.updateMatrix();
       const balconyFront = dummy.matrix.clone();
@@ -454,9 +454,9 @@ export default class Environment {
       const sideRails = [];
       for (const sign of [-1, 1]) {
         dummy.position.set(
-          x + Math.cos(yaw) * sign * (w * 0.31),
+          x + Math.sin(yaw) * (d * 0.5 + 0.42) + Math.cos(yaw) * sign * (w * 0.31),
           balconyY + 0.42,
-          z + Math.sin(yaw) * (d * 0.5 + 0.42)
+          z + Math.cos(yaw) * (d * 0.5 + 0.42) - Math.sin(yaw) * sign * (w * 0.31)
         );
         dummy.scale.set(0.07, 0.72, 0.88);
         dummy.updateMatrix();
