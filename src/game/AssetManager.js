@@ -126,6 +126,8 @@ export default class AssetManager {
     lodProxy.visible = false;
     group.add(lodProxy);
     const lights = this.addCarLights(group);
+    const aeroDetails = this.addCarAeroDetails(group);
+    group.userData.aeroDetails = aeroDetails;
     group.userData.lod = { high: root, low: lodProxy, switchDistance: 155 };
     group.userData.wheels = wheels;
     group.userData.lights = lights;
@@ -311,6 +313,65 @@ export default class AssetManager {
     }
   }
 
+  addCarAeroDetails(group) {
+    // Shared low-poly aero kit adds readable racing-car details to every loaded GLB.
+    const carbon = new THREE.MeshStandardMaterial({
+      color: 0x111820, metalness: 0.62, roughness: 0.38,
+    });
+    const darkMetal = new THREE.MeshStandardMaterial({
+      color: 0x343d47, metalness: 0.82, roughness: 0.28,
+    });
+    const details = new THREE.Group();
+    details.name = "apex-aero-details";
+
+    const splitter = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.075, 0.34), carbon);
+    splitter.position.set(0, 0.22, 2.02);
+    details.add(splitter);
+
+    const diffuser = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.12, 0.34), carbon);
+    diffuser.position.set(0, 0.2, -2.02);
+    details.add(diffuser);
+    for (let i = -2; i <= 2; i++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.12, 0.32), darkMetal);
+      fin.position.set(i * 0.27, 0.24, -2.03);
+      details.add(fin);
+    }
+
+    for (const side of [-1, 1]) {
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.13, 2.7), carbon);
+      skirt.position.set(side * 0.88, 0.25, -0.02);
+      details.add(skirt);
+
+      const support = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.34, 6), darkMetal);
+      support.position.set(side * 0.62, 0.62, -1.72);
+      support.rotation.z = -0.12;
+      details.add(support);
+    }
+
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.075, 0.28), carbon);
+    wing.position.set(0, 0.82, -1.82);
+    wing.rotation.x = -0.04;
+    details.add(wing);
+
+    const ventGeo = new THREE.BoxGeometry(0.22, 0.025, 0.48);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const vent = new THREE.Mesh(ventGeo, darkMetal);
+        vent.position.set(side * (0.34 + i * 0.09), 0.59, 1.05 - i * 0.08);
+        vent.rotation.y = side * 0.12;
+        details.add(vent);
+      }
+    }
+    details.traverse((object) => {
+      if (object.isMesh) {
+        object.castShadow = true;
+        object.receiveShadow = false;
+      }
+    });
+    group.add(details);
+    return details;
+  }
+
   addCarLights(group) {
     // Araç 4.4 m uzunluğa normalize edilir; ışıklar bu ölçüye göre yerleştirilir
     const halfLength = 2.2;
@@ -398,24 +459,43 @@ export default class AssetManager {
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x14171c, metalness: 0.4, roughness: 0.7 });
     const rubber = new THREE.MeshStandardMaterial({ color: 0x0c0d10, metalness: 0.1, roughness: 0.95 });
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.62, 4.36), bodyMat);
-    body.position.y = 0.66;
+    // Beveled GT body and sloped glasshouse replace the primitive box silhouette.
+    const bodyProfile = new THREE.Shape();
+    bodyProfile.moveTo(-2.08, 0.38);
+    bodyProfile.lineTo(-1.78, 0.58);
+    bodyProfile.lineTo(-0.98, 0.72);
+    bodyProfile.lineTo(1.12, 0.69);
+    bodyProfile.lineTo(1.9, 0.5);
+    bodyProfile.lineTo(2.08, 0.38);
+    bodyProfile.lineTo(1.82, 0.29);
+    bodyProfile.lineTo(-1.84, 0.29);
+    bodyProfile.closePath();
+    const bodyGeo = new THREE.ExtrudeGeometry(bodyProfile, {
+      depth: 1.78, bevelEnabled: true, bevelSegments: 3,
+      steps: 1, bevelSize: 0.065, bevelThickness: 0.05,
+    });
+    bodyGeo.translate(0, 0, -0.89);
+    bodyGeo.rotateY(Math.PI / 2);
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
     body.castShadow = true;
+    body.receiveShadow = true;
     group.add(body);
 
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.34, 1.1), bodyMat);
-    nose.position.set(0, 0.52, 1.75);
-    nose.castShadow = true;
-    group.add(nose);
-
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.52, 2.0), glassMat);
-    cabin.position.set(0, 1.16, -0.18);
+    const cabinProfile = new THREE.Shape();
+    cabinProfile.moveTo(-1.03, 0.68);
+    cabinProfile.lineTo(-0.55, 1.23);
+    cabinProfile.lineTo(0.43, 1.23);
+    cabinProfile.lineTo(1.15, 0.68);
+    cabinProfile.closePath();
+    const cabinGeo = new THREE.ExtrudeGeometry(cabinProfile, {
+      depth: 1.48, bevelEnabled: true, bevelSegments: 3,
+      steps: 1, bevelSize: 0.04, bevelThickness: 0.035,
+    });
+    cabinGeo.translate(0, 0, -0.74);
+    cabinGeo.rotateY(Math.PI / 2);
+    const cabin = new THREE.Mesh(cabinGeo, glassMat);
     cabin.castShadow = true;
     group.add(cabin);
-
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.12, 1.55), bodyMat);
-    roof.position.set(0, 1.44, -0.25);
-    group.add(roof);
 
     const wing = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.42), darkMat);
     wing.position.set(0, 1.15, -2.05);
@@ -480,6 +560,8 @@ export default class AssetManager {
     }
 
     const lights = this.addCarLights(group);
+    const aeroDetails = this.addCarAeroDetails(group);
+    group.userData.aeroDetails = aeroDetails;
     group.userData.wheels = wheels;
     group.userData.lights = lights;
     group.userData.inner = group;
