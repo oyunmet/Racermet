@@ -881,9 +881,12 @@ export default class RaceEngine {
       this.playerShadow.material.opacity = p.speed > 2 ? 0.72 : 0.48;
     }
 
+    const speedLoad = clamp(Math.abs(p.speed) / 35, 0, 1);
     const roll = clamp(-p.vSide * 0.006 - p.steer * Math.min(0.05, Math.abs(p.speed) * 0.0011), -0.075, 0.075);
     g.rotation.z = damp(g.rotation.z, roll, 6, dt);
-    const pitch = p.braking ? 0.024 : p.throttle > 0.5 ? -0.013 : 0;
+    // Chassis pitch follows pedal intensity and speed, rather than a fixed brake pose.
+    const brakePitch = 0.012 + p.brakeInput * 0.028 * speedLoad;
+    const pitch = p.braking ? brakePitch : p.throttle > 0.5 ? -0.013 * speedLoad : 0;
     g.rotation.x = damp(g.rotation.x, pitch, 5, dt);
 
     const wheels = this.playerModel?.userData?.wheels;
