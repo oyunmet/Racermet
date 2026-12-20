@@ -21,6 +21,9 @@ export default class Rival {
     this.wheelSpin = 0;
     this.yaw = 0;
     this.curvature = 0;
+    this.laneChangeCooldown = 0;
+    this.steerAngle = 0;
+    this.isOvertaking = false;
     this.group.rotation.order = "YXZ";
     this.wheels = group.userData?.wheels || [];
     this._place(0);
@@ -46,34 +49,63 @@ export default class Rival {
     this.curvature = ahead;
 
     const pace = 47 * this.personality.pace;
-    let target = clamp(pace * (1 - ahead * 36), 16, 67) * this.difficulty;
+    const curveLoad = clamp(Math.abs(ahead) * 34, 0, 0.34);
+    let target = clamp(pace * (1 - curveLoad), 16, 67) * this.difficulty;
 
     const gap = playerTotal - this.totalDist;
     const rubber = clamp(1 + gap * 0.00026, 0.93, 1.07);
     target *= rubber;
 
-    this.speed += clamp(target - this.speed, -22 * dt, 12 * dt);
-    this.speed = clamp(this.speed, 0, 72);
-
-    // Sollama
-    let desiredLane = this.baseLane;
-    let blocked = false;
+    // Trafiği pist turu boyunca ölç; start/finish çizgisini geçen araçlar da hesaba katılır.
+    this.laneChangeCooldown = Math.max(0, this.laneChangeCooldown - dt);
+    const maxLane = Math.max(0, this.track.halfWidth - 2.05);
+    let blocker = null;
+    let blockerGap = Infinity;
     for (const other of rivals) {
-      if (other === this) continue;
-      const delta = other.dist - this.dist;
-      if (delta > 3 && delta < 16 && Math.abs(other.lane - this.lane) < 1.7) {
-        blocked = true;
-        desiredLane = other.lane > 0 ? other.lane - 2.8 : other.lane + 2.8;
-        break;
+      if (other === this || other.eliminated) continue;
+      let relative = other.totalDist - this.totalDist;
+      if (relative < -length * 0.5) relative += length * (this.totalLaps || 1);
+      if (relative > 0.5 && relative < 22 && Math.abs(other.lane - this.lane) < 2.15 && relative < blockerGap) {
+        blocker = other;
+        blockerGap = relative;
       }
     }
-    if (!blocked) {
-      const wobble = Math.sin(elapsed * 0.5 + this.baseLane * 3) * 0.7;
-      desiredLane = this.baseLane + wobble;
+
+    let desiredLane = this.baseLane;
+    this.isOvertaking = !!blocker;
+    if (blocker) {
+      // Önce iki sollama tarafını da kontrol et; dolu olan şeride dalma.
+      const candidates = [clamp(blocker.lane - 3.15, -maxLane, maxLane), clamp(blocker.lane + 3.15, -maxLane, maxLane)];
+      const scoreLane = (candidate) => {
+        let score = Math.abs(candidate - this.lane) * 0.18;
+        for (const other of rivals) {
+          if (other === this || other === blocker || other.eliminated) continue;
+          let gapToOther = other.totalDist - this.totalDist;
+          if (gapToOther < -length * 0.5) gapToOther += length * (this.totalLaps || 1);
+          if (Math.abs(other.lane - candidate) < 2.25 && gapToOther > -10 && gapToOther < 25) score += 8 + (25 - Math.abs(gapToOther)) * 0.12;
+        }
+        const edgeRoom = maxLane - Math.abs(candidate);
+        if (edgeRoom < 0.5) score += 2;
+        return score;
+      };
+      candidates.sort((a, b) => scoreLane(a) - scoreLane(b));
+      desiredLane = candidates[0];
+      if (this.laneChangeCooldown <= 0) this.laneChangeCooldown = 0.9;
+      if (blockerGap < 7) target *= 0.9;
+    } else {
+      const driftBack = clamp(this.baseLane - this.lane, -1.1, 1.1);
+      desiredLane = this.baseLane + driftBack * 0.35;
     }
-    const maxLane = this.track.halfWidth - 1.9;
+
+    // Rakipler pist kenarına yaklaşmaz; şerit geçişleri yumuşak ve kademelidir.
     this.targetLane = clamp(desiredLane, -maxLane, maxLane);
-    this.lane = damp(this.lane, this.targetLane, 1.4, dt);
+    this.lane = damp(this.lane, this.targetLane, blocker ? 2.15 : 1.25, dt);
+    const laneError = this.targetLane - this.lane;
+    const steerTarget = clamp(laneError * 0.19, -0.28, 0.28);
+    this.steerAngle = damp(this.steerAngle, steerTarget, 5.5, dt);
+
+    this.speed += clamp(target - this.speed, -26 * dt, 12 * dt);
+    this.speed = clamp(this.speed, 0, 72);
 
     this.dist += this.speed * dt;
     if (this.dist >= length) {
@@ -91,7 +123,7 @@ export default class Rival {
     this.group.rotation.x = damp(this.group.rotation.x, clamp((this.speed - target) * 0.004, -0.03, 0.03), 3, dt);
 
     this.wheelSpin += (this.speed / 0.34) * dt;
-    updateWheels(this.wheels, this.wheelSpin, 0);
+    updateWheels(this.wheels, this.wheelSpin, this.steerAngle);
 
     const lights = this.group.userData?.lights;
     if (lights) {
