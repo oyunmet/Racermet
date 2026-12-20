@@ -21,8 +21,8 @@ export const TRACK = {
 // Repodaki gerçek dosya adları (public/models/cars)
 // Altı farklı, repoda bulunan GLB araç modeli. Bu modellerin önü +Z yönündedir.
 export const CAR_MODELS = [
-  { id: "sedan-sports", name: "Boğaz GT", url: `${CDN}/cars/sedan-sports.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
-  { id: "race", name: "Apex R", url: `${CDN}/cars/race.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
+  { id: "sedan-sports", name: "GT Race Pro", url: "https://cdn.mint.gg/owned-artifacts/5fd14cf8dd82a15b4716da69bd19d70293fa63db75b1f017f960e8b5439fff87", rotationY: 0, scale: 1, preserveMaterials: true },
+  { id: "race", name: "Formula Apex", url: "https://cdn.mint.gg/owned-artifacts/910d4e6be612e3bccbd79783ba2126b5b72afb91560347752eca1d1a215bee6b", rotationY: 0, scale: 1, preserveMaterials: true },
   { id: "race-future", name: "Fütürist", url: `${CDN}/cars/race-future.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
   { id: "hatchback-sports", name: "Hatch Sport", url: `${CDN}/cars/hatchback-sports.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
   { id: "sedan", name: "Sedan LX", url: `${CDN}/cars/sedan.glb`, rotationY: 0, scale: 1, preserveMaterials: true },
@@ -33,11 +33,11 @@ export const PLAYER_MODEL = "sedan-sports";
 
 // Mağazadaki araçlar (para ile alınır)
 export const CARS = [
-  { id: "sedan-sports", name: "Boğaz GT", model: "sedan-sports", price: 0, tier: "Başlangıç", desc: "Dengeli sokak coupe'si", power: 1.0, grip: 1.0 },
+  { id: "sedan-sports", name: "GT Race Pro", model: "sedan-sports", price: 0, tier: "Başlangıç", desc: "Geniş gövdeli, aerodinamik GT yarış otomobili", power: 1.0, grip: 1.0 },
   { id: "hatchback-sports", name: "Hatch Sport", model: "hatchback-sports", price: 24000, tier: "Sokak", desc: "Hafif ve çevik, virajlarda iyi", power: 0.95, grip: 1.14 },
   { id: "sedan", name: "Sedan LX", model: "sedan", price: 38000, tier: "Sokak", desc: "Yüksek tork, sağlam gövde", power: 1.04, grip: 0.99 },
   { id: "van", name: "Van Custom", model: "van", price: 56000, tier: "Özel", desc: "Ağır ama temaslara dayanıklı", power: 0.92, grip: 0.9 },
-  { id: "race", name: "Apex R", model: "race", price: 92000, tier: "Yarış", desc: "Pist için üretilmiş yarış aracı", power: 1.17, grip: 1.13 },
+  { id: "race", name: "Formula Apex", model: "race", price: 92000, tier: "Yarış", desc: "Açık tekerlekli Formula yarış otomobili", power: 1.17, grip: 1.13 },
   { id: "race-future", name: "Fütürist", model: "race-future", price: 165000, tier: "Hiper", desc: "Elektrikli hiper otomobil", power: 1.3, grip: 1.08 },
 ];
 
