@@ -78,27 +78,55 @@ export default function SettingsPanel({ settings, onChange }) {
         </button>
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <p className="apex-eyebrow text-muted-foreground">Ses</p>
+          <p className="apex-eyebrow text-muted-foreground">Ses Ayarları</p>
           <button
             type="button"
             onClick={() => onChange({ muted: !settings.muted })}
+            aria-pressed={settings.muted}
             className="flex items-center gap-1 text-[11px] uppercase tracking-widest text-muted-foreground hover:text-foreground"
           >
             {settings.muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
             {settings.muted ? "Sessiz" : "Açık"}
           </button>
         </div>
-        <input
-          type="range"
-          min="0"
-          max="100"
-          value={Math.round(settings.volume * 100)}
-          onChange={(event) => onChange({ volume: Number(event.target.value) / 100, muted: false })}
-          aria-label="Ses seviyesi"
-          className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-accent"
-        />
+        <label className="block space-y-1.5">
+          <span className="flex justify-between text-[11px] text-muted-foreground">
+            <span>Genel Ses</span><span>{Math.round((settings.volume ?? 0.7) * 100)}%</span>
+          </span>
+          <input
+            type="range" min="0" max="100"
+            value={Math.round((settings.volume ?? 0.7) * 100)}
+            onChange={(event) => onChange({ volume: Number(event.target.value) / 100, muted: false })}
+            aria-label="Genel ses seviyesi"
+            className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-accent"
+          />
+        </label>
+        <label className="block space-y-1.5">
+          <span className="flex justify-between text-[11px] text-muted-foreground">
+            <span>Müzik</span><span>{Math.round((settings.musicVolume ?? 0.42) * 100)}%</span>
+          </span>
+          <input
+            type="range" min="0" max="100"
+            value={Math.round((settings.musicVolume ?? 0.42) * 100)}
+            onChange={(event) => onChange({ musicVolume: Number(event.target.value) / 100, muted: false })}
+            aria-label="Müzik seviyesi"
+            className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-accent"
+          />
+        </label>
+        <label className="block space-y-1.5">
+          <span className="flex justify-between text-[11px] text-muted-foreground">
+            <span>Motor ve Efektler</span><span>{Math.round((settings.sfxVolume ?? 0.8) * 100)}%</span>
+          </span>
+          <input
+            type="range" min="0" max="100"
+            value={Math.round((settings.sfxVolume ?? 0.8) * 100)}
+            onChange={(event) => onChange({ sfxVolume: Number(event.target.value) / 100, muted: false })}
+            aria-label="Motor ve efekt ses seviyesi"
+            className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-accent"
+          />
+        </label>
       </div>
     </div>
   );
