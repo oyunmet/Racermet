@@ -132,6 +132,7 @@ export default class AssetManager {
       });
     }
 
+    this.addGlbCabinGlazing(root, cfg.id);
     this.addGlbWheelDetails(root, wheels);
 
     const group = new THREE.Group();
@@ -377,6 +378,50 @@ export default class AssetManager {
       }
       mat.needsUpdate = true;
     }
+  }
+
+  addGlbCabinGlazing(root, modelId) {
+    // Kapalı kokpitli GLB modellerine ayrı, fiziksel cam yüzeyi ekle.
+    // Formula açık kokpit modelini özellikle dışarıda bırak.
+    const closedCockpitModels = ["sedan-sports", "hatchback-sports", "sedan", "van", "race-future"];
+    if (!closedCockpitModels.includes(modelId)) return null;
+
+    root.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(root);
+    const size = bounds.getSize(new THREE.Vector3());
+    const width = Math.min(size.x * 0.76, 1.48);
+    const topY = Math.min(bounds.max.y * 0.94, 1.22);
+    const baseY = Math.max(topY * 0.54, bounds.min.y + 0.48);
+    const frontZ = Math.min(size.z * 0.24, 1.02);
+    const rearZ = -Math.min(size.z * 0.23, 0.96);
+    if (width < 0.65 || topY - baseY < 0.18 || frontZ - rearZ < 0.8) return null;
+
+    const profile = new THREE.Shape();
+    profile.moveTo(-frontZ, baseY);
+    profile.quadraticCurveTo(-frontZ * 0.82, topY * 0.88, -frontZ * 0.52, topY);
+    profile.lineTo(-rearZ * 0.56, topY);
+    profile.quadraticCurveTo(-rearZ * 0.84, topY * 0.88, -rearZ, baseY);
+    profile.closePath();
+
+    const geometry = new THREE.ExtrudeGeometry(profile, {
+      depth: width, bevelEnabled: true, bevelSegments: 2,
+      steps: 1, bevelSize: 0.018, bevelThickness: 0.012,
+    });
+    geometry.translate(0, 0, -width / 2);
+    geometry.rotateY(Math.PI / 2);
+    const material = new THREE.MeshPhysicalMaterial({
+      color: 0x142536, metalness: 0.28, roughness: 0.16,
+      transparent: true, opacity: 0.76, transmission: 0.12,
+      thickness: 0.035, clearcoat: 0.96, clearcoatRoughness: 0.12,
+      side: THREE.DoubleSide, depthWrite: false,
+    });
+    const glazing = new THREE.Mesh(geometry, material);
+    glazing.name = "apex-glb-cabin-glazing";
+    glazing.castShadow = false;
+    glazing.receiveShadow = false;
+    glazing.renderOrder = 2;
+    root.add(glazing);
+    return glazing;
   }
 
   addGlbWheelDetails(root, wheels) {
