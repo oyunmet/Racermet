@@ -295,7 +295,46 @@ export default class Track {
 
     // Beton bloklar, yarış pisti standardında dönüşümlü renkli paneller ve metal üst korkuluk.
     const wallGeo = new THREE.BoxGeometry(0.42, 1.05, segLen + 0.1);
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xe4e7ec, roughness: 0.72, metalness: 0.08 });
+    // Fine aggregate, vertical rain streaks and old splash marks give each
+    // concrete barrier a weathered surface without adding per-panel meshes.
+    const wallCanvas = document.createElement("canvas");
+    wallCanvas.width = 128;
+    wallCanvas.height = 128;
+    const wallCtx = wallCanvas.getContext("2d");
+    wallCtx.fillStyle = "#aeb4ba";
+    wallCtx.fillRect(0, 0, 128, 128);
+    const wallPixels = wallCtx.createImageData(128, 128);
+    for (let y = 0; y < 128; y++) {
+      for (let x = 0; x < 128; x++) {
+        const i = (y * 128 + x) * 4;
+        const grain = ((x * 37 + y * 71 + x * y * 13) % 29) - 14;
+        const wash = Math.max(0, Math.sin((x * 0.19) + (y * 0.025)) * 7);
+        const value = Math.max(0, Math.min(255, 174 + grain - wash));
+        wallPixels.data[i] = value;
+        wallPixels.data[i + 1] = Math.max(0, value + 3);
+        wallPixels.data[i + 2] = Math.max(0, value + 6);
+        wallPixels.data[i + 3] = 255;
+      }
+    }
+    wallCtx.putImageData(wallPixels, 0, 0);
+    wallCtx.save();
+    wallCtx.globalAlpha = 0.2;
+    for (let i = 0; i < 17; i++) {
+      const x = (i * 43 + 11) % 128;
+      const height = 18 + ((i * 31) % 82);
+      wallCtx.fillStyle = i % 2 ? "#59636b" : "#e0e3e5";
+      wallCtx.fillRect(x, 0, 1 + (i % 3), height);
+    }
+    wallCtx.restore();
+    wallCtx.fillStyle = "rgba(53, 61, 67, 0.16)";
+    wallCtx.fillRect(0, 116, 128, 12);
+    const wallTexture = new THREE.CanvasTexture(wallCanvas);
+    wallTexture.colorSpace = THREE.SRGBColorSpace;
+    wallTexture.wrapS = THREE.RepeatWrapping;
+    wallTexture.wrapT = THREE.RepeatWrapping;
+    const wallMat = new THREE.MeshStandardMaterial({
+      map: wallTexture, color: 0xffffff, roughness: 0.91, metalness: 0.025,
+    });
     const walls = new THREE.InstancedMesh(wallGeo, wallMat, total);
     walls.receiveShadow = true;
     walls.castShadow = true;
@@ -361,6 +400,10 @@ export default class Track {
         dummy.position.set(px, 0.52, pz);
         dummy.updateMatrix();
         walls.setMatrixAt(idx, dummy.matrix);
+        const panelTint = new THREE.Color(0xffffff).multiplyScalar(
+          0.94 + ((i * 7 + (sign > 0 ? 3 : 0)) % 9) * 0.012
+        );
+        walls.setColorAt(idx, panelTint);
 
         dummy.position.y = 1.16;
         dummy.updateMatrix();
