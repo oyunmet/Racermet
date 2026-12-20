@@ -824,24 +824,61 @@ export default class Environment {
 
     const crowdGeo = new THREE.BoxGeometry(0.44, 0.66, 0.44);
     const crowdMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    const headGeo = new THREE.SphereGeometry(0.17, 8, 6);
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xf0d1b0, roughness: 0.86 });
     const crowdCount = 190;
     const crowd = new THREE.InstancedMesh(crowdGeo, crowdMat, crowdCount);
+    const heads = new THREE.InstancedMesh(headGeo, headMat, crowdCount);
+    const seatCount = 50;
+    const seatGeo = new THREE.BoxGeometry(2.7, 0.13, 0.48);
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0x344958, metalness: 0.52, roughness: 0.48 });
+    const seats = new THREE.InstancedMesh(seatGeo, seatMat, seatCount);
+    const seatBacks = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(2.7, 0.42, 0.1),
+      seatMat,
+      seatCount
+    );
     const colors = new Float32Array(crowdCount * 3);
     const rand = seededRandom(dist + 5);
     const dummy = new THREE.Object3D();
+    let seatIndex = 0;
     for (let i = 0; i < crowdCount; i++) {
       const step = Math.floor(rand() * 5);
-      dummy.position.set(-16 + rand() * 32, 1.35 + step * 1.05, step * 2.5 + rand() * 0.8);
-      dummy.scale.setScalar(0.85 + rand() * 0.45);
+      const x = -16 + rand() * 32;
+      const z = step * 2.5 + rand() * 0.8;
+      const scale = 0.85 + rand() * 0.45;
+      dummy.position.set(x, 1.35 + step * 1.05, z);
+      dummy.scale.setScalar(scale);
       dummy.rotation.y = rand() * 6;
       dummy.updateMatrix();
       crowd.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(x, 1.82 + step * 1.05 + 0.08 * scale, z);
+      dummy.scale.setScalar(scale);
+      dummy.updateMatrix();
+      heads.setMatrixAt(i, dummy.matrix);
       colors[i * 3] = 0.35 + rand() * 0.65;
       colors[i * 3 + 1] = 0.3 + rand() * 0.6;
       colors[i * 3 + 2] = 0.35 + rand() * 0.65;
     }
+    for (let row = 0; row < 5; row++) {
+      for (let column = 0; column < 10; column++) {
+        const x = -15.2 + column * 3.35;
+        const z = row * 2.5 + 1.2;
+        dummy.position.set(x, 1.18 + row * 1.05, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        seats.setMatrixAt(seatIndex, dummy.matrix);
+        dummy.position.y += 0.32;
+        dummy.position.z -= 0.22;
+        dummy.updateMatrix();
+        seatBacks.setMatrixAt(seatIndex, dummy.matrix);
+        seatIndex++;
+      }
+    }
     crowd.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
-    group.add(crowd);
+    heads.instanceColor = new THREE.InstancedBufferAttribute(colors.slice(), 3);
+    group.add(crowd, heads, seats, seatBacks);
 
     // Tribünün 34 m genişliği yolun enine bakar; merkezi yalnızca 11 m
     // dışarı almak iç kenarı bankete taşıyordu. Yarı genişlik + güvenlik payı ekle.
