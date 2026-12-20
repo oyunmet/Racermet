@@ -38,6 +38,7 @@ export default class Environment {
     this._buildGround();
     this._buildHills();
     this._buildCity();
+    this._buildHouses();
     this._buildLamps();
     this._buildRoadsideProps();
     this._loadGlbRoadsideProps();
@@ -377,8 +378,9 @@ export default class Environment {
   }
 
   /** Pist kenarındaki gerçekçi evler */
+  /** Pist çevresindeki mahalle dokusunu hücre bazlı instancing ile kur. */
   _buildHouses() {
-    const count = 54;
+    const count = this.qualityTier === "low" ? 30 : this.qualityTier === "medium" ? 42 : 54;
     const rand = seededRandom(151);
     const tex = windowTexture(5, 0.05);
     const bodyMat = new THREE.MeshStandardMaterial({
@@ -391,50 +393,61 @@ export default class Environment {
       metalness: 0.04,
     });
     const roofMat = new THREE.MeshStandardMaterial({ color: 0x9c4433, roughness: 0.8, metalness: 0.05 });
-    this.houseMats.push(bodyMat);
+    this.houseMats.push(bodyMat, roofMat);
 
     const bodyGeo = new THREE.BoxGeometry(1, 1, 1);
     const roofGeo = new THREE.ConeGeometry(0.78, 0.6, 4);
-    const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
-    const roofs = new THREE.InstancedMesh(roofGeo, roofMat, count);
-    bodies.castShadow = true;
-    bodies.receiveShadow = true;
-    roofs.castShadow = true;
-
     const dummy = new THREE.Object3D();
+    const batches = new Map();
     const spacing = this.track.length / count;
-    let placed = 0;
+
     for (let i = 0; i < count; i++) {
       const dist = i * spacing + spacing * 0.35;
       const side = i % 2 === 0 ? 1 : -1;
-      const s = this.track.sampleAt(dist);
+      const sample = this.track.sampleAt(dist);
       const lateral = this.track.margin + 9 + rand() * 14;
-      const x = s.pos.x + s.right.x * lateral * side;
-      const z = s.pos.z + s.right.z * lateral * side;
+      const x = sample.pos.x + sample.right.x * lateral * side;
+      const z = sample.pos.z + sample.right.z * lateral * side;
       const w = 7 + rand() * 5;
       const d = 7 + rand() * 4;
       const h = 5 + rand() * 3.6;
       if (!this._fits(x, z, Math.hypot(w, d) * 0.5)) continue;
-      const yaw = Math.atan2(s.tan.x, s.tan.z) + (rand() - 0.5) * 0.25;
 
       dummy.position.set(x, h / 2, z);
-      dummy.rotation.set(0, yaw, 0);
+      dummy.rotation.set(0, Math.atan2(sample.tan.x, sample.tan.z) + (rand() - 0.5) * 0.25, 0);
       dummy.scale.set(w, h, d);
       dummy.updateMatrix();
-      bodies.setMatrixAt(placed, dummy.matrix);
+      const bodyMatrix = dummy.matrix.clone();
 
       dummy.position.set(x, h + 1.5, z);
-      dummy.rotation.set(0, yaw + Math.PI / 4, 0);
+      dummy.rotation.set(0, Math.atan2(sample.tan.x, sample.tan.z) + (rand() - 0.5) * 0.25 + Math.PI / 4, 0);
       dummy.scale.set(w * 1.12, 4.2, d * 1.12);
       dummy.updateMatrix();
-      roofs.setMatrixAt(placed, dummy.matrix);
-      placed++;
+
+      const normalized = ((dist % this.track.length) + this.track.length) % this.track.length;
+      const cellIndex = Math.floor(normalized / this.cityCellSize);
+      let batch = batches.get(cellIndex);
+      if (!batch) {
+        batch = { bodies: [], roofs: [] };
+        batches.set(cellIndex, batch);
+      }
+      batch.bodies.push(bodyMatrix);
+      batch.roofs.push(dummy.matrix.clone());
     }
-    bodies.count = placed;
-    roofs.count = placed;
-    bodies.instanceMatrix.needsUpdate = true;
-    roofs.instanceMatrix.needsUpdate = true;
-    this.group.add(bodies, roofs);
+
+    for (const [cellIndex, batch] of batches) {
+      const cell = this._getCityCell(cellIndex * this.cityCellSize + 0.01);
+      const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, batch.bodies.length);
+      const roofs = new THREE.InstancedMesh(roofGeo, roofMat, batch.roofs.length);
+      bodies.castShadow = this.qualityTier !== "low";
+      bodies.receiveShadow = this.qualityTier !== "low";
+      roofs.castShadow = this.qualityTier !== "low";
+      batch.bodies.forEach((matrix, index) => bodies.setMatrixAt(index, matrix));
+      batch.roofs.forEach((matrix, index) => roofs.setMatrixAt(index, matrix));
+      bodies.instanceMatrix.needsUpdate = true;
+      roofs.instanceMatrix.needsUpdate = true;
+      cell.add(bodies, roofs);
+    }
   }
 
   _buildMosque(x, z, scale = 1) {
