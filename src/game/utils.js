@@ -245,6 +245,28 @@ export function windowTexture(seed = 1, tint = 0) {
       const ww = cw * 0.64;
       const wh = ch * 0.5;
       ctx.fillRect(wx, wy, ww, wh);
+      // Selective interior silhouettes and glazing reflections make repeated facades less flat.
+      if (lit && rand() > 0.62) {
+        ctx.fillStyle = "rgba(18, 25, 35, 0.34)";
+        ctx.fillRect(wx + ww * 0.12, wy + wh * 0.12, ww * 0.76, wh * 0.78);
+        ctx.fillStyle = rand() > 0.5 ? "rgba(210, 174, 132, 0.42)" : "rgba(150, 184, 210, 0.38)";
+        ctx.fillRect(wx + ww * 0.16, wy + wh * 0.16, ww * 0.14, wh * 0.7);
+      }
+      if (rand() > 0.72) {
+        ctx.strokeStyle = "rgba(225, 239, 248, 0.2)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(wx + ww * 0.72, wy + wh * 0.08);
+        ctx.lineTo(wx + ww * 0.9, wy + wh * 0.42);
+        ctx.stroke();
+      }
+      if (y % 4 === 1 && x % 3 === 0) {
+        ctx.fillStyle = "rgba(18, 24, 32, 0.42)";
+        for (let blind = 1; blind <= 3; blind++) {
+          const by = wy + wh * (blind / 4);
+          ctx.fillRect(wx + 1, by, ww - 2, 1);
+        }
+      }
       // İnce beton söve, orta kayıt ve denizlik detayları.
       ctx.strokeStyle = "rgba(178,190,204,0.48)";
       ctx.lineWidth = 1.25;
