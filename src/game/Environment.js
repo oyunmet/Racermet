@@ -399,11 +399,15 @@ export default class Environment {
       roughness: 0.85,
       metalness: 0.04,
     });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x9c4433, roughness: 0.8, metalness: 0.05 });
-    this.houseMats.push(bodyMat, roofMat);
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x666f79, roughness: 0.86, metalness: 0.08 });
+    const balconyMat = new THREE.MeshStandardMaterial({ color: 0x68727c, roughness: 0.62, metalness: 0.58 });
+    this.houseMats.push(bodyMat, roofMat, balconyMat);
 
     const bodyGeo = new THREE.BoxGeometry(1, 1, 1);
-    const roofGeo = new THREE.ConeGeometry(0.78, 0.6, 4);
+    const roofGeo = new THREE.BoxGeometry(1, 1, 1);
+    const balconyFloorGeo = new THREE.BoxGeometry(1, 1, 1);
+    const balconyRailGeo = new THREE.BoxGeometry(1, 1, 1);
+    const balconySideGeo = new THREE.BoxGeometry(1, 1, 1);
     const dummy = new THREE.Object3D();
     const batches = new Map();
     const spacing = this.track.length / count;
@@ -427,34 +431,73 @@ export default class Environment {
       dummy.updateMatrix();
       const bodyMatrix = dummy.matrix.clone();
 
-      dummy.position.set(x, h + 1.5, z);
-      dummy.rotation.set(0, yaw + Math.PI / 4, 0);
-      dummy.scale.set(w * 1.12, 4.2, d * 1.12);
+      // Flat roof slab and low parapet suit the surrounding Istanbul apartment style.
+      dummy.position.set(x, h + 0.12, z);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(w * 1.08, 0.24, d * 1.08);
       dummy.updateMatrix();
+      const roofMatrix = dummy.matrix.clone();
+
+      // Track-facing balcony: slab, front rail and two short side rails.
+      const balconyY = h * 0.48;
+      dummy.position.set(x, balconyY, z + Math.sin(yaw) * (d * 0.5 + 0.42));
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(w * 0.62, 0.14, 0.9);
+      dummy.updateMatrix();
+      const balconyFloor = dummy.matrix.clone();
+
+      dummy.position.set(x, balconyY + 0.42, z + Math.sin(yaw) * (d * 0.5 + 0.86));
+      dummy.scale.set(w * 0.62, 0.72, 0.07);
+      dummy.updateMatrix();
+      const balconyFront = dummy.matrix.clone();
+
+      const sideRails = [];
+      for (const sign of [-1, 1]) {
+        dummy.position.set(
+          x + Math.cos(yaw) * sign * (w * 0.31),
+          balconyY + 0.42,
+          z + Math.sin(yaw) * (d * 0.5 + 0.42)
+        );
+        dummy.scale.set(0.07, 0.72, 0.88);
+        dummy.updateMatrix();
+        sideRails.push(dummy.matrix.clone());
+      }
 
       const normalized = ((dist % this.track.length) + this.track.length) % this.track.length;
       const cellIndex = Math.floor(normalized / this.cityCellSize);
       let batch = batches.get(cellIndex);
       if (!batch) {
-        batch = { bodies: [], roofs: [] };
+        batch = { bodies: [], roofs: [], balconyFloors: [], balconyFronts: [], balconySides: [] };
         batches.set(cellIndex, batch);
       }
       batch.bodies.push(bodyMatrix);
-      batch.roofs.push(dummy.matrix.clone());
+      batch.roofs.push(roofMatrix);
+      batch.balconyFloors.push(balconyFloor);
+      batch.balconyFronts.push(balconyFront);
+      batch.balconySides.push(...sideRails);
     }
 
     for (const [cellIndex, batch] of batches) {
       const cell = this._getCityCell(cellIndex * this.cityCellSize + 0.01);
       const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, batch.bodies.length);
       const roofs = new THREE.InstancedMesh(roofGeo, roofMat, batch.roofs.length);
-      bodies.castShadow = this.qualityTier !== "low";
-      bodies.receiveShadow = this.qualityTier !== "low";
-      roofs.castShadow = this.qualityTier !== "low";
+      const floors = new THREE.InstancedMesh(balconyFloorGeo, balconyMat, batch.balconyFloors.length);
+      const fronts = new THREE.InstancedMesh(balconyRailGeo, balconyMat, batch.balconyFronts.length);
+      const sides = new THREE.InstancedMesh(balconySideGeo, balconyMat, batch.balconySides.length);
+      const cast = this.qualityTier !== "low";
+      bodies.castShadow = cast;
+      bodies.receiveShadow = cast;
+      roofs.castShadow = cast;
+      floors.castShadow = cast;
+      fronts.castShadow = cast;
+      sides.castShadow = cast;
       batch.bodies.forEach((matrix, index) => bodies.setMatrixAt(index, matrix));
       batch.roofs.forEach((matrix, index) => roofs.setMatrixAt(index, matrix));
-      bodies.instanceMatrix.needsUpdate = true;
-      roofs.instanceMatrix.needsUpdate = true;
-      cell.add(bodies, roofs);
+      batch.balconyFloors.forEach((matrix, index) => floors.setMatrixAt(index, matrix));
+      batch.balconyFronts.forEach((matrix, index) => fronts.setMatrixAt(index, matrix));
+      batch.balconySides.forEach((matrix, index) => sides.setMatrixAt(index, matrix));
+      for (const mesh of [bodies, roofs, floors, fronts, sides]) mesh.instanceMatrix.needsUpdate = true;
+      cell.add(bodies, roofs, floors, fronts, sides);
     }
   }
 
