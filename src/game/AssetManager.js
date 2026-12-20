@@ -134,6 +134,7 @@ export default class AssetManager {
 
     this.addGlbCabinGlazing(root, cfg.id);
     this.addGlbGtBodywork(root, cfg.id);
+    this.addGlbModelAccents(root, cfg.id);
     this.addGlbWheelDetails(root, wheels);
 
     const group = new THREE.Group();
@@ -379,6 +380,105 @@ export default class AssetManager {
       }
       mat.needsUpdate = true;
     }
+  }
+
+  addGlbModelAccents(root, modelId) {
+    // Model-specific trim is attached to the loaded high-detail GLB, not the LOD proxy.
+    if (modelId !== "hatchback-sports") return null;
+    root.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(root);
+    const size = bounds.getSize(new THREE.Vector3());
+    const width = size.x;
+    const length = size.z;
+    const rear = bounds.min.z;
+    const top = bounds.max.y;
+    const carbon = new THREE.MeshStandardMaterial({
+      color: 0x111820, metalness: 0.7, roughness: 0.34,
+    });
+    const satin = new THREE.MeshStandardMaterial({
+      color: 0x46515b, metalness: 0.82, roughness: 0.28,
+    });
+    const dark = new THREE.MeshStandardMaterial({
+      color: 0x090e14, metalness: 0.2, roughness: 0.7,
+    });
+    const accents = new THREE.Group();
+    accents.name = "apex-hatch-sport-model-accents";
+
+    // Compact roof spoiler: blade and two pedestals follow the hatchback's measured width.
+    const spoiler = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.68, 0.055, length * 0.075),
+      carbon
+    );
+    spoiler.position.set(0, top - size.y * 0.055, rear + length * 0.095);
+    spoiler.rotation.x = -0.07;
+    accents.add(spoiler);
+    for (const side of [-1, 1]) {
+      const pedestal = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.055, size.y * 0.105, length * 0.035),
+        satin
+      );
+      pedestal.position.set(
+        side * width * 0.22,
+        top - size.y * 0.105,
+        rear + length * 0.105
+      );
+      accents.add(pedestal);
+
+      // Narrow side sill accent, kept inside the measured body envelope.
+      const sill = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.025, size.y * 0.045, length * 0.48),
+        carbon
+      );
+      sill.position.set(
+        side * width * 0.465,
+        bounds.min.y + size.y * 0.16,
+        (bounds.min.z + bounds.max.z) * 0.5
+      );
+      accents.add(sill);
+    }
+
+    // Rear bumper lower valance and four vertical diffuser strakes.
+    const valance = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.72, size.y * 0.075, length * 0.055),
+      carbon
+    );
+    valance.position.set(0, bounds.min.y + size.y * 0.13, rear - length * 0.012);
+    accents.add(valance);
+    for (let i = -1.5; i <= 1.5; i++) {
+      const strake = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.012, size.y * 0.095, length * 0.065),
+        satin
+      );
+      strake.position.set(
+        i * width * 0.17,
+        bounds.min.y + size.y * 0.16,
+        rear + length * 0.018
+      );
+      accents.add(strake);
+    }
+
+    // Rear hatch wiper and a slim high-mounted brake-light strip.
+    const wiper = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.34, size.y * 0.012, length * 0.012),
+      dark
+    );
+    wiper.position.set(0, top - size.y * 0.19, rear + length * 0.105);
+    wiper.rotation.z = -0.035;
+    accents.add(wiper);
+    const brakeStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.28, size.y * 0.018, length * 0.012),
+      new THREE.MeshBasicMaterial({ color: 0xff241c, toneMapped: false })
+    );
+    brakeStrip.position.set(0, top - size.y * 0.025, rear + length * 0.115);
+    accents.add(brakeStrip);
+
+    accents.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = false;
+    });
+    root.add(accents);
+    return accents;
   }
 
   addGlbGtBodywork(root, modelId) {
