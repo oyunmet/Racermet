@@ -277,12 +277,23 @@ export default class AssetManager {
   }
   tuneGlbCarMaterial(source, meshName = "") {
     if (!source) return source;
-    const mat = source.clone();
+    let mat = source.clone();
     const label = `${meshName} ${mat.name || ""}`.toLowerCase();
     const isGlass = /glass|window|windshield|windscreen/i.test(label);
     const isRubber = /wheel|tyre|tire|rubber/i.test(label);
     const isMetalTrim = /chrome|rim|alloy|metal|exhaust|grille|grill/i.test(label);
     const isLight = /lamp|light|headlight|taillight|indicator/i.test(label);
+    const isBodyPaint = /body|paint|shell|car.?body|chassis.?paint|exterior/i.test(label);
+
+    // GLB gövde boyasını MeshPhysicalMaterial'a yükselt: MeshStandardMaterial
+    // clearcoat özelliğini desteklemez; kopyalama PBR haritalarını korur.
+    if (isBodyPaint && !mat.isMeshPhysicalMaterial) {
+      const physical = new THREE.MeshPhysicalMaterial();
+      physical.copy(mat);
+      physical.clearcoat = 0.82;
+      physical.clearcoatRoughness = 0.2;
+      mat = physical;
+    }
 
     // GLB renklerini, UV koordinatlarını ve PBR texture haritalarını koru.
     // Her yüzeye kendi fiziksel malzeme tepkisini uygula.
