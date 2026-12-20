@@ -343,18 +343,50 @@ export default class AssetManager {
     diffuser.position.set(0, 0.34, -2.1);
     group.add(diffuser);
 
+    // Ön hava girişi, yan aynalar ve metal jant detayları.
+    const grilleMat = new THREE.MeshStandardMaterial({ color: 0x090d12, metalness: 0.28, roughness: 0.62 });
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.16, 0.055), grilleMat);
+    grille.position.set(0, 0.48, 2.205);
+    group.add(grille);
+    const mirrorMat = new THREE.MeshStandardMaterial({ color: 0x171c23, metalness: 0.55, roughness: 0.32 });
+    for (const sign of [-1, 1]) {
+      const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.28), darkMat);
+      stalk.position.set(sign * 0.98, 1.03, 0.58);
+      stalk.rotation.y = sign * 0.18;
+      group.add(stalk);
+      const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.2), mirrorMat);
+      mirror.position.set(sign * 1.06, 1.1, 0.58);
+      group.add(mirror);
+    }
+
     const wheels = [];
-    const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.28, 16);
+    const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.28, 24);
     wheelGeo.rotateZ(Math.PI / 2);
+    const rimGeo = new THREE.TorusGeometry(0.215, 0.035, 8, 20);
+    rimGeo.rotateY(Math.PI / 2);
+    const hubGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.045, 12);
+    hubGeo.rotateZ(Math.PI / 2);
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x9ca7b2, metalness: 0.88, roughness: 0.24 });
+    const hubMat = new THREE.MeshStandardMaterial({ color: 0x303943, metalness: 0.82, roughness: 0.3 });
     for (const [x, z, front] of [
       [0.86, 1.42, true],
       [-0.86, 1.42, true],
       [0.86, -1.42, false],
       [-0.86, -1.42, false],
     ]) {
-      const wheel = new THREE.Mesh(wheelGeo, rubber);
+      const wheel = new THREE.Group();
       wheel.position.set(x, 0.34, z);
-      wheel.castShadow = true;
+      const tire = new THREE.Mesh(wheelGeo, rubber);
+      tire.castShadow = true;
+      wheel.add(tire);
+      for (const side of [-1, 1]) {
+        const rim = new THREE.Mesh(rimGeo, rimMat);
+        rim.position.x = side * 0.145;
+        wheel.add(rim);
+        const hub = new THREE.Mesh(hubGeo, hubMat);
+        hub.position.x = side * 0.16;
+        wheel.add(hub);
+      }
       group.add(wheel);
       wheels.push({
         mesh: wheel,
