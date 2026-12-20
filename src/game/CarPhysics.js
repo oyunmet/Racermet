@@ -78,7 +78,13 @@ export default class CarPhysics {
     let vF = this.vel.dot(this.forward);
     const speedAbs0 = Math.abs(vF);
     const dir = vF < -0.4 ? -1 : 1;
-    const authority = clamp(speedAbs0 / 2.2, 0, 1) * clamp(1.08 - speedAbs0 / 62, 0.28, 1);
+    // Steering authority follows available tire grip: wet asphalt and loose
+    // runoff should not turn the car as sharply as dry tarmac at the same speed.
+    const steeringSurface = this.offTrack ? 0.78 : this.rain ? 0.9 : 1;
+    const authority =
+      clamp(speedAbs0 / 2.2, 0, 1) *
+      clamp(1.08 - speedAbs0 / 62, 0.28, 1) *
+      steeringSurface;
     // El freni, hız yeterliyken arka tarafın kontrollü biçimde açılmasına yardım eder.
     const handbrakeYaw = input.handbrake && speedAbs0 > 7 ? 1.14 : 1;
     this.yaw -= this.steer * P.maxTurnRate * authority * handbrakeYaw * dt * dir;
