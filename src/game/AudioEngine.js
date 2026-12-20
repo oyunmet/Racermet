@@ -95,6 +95,7 @@ export default class AudioEngine {
     const tire = makeNoiseLayer("bandpass", 1850, 1.1);
     const road = makeNoiseLayer("lowpass", 190, 0.6);
     const scrape = makeNoiseLayer("bandpass", 1250, 2.2);
+    const rain = makeNoiseLayer("highpass", 2350, 0.55);
 
     const rivals = [0, 1].map(() => {
       const input = ctx.createGain();
@@ -117,7 +118,7 @@ export default class AudioEngine {
     musicGain.connect(this.musicBus);
     this.nodes = {
       engineBus, engineFilter, fundamental, second, third, high, exhaust,
-      wind, tire, road, scrape, musicGain, noise, rivals,
+      wind, tire, road, scrape, rain, musicGain, noise, rivals,
     };
     this.started = true;
     this._starting = null;
@@ -367,7 +368,7 @@ export default class AudioEngine {
     const now = ctx.currentTime;
     const {
       rpm = 900, gear = 1, throttle = 0, speed = 0, drifting = false,
-      offTrack = false, nitro = false, braking = false, gameState = "racing",
+      offTrack = false, rain = false, nitro = false, braking = false, gameState = "racing",
       rivals = [],
     } = state;
     const n = this.nodes;
@@ -393,6 +394,8 @@ export default class AudioEngine {
     n.tire.gain.gain.setTargetAtTime(drifting ? 0.105 : 0, now, 0.07);
     n.road.gain.gain.setTargetAtTime(offTrack && speed > 3 ? 0.085 : 0, now, 0.1);
     n.scrape.gain.gain.setTargetAtTime(offTrack && speed > 8 ? 0.055 : 0, now, 0.12);
+    n.rain.filter.frequency.setTargetAtTime(1850 + Math.min(speed, 90) * 9, now, 0.2);
+    n.rain.gain.gain.setTargetAtTime(rain ? 0.028 + Math.min(speed, 90) * 0.00032 : 0, now, 0.28);
 
     if (gear !== this._lastGear && speed > 3) {
       this.shift(gear < this._lastGear);
@@ -517,7 +520,7 @@ export default class AudioEngine {
       this.nodes.third?.osc.stop();
       this.nodes.high?.osc.stop();
       this.nodes.rivals?.forEach((v) => v.osc.stop());
-      [this.nodes.wind, this.nodes.tire, this.nodes.road, this.nodes.exhaust, this.nodes.scrape].forEach((v) => v?.src.stop());
+      [this.nodes.wind, this.nodes.tire, this.nodes.road, this.nodes.exhaust, this.nodes.scrape, this.nodes.rain].forEach((v) => v?.src.stop());
       this.ctx?.close();
     } catch { /* AudioContext zaten kapanmış olabilir */ }
     this.ctx = null;
