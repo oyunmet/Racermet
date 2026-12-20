@@ -1036,6 +1036,16 @@ export default class AssetManager {
     ventGeo.rotateZ(Math.PI / 2);
     const boltGeo = new THREE.CylinderGeometry(0.008 * unit, 0.008 * unit, 0.012 * unit, 8);
     boltGeo.rotateZ(Math.PI / 2);
+    // Fine tread blocks wrap the tyre crown and remain aligned with the wheel pivot.
+    const treadGeo = new THREE.BoxGeometry(0.145 * unit, 0.012 * unit, 0.034 * unit);
+    const treadMat = new THREE.MeshStandardMaterial({ color: 0x171a1e, roughness: 0.96, metalness: 0.0 });
+    const treadCount = 48;
+    const treadInstances = new THREE.InstancedMesh(treadGeo, treadMat, treadCount * 2);
+    treadInstances.name = "apex-tyre-tread";
+    treadInstances.castShadow = true;
+    treadInstances.receiveShadow = true;
+    const treadDummy = new THREE.Object3D();
+    let treadIndex = 0;
 
     for (const wheel of wheels) {
       const pivot = wheel.mesh;
@@ -1047,6 +1057,18 @@ export default class AssetManager {
       detail.position.set(0, 0, 0);
       detail.quaternion.identity();
       pivot.add(detail);
+
+      // Two staggered rows of shallow rubber tread blocks on the tyre crown.
+      for (let row = 0; row < 2; row++) {
+        for (let i = 0; i < treadCount; i++) {
+          const angle = (i / treadCount) * Math.PI * 2 + row * Math.PI / treadCount;
+          treadDummy.position.set(0, Math.cos(angle) * 0.188 * unit, Math.sin(angle) * 0.188 * unit);
+          treadDummy.rotation.set(angle, 0, row ? 0.16 : -0.16);
+          treadDummy.scale.set(1, 1, 1);
+          treadDummy.updateMatrix();
+          treadInstances.setMatrixAt(treadIndex++, treadDummy.matrix);
+        }
+      }
 
       for (const side of [-1, 1]) {
         const face = new THREE.Group();
@@ -1093,6 +1115,10 @@ export default class AssetManager {
         }
       });
     }
+    treadInstances.count = treadIndex;
+    treadInstances.instanceMatrix.needsUpdate = true;
+    // Attach the shared tread batch to the root; wheel pivots carry individual hardware.
+    root.add(treadInstances);
   }
 
   addCarAeroDetails(group, referenceRoot = null) {
