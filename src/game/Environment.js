@@ -267,8 +267,8 @@ export default class Environment {
     this.seaMat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
-        uDeep: { value: new THREE.Color(0x1d4a6e) },
-        uShallow: { value: new THREE.Color(0x3d7fa8) },
+        uDeep: { value: new THREE.Color(0x123b5d) },
+        uShallow: { value: new THREE.Color(0x4387a8) },
         uGlow: { value: new THREE.Color(0xffe7bd) },
         uFogColor: { value: new THREE.Color(0xc4dcf0) },
         uFogDensity: { value: 0.0009 },
@@ -276,9 +276,11 @@ export default class Environment {
       vertexShader: `
         varying vec2 vUv;
         varying float vDist;
+        varying vec3 vWorldPosition;
         void main() {
           vUv = uv;
           vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPosition = wp.xyz;
           vDist = length(wp.xyz - cameraPosition);
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
@@ -292,13 +294,29 @@ export default class Environment {
         uniform float uFogDensity;
         varying vec2 vUv;
         varying float vDist;
+        varying vec3 vWorldPosition;
         void main() {
           vec2 p = vUv * 140.0;
-          float w = sin(p.x * 0.7 + uTime * 0.9) * 0.5 + sin(p.y * 0.55 - uTime * 0.7) * 0.5;
-          float w2 = sin((p.x + p.y) * 1.3 + uTime * 1.6) * 0.5 + 0.5;
-          float sparkle = pow(w2, 22.0);
-          vec3 col = mix(uDeep, uShallow, 0.5 + 0.35 * w);
-          col += uGlow * sparkle * 0.28;
+          float phaseA = p.x * 0.72 + p.y * 0.31 + uTime * 0.65;
+          float phaseB = p.y * 0.58 - p.x * 0.24 - uTime * 0.48;
+          float phaseC = (p.x - p.y) * 1.15 + uTime * 0.92;
+          float waveA = sin(phaseA);
+          float waveB = sin(phaseB);
+          float waveC = sin(phaseC);
+          float waveHeight = waveA * 0.48 + waveB * 0.34 + waveC * 0.18;
+          vec2 waveGradient = vec2(
+            cos(phaseA) * 0.72 * 0.48 - cos(phaseB) * 0.24 * 0.34 + cos(phaseC) * 1.15 * 0.18,
+            cos(phaseA) * 0.31 * 0.48 + cos(phaseB) * 0.58 * 0.34 - cos(phaseC) * 1.15 * 0.18
+          );
+          vec3 normal = normalize(vec3(-waveGradient.x * 0.22, 1.0, -waveGradient.y * 0.22));
+          vec3 viewDir = normalize(cameraPosition - vWorldPosition);
+          vec3 lightDir = normalize(vec3(-0.36, 0.82, 0.44));
+          vec3 halfDir = normalize(lightDir + viewDir);
+          float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 3.0);
+          float specular = pow(max(dot(normal, halfDir), 0.0), 72.0);
+          float ripple = pow(max(0.0, sin(phaseC * 2.2 + waveA * 0.7)), 12.0);
+          vec3 col = mix(uDeep, uShallow, 0.46 + waveHeight * 0.24);
+          col += uGlow * (specular * 0.62 + ripple * 0.035 + fresnel * 0.12);
           float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vDist * vDist);
           col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
           gl_FragColor = vec4(col, 1.0);
