@@ -252,20 +252,48 @@ export default class AssetManager {
     });
     const heads = [];
     const tails = [];
+    const headLenses = [];
+    const tailLenses = [];
+    const headLensMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfff4d8,
+      emissive: 0xffd88a,
+      emissiveIntensity: 0.55,
+      roughness: 0.2,
+      metalness: 0.08,
+      clearcoat: 0.8,
+    });
+    const tailLensMat = new THREE.MeshPhysicalMaterial({
+      color: 0x9d1015,
+      emissive: 0xff160c,
+      emissiveIntensity: 0.75,
+      roughness: 0.24,
+      metalness: 0.12,
+    });
+    const lensGeo = new THREE.BoxGeometry(0.42, 0.16, 0.08);
     for (const sign of [-1, 1]) {
       const head = new THREE.Sprite(headMat.clone());
-      head.scale.set(1.5, 1.5, 1);
-      head.position.set(sign * 0.62, 0.66, halfLength * 0.96);
+      head.scale.set(1.15, 0.72, 1);
+      head.position.set(sign * 0.62, 0.68, halfLength * 0.96);
       group.add(head);
       heads.push(head);
 
+      const headLens = new THREE.Mesh(lensGeo, headLensMat.clone());
+      headLens.position.set(sign * 0.62, 0.68, halfLength * 0.985);
+      group.add(headLens);
+      headLenses.push(headLens);
+
       const tail = new THREE.Sprite(tailMat.clone());
-      tail.scale.set(1.05, 1.05, 1);
+      tail.scale.set(0.82, 0.56, 1);
       tail.position.set(sign * 0.62, 0.7, -halfLength * 0.96);
       group.add(tail);
       tails.push(tail);
+
+      const tailLens = new THREE.Mesh(lensGeo, tailLensMat.clone());
+      tailLens.position.set(sign * 0.62, 0.7, -halfLength * 0.985);
+      group.add(tailLens);
+      tailLenses.push(tailLens);
     }
-    return { heads, tails, headMat, tailMat };
+    return { heads, tails, headLenses, tailLenses, headMat, tailMat };
   }
 
   createFallbackCar(paint = 0xc8102e) {
