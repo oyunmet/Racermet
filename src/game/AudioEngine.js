@@ -173,12 +173,14 @@ export default class AudioEngine {
     const voice = ctx.createGain();
     const filter = ctx.createBiquadFilter();
     const drive = ctx.createWaveShaper();
-    const curve = new Float32Array(256);
-    for (let i = 0; i < curve.length; i++) {
-      const x = (i * 2) / (curve.length - 1) - 1;
-      curve[i] = Math.tanh(x * 3.8);
+    if (!this._rockDriveCurve) {
+      this._rockDriveCurve = new Float32Array(256);
+      for (let i = 0; i < this._rockDriveCurve.length; i++) {
+        const x = (i * 2) / (this._rockDriveCurve.length - 1) - 1;
+        this._rockDriveCurve[i] = Math.tanh(x * 3.8);
+      }
     }
-    drive.curve = curve;
+    drive.curve = this._rockDriveCurve;
     drive.oversample = "2x";
     filter.type = "lowpass";
     filter.frequency.setValueAtTime(2400, time);
@@ -195,7 +197,6 @@ export default class AudioEngine {
       osc.start(time);
       osc.stop(time + duration + 0.025);
     });
-    setTimeout(() => { try { drive.disconnect(); filter.disconnect(); voice.disconnect(); } catch {} }, Math.max(100, (duration + 0.1) * 1000));
   }
 
   _playRockDrum(kind, time, accent) {
