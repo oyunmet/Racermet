@@ -117,19 +117,40 @@ export default class AssetManager {
   tuneGlbCarMaterial(source, meshName = "") {
     if (!source) return source;
     const mat = source.clone();
-    const label = `${meshName} ${mat.name || ""}`;
-    // GLB'nin kendi renk/texture haritalarını koru; yalnızca aşırı parlak
-    // otomobil boyası yansımalarını yumuşat. Cam, lastik ve kromu elleme.
-    if (!SKIP_PAINT.test(label)) {
-      if ("roughness" in mat) mat.roughness = Math.max(mat.roughness ?? 0.5, 0.38);
-      if ("metalness" in mat) mat.metalness = Math.min(mat.metalness ?? 0, 0.62);
-      if ("clearcoatRoughness" in mat) mat.clearcoatRoughness = Math.max(mat.clearcoatRoughness ?? 0.25, 0.2);
-      if ("envMapIntensity" in mat) mat.envMapIntensity = Math.min(mat.envMapIntensity ?? 1, 0.95);
+    const label = `${meshName} ${mat.name || ""}`.toLowerCase();
+    const isGlass = /glass|window|windshield|windscreen/i.test(label);
+    const isRubber = /wheel|tyre|tire|rubber/i.test(label);
+    const isMetalTrim = /chrome|rim|alloy|metal|exhaust|grille|grill/i.test(label);
+    const isLight = /lamp|light|headlight|taillight|indicator/i.test(label);
+
+    // GLB renklerini, UV koordinatlarını ve PBR texture haritalarını koru.
+    // Her yüzeye kendi fiziksel malzeme tepkisini uygula.
+    if (isRubber) {
+      if ("roughness" in mat) mat.roughness = Math.max(mat.roughness ?? 0.8, 0.78);
+      if ("metalness" in mat) mat.metalness = Math.min(mat.metalness ?? 0, 0.08);
+      if ("envMapIntensity" in mat) mat.envMapIntensity = Math.min(mat.envMapIntensity ?? 0.35, 0.4);
+    } else if (isMetalTrim) {
+      if ("roughness" in mat) mat.roughness = Math.max(0.24, Math.min(mat.roughness ?? 0.32, 0.42));
+      if ("metalness" in mat) mat.metalness = Math.max(0.55, Math.min(mat.metalness ?? 0.7, 0.85));
+      if ("envMapIntensity" in mat) mat.envMapIntensity = Math.min(mat.envMapIntensity ?? 0.8, 1.0);
+    } else if (isGlass) {
+      if ("roughness" in mat) mat.roughness = Math.max(mat.roughness ?? 0.12, 0.12);
+      if ("metalness" in mat) mat.metalness = Math.min(mat.metalness ?? 0, 0.12);
+      if ("envMapIntensity" in mat) mat.envMapIntensity = Math.min(mat.envMapIntensity ?? 0.8, 0.9);
+    } else if (isLight) {
+      if ("roughness" in mat) mat.roughness = Math.max(mat.roughness ?? 0.2, 0.2);
+      if ("metalness" in mat) mat.metalness = Math.min(mat.metalness ?? 0, 0.15);
+    } else {
+      // Otomobil verniği: kontrollü metalik taban ve yumuşak clearcoat.
+      if ("roughness" in mat) mat.roughness = Math.max(0.29, Math.min(mat.roughness ?? 0.42, 0.46));
+      if ("metalness" in mat) mat.metalness = Math.max(0.28, Math.min(mat.metalness ?? 0.42, 0.58));
+      if ("clearcoat" in mat) mat.clearcoat = Math.max(mat.clearcoat ?? 0, 0.72);
+      if ("clearcoatRoughness" in mat) mat.clearcoatRoughness = Math.max(0.18, Math.min(mat.clearcoatRoughness ?? 0.24, 0.28));
+      if ("envMapIntensity" in mat) mat.envMapIntensity = Math.min(mat.envMapIntensity ?? 0.8, 0.9);
     }
     mat.needsUpdate = true;
     return mat;
   }
-
   paintCar(root, hex) {
     const targets = [];
     let biggest = null;
