@@ -107,7 +107,7 @@ export default class Environment {
 
     // Yıldızlar
     const starGeo = new THREE.BufferGeometry();
-    const starCount = 1400;
+    const starCount = (this.settings.quality === "low" || (typeof window !== "undefined" && window.innerWidth < 760)) ? 420 : 1400;
     const positions = new Float32Array(starCount * 3);
     const rand = seededRandom(9);
     for (let i = 0; i < starCount; i++) {
@@ -193,7 +193,8 @@ export default class Environment {
     const tex = this._cloudTexture();
     const rand = seededRandom(64);
     this.cloudSprites = [];
-    for (let i = 0; i < 22; i++) {
+    const cloudCount = (this.settings.quality === "low" || (typeof window !== "undefined" && window.innerWidth < 760)) ? 10 : 22;
+    for (let i = 0; i < cloudCount; i++) {
       const mat = new THREE.SpriteMaterial({
         map: tex,
         transparent: true,
@@ -849,7 +850,7 @@ export default class Environment {
 
   /** Pist kenarında yürüyen seyirciler */
   _buildPedestrians() {
-    const count = 96;
+    const count = (this.settings.quality === "low" || (typeof window !== "undefined" && window.innerWidth < 760)) ? 48 : 96;
     const bodyGeo = new THREE.CapsuleGeometry(0.26, 0.72, 4, 8);
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
     const headGeo = new THREE.SphereGeometry(0.19, 8, 6);
@@ -904,6 +905,63 @@ export default class Environment {
   }
 
   _buildTrees() {
+    // Önce gerçek, dokulu GLB ağaçları yükle; ağ erişimi yoksa instanced yedekleri kullan.
+    this._loadGlbTrees();
+  }
+
+  async _loadGlbTrees() {
+    const lowPower = this.settings.quality === "low" ||
+      (typeof window !== "undefined" && window.innerWidth < 760);
+    const targetCount = lowPower ? 34 : 76;
+    const models = [];
+    for (const url of ENV_MODELS.trees || []) {
+      const model = await this.assets.loadProp(url);
+      if (!this.group) return;
+      if (!model) continue;
+      model.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      if (size.x > 0.1 && size.y > 0.1 && size.z > 0.1) {
+        models.push({ model, size, minY: box.min.y });
+      }
+    }
+    if (!this.group) return;
+    if (!models.length) {
+      this._buildFallbackTrees();
+      return;
+    }
+
+    const rand = seededRandom(931);
+    let placed = 0;
+    let attempts = 0;
+    while (placed < targetCount && attempts < targetCount * 18) {
+      attempts++;
+      const entry = models[placed % models.length];
+      const spot = this._spot(this.track.margin + 5, 96);
+      const targetHeight = 8.5 + rand() * 7.5;
+      const scale = targetHeight / entry.size.y;
+      const radius = Math.max(entry.size.x, entry.size.z) * scale * 0.42;
+      if (!this._fits(spot.x, spot.z, radius)) continue;
+
+      const tree = entry.model.clone(true);
+      tree.scale.setScalar(scale);
+      tree.position.set(spot.x, -entry.minY * scale, spot.z);
+      tree.rotation.y = rand() * Math.PI * 2;
+      tree.traverse((obj) => {
+        if (!obj.isMesh) return;
+        obj.castShadow = !lowPower;
+        obj.receiveShadow = false;
+        obj.frustumCulled = true;
+      });
+      this.group.add(tree);
+      placed++;
+    }
+    if (placed < targetCount) {
+      console.warn(`[APEX] GLB ağaç yerleşimi: ${placed}/${targetCount}`);
+    }
+  }
+
+  _buildFallbackTrees() {
     const count = 190;
     const trunkGeo = new THREE.CylinderGeometry(0.24, 0.34, 3.6, 5);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 });
@@ -939,7 +997,7 @@ export default class Environment {
   }
 
   _buildRain() {
-    const count = 2200;
+    const count = (this.settings.quality === "low" || (typeof window !== "undefined" && window.innerWidth < 760)) ? 700 : 2200;
     const positions = new Float32Array(count * 3);
     const rand = seededRandom(55);
     for (let i = 0; i < count; i++) {
