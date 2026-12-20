@@ -359,7 +359,8 @@ export default class Track {
   }
 
   _buildSafetyFence() {
-    // Catch fencing behind the concrete wall: instanced posts and three continuous cable tiers.
+    // Catch fencing behind the concrete wall: posts, rails and a light instanced
+    // diamond lattice. The lattice is deliberately coarse for mobile GPU budgets.
     const spacing = 12;
     const segments = Math.ceil(this.length / spacing);
     const sides = 2;
@@ -371,12 +372,19 @@ export default class Track {
     const cableMat = new THREE.MeshStandardMaterial({
       color: 0x9ba6b0, metalness: 0.9, roughness: 0.28,
     });
+    const latticeGeo = new THREE.BoxGeometry(0.018, 0.018, 2.2);
+    const latticeMat = new THREE.MeshStandardMaterial({
+      color: 0x7e8993, metalness: 0.78, roughness: 0.42,
+    });
     const posts = new THREE.InstancedMesh(postGeo, postMat, (segments + 1) * sides);
     const cables = new THREE.InstancedMesh(cableGeo, cableMat, segments * sides * 3);
+    const latticeA = new THREE.InstancedMesh(latticeGeo, latticeMat, segments * sides * 21);
+    const latticeB = new THREE.InstancedMesh(latticeGeo, latticeMat, segments * sides * 21);
     const dummy = new THREE.Object3D();
     const offset = this.halfWidth + this.shoulder + 1.12;
     let postIndex = 0;
     let cableIndex = 0;
+    let latticeIndex = 0;
 
     for (let i = 0; i <= segments; i++) {
       const dist = Math.min(i * spacing, this.length - 0.01);
@@ -394,8 +402,8 @@ export default class Track {
     }
 
     for (let i = 0; i < segments; i++) {
-      const dist = i * spacing + spacing * 0.5;
-      const sample = this.sampleAt(dist);
+      const segmentStart = i * spacing;
+      const sample = this.sampleAt(segmentStart + spacing * 0.5);
       const yaw = Math.atan2(sample.tan.x, sample.tan.z);
       for (const sign of [1, -1]) {
         const x = sample.pos.x + sample.right.x * offset * sign;
@@ -407,16 +415,44 @@ export default class Track {
           dummy.updateMatrix();
           cables.setMatrixAt(cableIndex++, dummy.matrix);
         }
+
+        // Three vertical rows by seven columns per 12 m panel. Crossing
+        // diagonal rods form a readable catch-fence diamond pattern.
+        for (let row = 0; row < 3; row++) {
+          for (let col = 0; col < 7; col++) {
+            const panelSample = this.sampleAt(segmentStart + (col + 0.5) * (spacing / 7));
+            const px = panelSample.pos.x + panelSample.right.x * offset * sign;
+            const pz = panelSample.pos.z + panelSample.right.z * offset * sign;
+            const py = 2.0 + row * 1.5;
+            for (const [mesh, slope] of [[latticeA, Math.PI / 4], [latticeB, -Math.PI / 4]]) {
+              dummy.position.set(px, py, pz);
+              dummy.rotation.set(slope, yaw, 0);
+              dummy.scale.set(1, 1, 1);
+              dummy.updateMatrix();
+              mesh.setMatrixAt(latticeIndex, dummy.matrix);
+              latticeIndex++;
+            }
+          }
+        }
       }
     }
     posts.count = postIndex;
     cables.count = cableIndex;
+    latticeA.count = latticeIndex / 2;
+    latticeB.count = latticeIndex / 2;
     posts.instanceMatrix.needsUpdate = true;
     cables.instanceMatrix.needsUpdate = true;
+    latticeA.instanceMatrix.needsUpdate = true;
+    latticeB.instanceMatrix.needsUpdate = true;
     posts.castShadow = this.qualityTier !== "low";
     cables.castShadow = false;
-    this.group.add(posts, cables);
-    this.safetyFence = { posts, cables };
+    latticeA.castShadow = false;
+    latticeB.castShadow = false;
+    for (const mesh of [posts, cables, latticeA, latticeB]) {
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+    }
+    this.safetyFence = { posts, cables, latticeA, latticeB };
   }
 
   _buildSponsors() {
