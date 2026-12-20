@@ -100,6 +100,13 @@ export default class CarPhysics {
     this.lateral = info.lateral;
     this.trackDist = info.dist;
     this.offTrack = Math.abs(info.lateral) > this.track.halfWidth + 0.15;
+    // Blend grip across the shoulder instead of switching abruptly at the
+    // asphalt edge. This keeps braking and cornering predictable near kerbs.
+    const runoffDepth = clamp(
+      (Math.abs(info.lateral) - this.track.halfWidth) / Math.max(this.track.shoulder, 0.1),
+      0,
+      1
+    );
 
     const brake = clamp(input.brake, 0, 1);
     // Brake has priority over throttle when both controls are held. This avoids
@@ -122,7 +129,8 @@ export default class CarPhysics {
     if (brake > 0.01) {
       // Wet asphalt and loose runoff reduce tire-to-ground braking force as
       // well as cornering grip; keep the penalty progressive and predictable.
-      const brakingGrip = this.offTrack ? 0.64 : this.rain ? 0.86 : 1;
+      const roadBrakingGrip = this.rain ? 0.86 : 1;
+      const brakingGrip = roadBrakingGrip + (0.64 - roadBrakingGrip) * runoffDepth;
       if (vF > 0.6) accel -= P.brakeForce * brake * brakingGrip;
       else if (vF > -P.maxReverse) accel -= P.reverseAccel * brake;
     }
@@ -152,7 +160,8 @@ export default class CarPhysics {
     // Çok yüksek hızda lastik tutuşu hafifçe düşer; ıslak/zemin dışı yüzeyler
     // daha belirgin kaydırır. Katsayılar ani tutuş kaybı yaratmayacak aralıktadır.
     const speedGrip = 1 - clamp((speedAbs0 - 42) / 180, 0, 0.12);
-    const surfaceGrip = this.offTrack ? 0.5 : this.rain ? 0.76 : 1;
+    const roadCornerGrip = this.rain ? 0.76 : 1;
+    const surfaceGrip = roadCornerGrip + (0.5 - roadCornerGrip) * runoffDepth;
     const grip = this.stats.grip * cornerGrip * handbrakeGrip * speedGrip * surfaceGrip;
     vS *= Math.exp(-grip * dt);
 
