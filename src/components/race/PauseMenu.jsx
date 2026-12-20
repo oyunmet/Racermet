@@ -4,6 +4,8 @@ import SettingsPanel from "@/components/SettingsPanel";
 export default function PauseMenu({
   settings,
   onSettingsChange,
+  musicInfo,
+  onNextTrack,
   camera,
   onCamera,
   onResume,
@@ -59,7 +61,7 @@ export default function PauseMenu({
           <p className="apex-eyebrow mb-3 flex items-center gap-1.5 text-muted-foreground">
             <Settings2 className="h-3 w-3" /> Ayarlar
           </p>
-          <SettingsPanel settings={settings} onChange={onSettingsChange} />
+          <SettingsPanel settings={settings} onChange={onSettingsChange} musicInfo={musicInfo} onNextTrack={onNextTrack} />
         </div>
 
         <p className="mt-4 flex items-center gap-1.5 text-[10px] tracking-[0.16em] text-muted-foreground">
