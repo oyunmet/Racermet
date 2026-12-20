@@ -172,6 +172,8 @@ export default class RaceEngine {
   }
 
   async _setupPost() {
+    let composer = null;
+    let bloom = null;
     try {
       const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
         import("three/examples/jsm/postprocessing/EffectComposer.js"),
@@ -181,17 +183,22 @@ export default class RaceEngine {
       ]);
       // Dynamic imports can resolve after RaceEngine.dispose() has released the renderer.
       if (this.disposed || !this.renderer || !this.scene || !this.camera) return;
-      const composer = new EffectComposer(this.renderer);
+      composer = new EffectComposer(this.renderer);
       composer.setPixelRatio(this.ratio);
       composer.setSize(this.width, this.height);
       composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(this.width, this.height), 0.42, 0.65, 0.82);
-      composer.addPass(this.bloom);
+      bloom = new UnrealBloomPass(new THREE.Vector2(this.width, this.height), 0.42, 0.65, 0.82);
+      composer.addPass(bloom);
       composer.addPass(new OutputPass());
+      this.bloom = bloom;
       this.composer = composer;
     } catch (error) {
-      console.warn("[APEX] Bloom devre dışı:", error?.message);
+      // A failure midway through pass setup must not retain render targets.
+      bloom?.dispose?.();
+      composer?.dispose?.();
+      this.bloom = null;
       this.composer = null;
+      console.warn("[APEX] Bloom devre dışı:", error?.message);
     }
   }
 
