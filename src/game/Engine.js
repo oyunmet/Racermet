@@ -250,12 +250,10 @@ export default class RaceEngine {
       console.warn("[APEX] Oyuncu modeli yüklenemedi, yedek araç kullanılıyor.", error?.message);
     }
 
-    if (this.isMobileDevice) return;
-
-    // Masaüstünde rakiplerin GLB modellerini yükle; dış grup fizik ve konum için sabit kalır.
+    // Tablet ve masaüstünde rakip GLB modellerini yükle; dış grup fizik/konum için sabit kalır.
     await Promise.all(this.rivals.map(async (rival) => {
       try {
-        const model = await this.assets.loadCarModel(rival.modelId, rival.color);
+        const model = await this.assets.loadCarModel(rival.modelId, rival.color, { forcePaint: true });
         if (this.disposed) return;
         this._realism(model);
         const oldChildren = [...rival.group.children];
