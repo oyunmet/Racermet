@@ -138,6 +138,7 @@ export default class AssetManager {
     this.addGlbSedanDetails(root, cfg.id);
     this.addGlbVanUtilityDetails(root, cfg.id);
     this.addGlbFutureHypercarDetails(root, cfg.id);
+    this.addGlbFormulaRaceDetails(root, cfg.id);
     this.addGlbWheelDetails(root, wheels);
 
     const group = new THREE.Group();
@@ -383,6 +384,110 @@ export default class AssetManager {
       }
       mat.needsUpdate = true;
     }
+  }
+
+  addGlbFormulaRaceDetails(root, modelId) {
+    if (modelId !== "race") return null;
+    root.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(root);
+    const size = bounds.getSize(new THREE.Vector3());
+    const width = size.x;
+    const length = size.z;
+    const front = bounds.max.z;
+    const rear = bounds.min.z;
+    const bottom = bounds.min.y;
+    const top = bounds.max.y;
+    const carbon = new THREE.MeshStandardMaterial({
+      color: 0x101820, metalness: 0.7, roughness: 0.32,
+    });
+    const alloy = new THREE.MeshStandardMaterial({
+      color: 0x7c8995, metalness: 0.9, roughness: 0.26,
+    });
+    const accent = new THREE.MeshStandardMaterial({
+      color: 0xc51d2b, metalness: 0.42, roughness: 0.3,
+    });
+    const formula = new THREE.Group();
+    formula.name = "apex-formula-open-wheel-aero";
+
+    // Three-element front wing with tall endplates.
+    for (let flap = 0; flap < 3; flap++) {
+      const element = new THREE.Mesh(
+        new THREE.BoxGeometry(width * (0.88 - flap * 0.055), size.y * 0.035, length * 0.045),
+        flap === 0 ? accent : carbon
+      );
+      element.position.set(0, bottom + size.y * (0.14 + flap * 0.045), front + length * (0.018 + flap * 0.028));
+      element.rotation.x = -0.035;
+      formula.add(element);
+    }
+    for (const side of [-1, 1]) {
+      const endplate = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.025, size.y * 0.22, length * 0.1),
+        carbon
+      );
+      endplate.position.set(side * width * 0.46, bottom + size.y * 0.24, front + length * 0.055);
+      formula.add(endplate);
+    }
+
+    // Elevated rear wing, twin uprights and endplates.
+    const rearWing = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.72, size.y * 0.045, length * 0.075),
+      accent
+    );
+    rearWing.position.set(0, top + size.y * 0.13, rear + length * 0.1);
+    formula.add(rearWing);
+    for (const side of [-1, 1]) {
+      const upright = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.025, size.y * 0.19, length * 0.035),
+        alloy
+      );
+      upright.position.set(side * width * 0.19, top + size.y * 0.045, rear + length * 0.1);
+      formula.add(upright);
+      const endplate = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.022, size.y * 0.16, length * 0.09),
+        carbon
+      );
+      endplate.position.set(side * width * 0.37, top + size.y * 0.13, rear + length * 0.1);
+      formula.add(endplate);
+    }
+
+    // Raised cockpit protection hoop, aligned above the centerline.
+    const hoop = new THREE.Mesh(
+      new THREE.TorusGeometry(width * 0.105, width * 0.012, 8, 28, Math.PI),
+      alloy
+    );
+    hoop.rotation.z = Math.PI;
+    hoop.position.set(0, top + size.y * 0.035, length * 0.02);
+    formula.add(hoop);
+    const hoopBrace = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.025, size.y * 0.13, length * 0.025),
+      alloy
+    );
+    hoopBrace.position.set(0, top + size.y * 0.005, length * 0.02);
+    formula.add(hoopBrace);
+
+    // Low central floor strake and subtle sidepod accents.
+    const floorStrake = new THREE.Mesh(
+      new THREE.BoxGeometry(width * 0.16, size.y * 0.045, length * 0.58),
+      carbon
+    );
+    floorStrake.position.set(0, bottom + size.y * 0.055, 0);
+    formula.add(floorStrake);
+    for (const side of [-1, 1]) {
+      const podAccent = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.018, size.y * 0.035, length * 0.24),
+        accent
+      );
+      podAccent.position.set(side * width * 0.32, bottom + size.y * 0.38, -length * 0.035);
+      formula.add(podAccent);
+    }
+
+    formula.traverse((object) => {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = false;
+    });
+    root.add(formula);
+    return formula;
   }
 
   addGlbFutureHypercarDetails(root, modelId) {
