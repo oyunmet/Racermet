@@ -65,8 +65,10 @@ export default class Rival {
     let blockerGap = Infinity;
     for (const other of rivals) {
       if (other === this || other.eliminated) continue;
-      let relative = other.totalDist - this.totalDist;
-      if (relative < -length * 0.5) relative += length * (this.totalLaps || 1);
+      // totalDist is cumulative race progress, so a car behind the
+      // start/finish line must remain behind; do not wrap it into a false
+      // full-lap-ahead blocker.
+      const relative = other.totalDist - this.totalDist;
       if (relative > 0.5 && relative < 22 && Math.abs(other.lane - this.lane) < 2.15 && relative < blockerGap) {
         blocker = other;
         blockerGap = relative;
@@ -86,8 +88,9 @@ export default class Rival {
           let score = Math.abs(candidate - this.lane) * 0.18;
           for (const other of rivals) {
             if (other === this || other === blocker || other.eliminated) continue;
-            let gapToOther = other.totalDist - this.totalDist;
-            if (gapToOther < -length * 0.5) gapToOther += length * (this.totalLaps || 1);
+            // Keep negative gaps negative: a nearby car just behind is
+            // still a lane-change hazard, not a car one race-distance ahead.
+            const gapToOther = other.totalDist - this.totalDist;
             const lateralGap = Math.abs(other.lane - candidate);
             // A nearby car in the target lane is a hard block, not merely a
             // small preference penalty. Include cars just behind the rival.
