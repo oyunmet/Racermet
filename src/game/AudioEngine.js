@@ -4,6 +4,7 @@ export default class AudioEngine {
     this.ctx = null;
     this.started = false;
     this.musicTimer = null;
+    this.pendingTimers = new Set();
     this.musicStep = 0;
     this.musicNext = 0;
     this.musicTrackIndex = 0;
@@ -482,18 +483,34 @@ export default class AudioEngine {
     src.start(t); src.stop(t + 0.65);
   }
 
-  gold() { this._blip(1320, 0.12, "sine", 0.14); setTimeout(() => this._blip(1760, 0.1, "sine", 0.1), 65); }
+  _scheduleSfx(callback, delay) {
+    if (!this.started) return;
+    const timer = setTimeout(() => {
+      this.pendingTimers.delete(timer);
+      if (this.started) callback();
+    }, delay);
+    this.pendingTimers.add(timer);
+  }
+
+  gold() {
+    this._blip(1320, 0.12, "sine", 0.14);
+    this._scheduleSfx(() => this._blip(1760, 0.1, "sine", 0.1), 65);
+  }
   nearPass() { this._blip(420, 0.16, "triangle", 0.12); }
   wallScrape() { if (this.nodes.scrape) this.nodes.scrape.gain.gain.setTargetAtTime(0.12, this.ctx.currentTime, 0.04); }
 
   finish() {
     if (!this.started || !this.ctx || this.ctx.state !== "running") return;
-    [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this._blip(f, 0.34, "sine", 0.16), i * 125));
+    [523, 659, 784, 1046].forEach((f, i) => {
+      this._scheduleSfx(() => this._blip(f, 0.34, "sine", 0.16), i * 125);
+    });
   }
 
   dispose() {
     if (this.musicTimer) clearInterval(this.musicTimer);
     this.musicTimer = null;
+    this.pendingTimers.forEach((timer) => clearTimeout(timer));
+    this.pendingTimers.clear();
     try {
       this.nodes.fundamental?.osc.stop();
       this.nodes.second?.osc.stop();
