@@ -461,6 +461,7 @@ export default class RaceEngine {
       this.effects.update(dtRaw);
       this.env.update(dtRaw, this.camera, this.player.pos);
       this._syncVisual(dtRaw);
+      this._updateRivalLod();
       this.audio.update(dtRaw, {
         rpm: this.player.rpm,
         throttle: this.player.throttle,
@@ -583,6 +584,22 @@ export default class RaceEngine {
     }
   }
 
+  _updateRivalLod() {
+    if (!this.camera || !this.rivals.length) return;
+    const thresholdSq = 155 * 155;
+    for (const rival of this.rivals) {
+      const lod = rival.group.userData?.lod;
+      if (!lod?.high || !lod?.low) continue;
+      const distanceSq = this.camera.position.distanceToSquared(rival.group.position);
+      const useLow = distanceSq > (lod.switchDistance * lod.switchDistance || thresholdSq);
+      if (lod.high.visible === !useLow) continue;
+      lod.high.visible = !useLow;
+      lod.low.visible = useLow;
+      const lights = rival.group.userData?.lights;
+      lights?.heads?.forEach((light) => { light.visible = !useLow; });
+      lights?.tails?.forEach((light) => { light.visible = !useLow; });
+    }
+  }
   _updateRivals(dt, active) {
     const playerTotal = (this.lap - 1) * this.track.length + this.lapProgress;
     for (const rival of this.rivals) {
