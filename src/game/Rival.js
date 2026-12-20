@@ -100,6 +100,9 @@ export default class Rival {
         tail.material.opacity = braking ? 1 : 0.55;
         tail.scale.setScalar(braking ? 1.5 : 1.05);
       });
+      lights.tailLenses?.forEach((lens) => {
+        lens.material.emissiveIntensity = braking ? 2.1 : 0.65;
+      });
     }
     return s;
   }
