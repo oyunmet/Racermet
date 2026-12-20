@@ -86,7 +86,8 @@ export default class CarPhysics {
       clamp(1.08 - speedAbs0 / 62, 0.28, 1) *
       steeringSurface;
     // El freni, hız yeterliyken arka tarafın kontrollü biçimde açılmasına yardım eder.
-    const handbrakeYaw = input.handbrake && speedAbs0 > 7 ? 1.14 : 1;
+    const handbrakeBlend = input.handbrake ? clamp((speedAbs0 - 4) / 12, 0, 1) : 0;
+    const handbrakeYaw = 1 + handbrakeBlend * 0.14;
     this.yaw -= this.steer * P.maxTurnRate * authority * handbrakeYaw * dt * dir;
     this.forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     this.side.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
@@ -156,7 +157,7 @@ export default class CarPhysics {
     // Böylece araç yalnızca yön değiştirmek yerine ağırlığını dışarı taşır.
     const steeringLoad = clamp(Math.abs(this.steer) * speedAbs0 / 24, 0, 1);
     const cornerGrip = 1 - steeringLoad * 0.28;
-    const handbrakeGrip = input.handbrake ? 0.2 : 1;
+    const handbrakeGrip = 1 - handbrakeBlend * 0.8;
     // Çok yüksek hızda lastik tutuşu hafifçe düşer; ıslak/zemin dışı yüzeyler
     // daha belirgin kaydırır. Katsayılar ani tutuş kaybı yaratmayacak aralıktadır.
     const speedGrip = 1 - clamp((speedAbs0 - 42) / 180, 0, 0.12);
