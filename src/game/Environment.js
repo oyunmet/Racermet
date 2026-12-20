@@ -925,6 +925,24 @@ export default class Environment {
     );
     panel.position.set(0, 6.9, 0);
     group.add(panel);
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x4a5662, metalness: 0.78, roughness: 0.34 });
+    const framePieces = [
+      [0, 9.34, 0.08, 10.05, 0.18, 0.2],
+      [0, 4.46, 0.08, 10.05, 0.18, 0.2],
+      [-4.94, 6.9, 0.08, 0.18, 4.9, 0.2],
+      [4.94, 6.9, 0.08, 0.18, 4.9, 0.2],
+    ];
+    for (const [x, y, z, width, height, depth] of framePieces) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), frameMat);
+      rail.position.set(x, y, z);
+      group.add(rail);
+    }
+    for (const sign of [-1, 1]) {
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.14, 5.4, 0.14), postMat);
+      brace.position.set(sign * 3.15, 6.85, -0.18);
+      brace.rotation.z = sign * 0.42;
+      group.add(brace);
+    }
     const offset = this.track.margin + 11;
     group.position.set(s.pos.x + s.right.x * offset * side, 0, s.pos.z + s.right.z * offset * side);
     group.rotation.y = yaw + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
