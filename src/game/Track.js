@@ -115,9 +115,10 @@ export default class Track {
     // Asfalt — gündüz için daha açık ton
     const asphalt = new THREE.MeshStandardMaterial({
       map: asphaltTexture(),
-      color: 0x41464d,
-      roughness: 0.9,
-      metalness: 0.015,
+      color: 0x30343a,
+      roughness: 0.99,
+      metalness: 0,
+    
     });
     asphalt.map.repeat.set(1, 1);
     this.roadMaterial = asphalt;
@@ -126,7 +127,7 @@ export default class Track {
     this.group.add(this.road);
 
     // Banket (açık beton)
-    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x777d83, roughness: 0.94, metalness: 0.01 });
+    const shoulderMat = new THREE.MeshStandardMaterial({ color: 0x656b72, roughness: 0.99, metalness: 0 });
     this.group.add(this._ribbon(this.halfWidth + this.shoulder / 2, this.shoulder, -0.03, shoulderMat));
     this.group.add(this._ribbon(-(this.halfWidth + this.shoulder / 2), this.shoulder, -0.03, shoulderMat));
 
@@ -138,10 +139,10 @@ export default class Track {
     // Kırmızı-beyaz kerb
     const kerbMat = new THREE.MeshStandardMaterial({
       map: kerbTexture(),
-      roughness: 0.62,
-      metalness: 0.04,
-      emissive: 0x1a1a1a,
-      emissiveIntensity: 0.15,
+      roughness: 0.88,
+      metalness: 0,
+      emissive: 0x000000,
+      emissiveIntensity: 0,
     });
     this.group.add(this._ribbon(this.halfWidth + 0.58, 1.16, 0.035, kerbMat, { vScale: 1 / 5 }));
     this.group.add(this._ribbon(-(this.halfWidth + 0.58), 1.16, 0.035, kerbMat, { vScale: 1 / 5 }));
