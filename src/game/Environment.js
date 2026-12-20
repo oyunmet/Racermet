@@ -1391,7 +1391,9 @@ export default class Environment {
       positions[i * 3 + 2] = (rand() - 0.5) * 80;
     }
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const positionAttribute = new THREE.BufferAttribute(positions, 3);
+    positionAttribute.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute("position", positionAttribute);
     const mat = new THREE.PointsMaterial({
       color: 0xc8ddf2,
       size: 0.24,
