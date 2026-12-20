@@ -58,8 +58,8 @@ export default class AssetManager {
       if (o.isMesh) {
         o.castShadow = true;
         o.receiveShadow = false;
-        if (Array.isArray(o.material)) o.material = o.material.map((m) => m.clone());
-        else if (o.material) o.material = o.material.clone();
+        if (Array.isArray(o.material)) o.material = o.material.map((m) => this.tuneGlbCarMaterial(m, o.name));
+        else if (o.material) o.material = this.tuneGlbCarMaterial(o.material, o.name);
       }
     });
     inner.rotation.y = cfg.rotationY ?? 0;
@@ -112,6 +112,22 @@ export default class AssetManager {
     group.userData.lights = lights;
     group.userData.inner = root;
     return group;
+  }
+
+  tuneGlbCarMaterial(source, meshName = "") {
+    if (!source) return source;
+    const mat = source.clone();
+    const label = `${meshName} ${mat.name || ""}`;
+    // GLB'nin kendi renk/texture haritalarını koru; yalnızca aşırı parlak
+    // otomobil boyası yansımalarını yumuşat. Cam, lastik ve kromu elleme.
+    if (!SKIP_PAINT.test(label)) {
+      if ("roughness" in mat) mat.roughness = Math.max(mat.roughness ?? 0.5, 0.38);
+      if ("metalness" in mat) mat.metalness = Math.min(mat.metalness ?? 0, 0.62);
+      if ("clearcoatRoughness" in mat) mat.clearcoatRoughness = Math.max(mat.clearcoatRoughness ?? 0.25, 0.2);
+      if ("envMapIntensity" in mat) mat.envMapIntensity = Math.min(mat.envMapIntensity ?? 1, 0.95);
+    }
+    mat.needsUpdate = true;
+    return mat;
   }
 
   paintCar(root, hex) {
