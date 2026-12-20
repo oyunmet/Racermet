@@ -592,7 +592,7 @@ export default class RaceEngine {
 
   _updateObstacles(dt) {
     if (!this.obstacles) return;
-    const res = this.obstacles.update(dt, this.player);
+    const res = this.obstacles.update(dt, this.player, this.lap);
     if (res.passed > 0) {
       this.driftScore += 260 * res.passed;
       this.audio.nearPass?.();
