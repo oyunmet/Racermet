@@ -916,6 +916,7 @@ export default class RaceEngine {
   }
 
   dispose() {
+    if (this.disposed) return;
     this.disposed = true;
     cancelAnimationFrame(this.raf);
     this.ro?.disconnect();
