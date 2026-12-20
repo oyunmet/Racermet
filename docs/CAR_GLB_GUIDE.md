@@ -42,6 +42,13 @@ Tekerlek mesh veya üst düğümlerinden en az birinde aşağıdaki adlandırmal
 - Cam, kauçuk, metal trim ve ışık malzemeleri isimlerinden tanınarak farklı roughness/metalness ayarları alır.
 - Oyuncu ve rakip araç rengi, boya dışındaki parçaların dokularını koruyarak boyanabilir. Gövde boya alacaksa gövde mesh/malzeme adında `body`, `paint`, `shell` veya benzeri bir tanım kullanın; cam/jant/lastik gibi parçaları ayrı ve anlamlı isimlerle tutun.
 
+### Boya uygulama önceliği
+
+- Boya sistemi önce mesh/malzeme adında `body`, `paint`, `shell` veya `exterior` gibi gövde etiketleri arar.
+- Açık gövde etiketi yoksa en büyük uygun yüzeyi seçer; tüm araç materyallerini topluca boyamaz.
+- Cam, lastik, jant, krom, karbon, trim, iç mekân, ışık ve şeffaf/transmission materyalleri boya seçiminden hariç tutulur.
+- En iyi sonuç için GLB dışa aktarımında gövde boyasını ayrı bir materyal olarak adlandırın; örneğin `Body_Paint`. Cam ve metal parçaları da ayrı adlandırın.
+
 ## Sıkıştırma ve performans
 
 - Yükleyici Three.js `GLTFLoader` ve `MeshoptDecoder` desteğiyle çalışır.
