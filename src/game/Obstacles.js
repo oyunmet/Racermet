@@ -235,10 +235,23 @@ export default class Obstacles {
   }
 
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    const geometries = new Set();
+    const materials = new Set();
+    const textures = new Set();
     this.group.traverse((obj) => {
-      if (obj.geometry) obj.geometry.dispose();
+      if (obj.geometry && !geometries.has(obj.geometry)) {
+        geometries.add(obj.geometry);
+        obj.geometry.dispose();
+      }
       const mats = obj.material ? (Array.isArray(obj.material) ? obj.material : [obj.material]) : [];
-      mats.forEach((m) => m.dispose());
+      mats.forEach((m) => {
+        if (m && !materials.has(m)) {
+          materials.add(m);
+          m.dispose();
+        }
+      });
     });
     this.scene.remove(this.group);
   }
