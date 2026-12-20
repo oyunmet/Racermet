@@ -898,7 +898,10 @@ export default class RaceEngine {
     }
 
     const speedLoad = clamp(Math.abs(p.speed) / 35, 0, 1);
-    const roll = clamp(-p.vSide * 0.006 - p.steer * Math.min(0.05, Math.abs(p.speed) * 0.0011), -0.075, 0.075);
+    // Roll follows measured lateral load, with a small steering anticipation at speed.
+    const lateralLoadRoll = -p.lateralAccel * 0.0019;
+    const steeringAnticipation = -p.steer * speedLoad * 0.012;
+    const roll = clamp(lateralLoadRoll + steeringAnticipation, -0.065, 0.065);
     g.rotation.z = damp(g.rotation.z, roll, 6, dt);
     // Chassis pitch follows pedal intensity and speed, rather than a fixed brake pose.
     const brakePitch = 0.012 + p.brakeInput * 0.028 * speedLoad;
