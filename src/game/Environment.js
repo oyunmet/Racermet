@@ -872,6 +872,10 @@ export default class Environment {
     const benches = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 0.16, 0.62), benchWood, count);
     const backs = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 0.72, 0.12), benchWood, count);
     const legs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.48, 0.52), benchMetal, count * 2);
+    const seatSlats = new THREE.InstancedMesh(new THREE.BoxGeometry(2.16, 0.045, 0.16), benchWood, count * 3);
+    const backSlats = new THREE.InstancedMesh(new THREE.BoxGeometry(2.16, 0.13, 0.075), benchWood, count * 3);
+    const armPosts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.46, 0.1), benchMetal, count * 2);
+    const armRails = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.08, 0.58), benchMetal, count * 2);
     const planters = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, 0.72, 1.25), planterMat, count);
     const shrubs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.72, 7, 5), shrubMat, count * 2);
     let placed = 0;
@@ -884,6 +888,10 @@ export default class Environment {
       const z = sample.pos.z + sample.right.z * lateral * side;
       if (!this._fits(x, z, 2.2)) continue;
       const yaw = Math.atan2(sample.tan.x, sample.tan.z) + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
+      const localPoint = (lx, lz) => ({
+        x: x + Math.cos(yaw) * lx + Math.sin(yaw) * lz,
+        z: z - Math.sin(yaw) * lx + Math.cos(yaw) * lz,
+      });
       dummy.position.set(x, 0.58, z);
       dummy.rotation.set(0, yaw, 0);
       dummy.scale.set(1, 1, 1);
@@ -893,12 +901,46 @@ export default class Environment {
       dummy.rotation.set(0, yaw, 0);
       dummy.updateMatrix();
       backs.setMatrixAt(placed, dummy.matrix);
+
       for (let k = 0; k < 2; k++) {
-        dummy.position.set(x + (k ? 0.82 : -0.82) * Math.cos(yaw), 0.28, z - (k ? 0.82 : -0.82) * Math.sin(yaw));
+        const p = localPoint(k ? 0.82 : -0.82, 0);
+        dummy.position.set(p.x, 0.28, p.z);
         dummy.rotation.set(0, yaw, 0);
+        dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         legs.setMatrixAt(placed * 2 + k, dummy.matrix);
       }
+
+      // Three separate timber slats give the seat and backrest a real bench profile.
+      for (let k = 0; k < 3; k++) {
+        const offset = (k - 1) * 0.19;
+        const seat = localPoint(0, offset);
+        dummy.position.set(seat.x, 0.685, seat.z);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.updateMatrix();
+        seatSlats.setMatrixAt(placed * 3 + k, dummy.matrix);
+
+        const back = localPoint(0, -0.32);
+        dummy.position.set(back.x, 0.83 + k * 0.2, back.z);
+        dummy.updateMatrix();
+        backSlats.setMatrixAt(placed * 3 + k, dummy.matrix);
+      }
+
+      // Metal armrest uprights and rails on both ends.
+      for (let k = 0; k < 2; k++) {
+        const end = k ? 0.98 : -0.98;
+        const post = localPoint(end, -0.02);
+        dummy.position.set(post.x, 0.88, post.z);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.updateMatrix();
+        armPosts.setMatrixAt(placed * 2 + k, dummy.matrix);
+
+        const railPoint = localPoint(end, 0.02);
+        dummy.position.set(railPoint.x, 1.1, railPoint.z);
+        dummy.updateMatrix();
+        armRails.setMatrixAt(placed * 2 + k, dummy.matrix);
+      }
+
       dummy.position.set(x + sample.right.x * side * 2.6, 0.36, z + sample.right.z * side * 2.6);
       dummy.rotation.set(0, yaw, 0);
       dummy.updateMatrix();
@@ -911,8 +953,12 @@ export default class Environment {
       }
       placed++;
     }
-    for (const mesh of [benches, backs, legs, planters, shrubs]) {
-      mesh.count = mesh === legs || mesh === shrubs ? placed * 2 : placed;
+    for (const mesh of [benches, backs, legs, seatSlats, backSlats, armPosts, armRails, planters, shrubs]) {
+      mesh.count = mesh === legs || mesh === armPosts || mesh === armRails || mesh === shrubs
+        ? placed * 2
+        : mesh === seatSlats || mesh === backSlats
+          ? placed * 3
+          : placed;
       mesh.instanceMatrix.needsUpdate = true;
       mesh.castShadow = this.qualityTier !== "low";
       mesh.receiveShadow = true;
