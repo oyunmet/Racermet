@@ -21,6 +21,7 @@ export default class Track {
     this._buildCurve();
     this._buildSamples();
     this._buildRoad();
+    this._buildRacingGroove();
     this._buildMarkings();
     this._buildBarriers();
     this._buildSafetyFence();
@@ -219,6 +220,68 @@ export default class Track {
     });
     this.group.add(this._ribbon(this.halfWidth + 2.25, 0.9, 0.008, runoffMat, { vScale: 1 / 5 }));
     this.group.add(this._ribbon(-(this.halfWidth + 2.25), 0.9, 0.008, runoffMat, { vScale: 1 / 5 }));
+  }
+
+  _buildRacingGroove() {
+    // Viraj yönünü örnekleyerek ideal çizgiyi apeks tarafına hafifçe taşır.
+    // Tek bir ribbon mesh kullanılır; pist boyunca yeni draw call oluşturmaz.
+    const n = this.count;
+    const positions = new Float32Array((n + 1) * 2 * 3);
+    const uvs = new Float32Array((n + 1) * 2 * 2);
+    const indices = [];
+    const grooveWidth = 0.72;
+    const edge = grooveWidth * 0.5;
+
+    for (let i = 0; i <= n; i++) {
+      const s = this.samples[i % n];
+      const before = this.samples[(i - 4 + n) % n].t;
+      const after = this.samples[(i + 4) % n].t;
+      const signedTurn = Math.atan2(
+        before.x * after.z - before.z * after.x,
+        clamp(before.dot(after), -1, 1)
+      );
+      const curvature = signedTurn / (8 * this.step);
+      const lateral = clamp(curvature * 108, -2.6, 2.6);
+      const centerX = s.p.x + s.r.x * lateral;
+      const centerZ = s.p.z + s.r.z * lateral;
+      const vi = i * 2;
+      positions[vi * 3] = centerX + s.r.x * edge;
+      positions[vi * 3 + 1] = 0.014;
+      positions[vi * 3 + 2] = centerZ + s.r.z * edge;
+      positions[vi * 3 + 3] = centerX - s.r.x * edge;
+      positions[vi * 3 + 4] = 0.014;
+      positions[vi * 3 + 5] = centerZ - s.r.z * edge;
+      const v = i * this.step / 7;
+      uvs[vi * 2] = 0;
+      uvs[vi * 2 + 1] = v;
+      uvs[vi * 2 + 2] = 1;
+      uvs[vi * 2 + 3] = v;
+      if (i < n) {
+        const a = i * 2;
+        indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      }
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const rubber = new THREE.MeshStandardMaterial({
+      color: 0x25292d,
+      roughness: 1,
+      metalness: 0,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const groove = new THREE.Mesh(geometry, rubber);
+    groove.name = "rubber-racing-groove";
+    groove.receiveShadow = false;
+    groove.castShadow = false;
+    this.group.add(groove);
   }
 
   _buildMarkings() {
