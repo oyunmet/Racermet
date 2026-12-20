@@ -146,7 +146,7 @@ export default class Environment {
 
     // Yıldızlar
     const starGeo = new THREE.BufferGeometry();
-    const starCount = (this.settings.quality === "low" || (typeof window !== "undefined" && window.innerWidth < 760)) ? 420 : 1400;
+    const starCount = this.qualityTier === "low" ? 420 : this.qualityTier === "medium" ? 850 : 1400;
     const positions = new Float32Array(starCount * 3);
     const rand = seededRandom(9);
     for (let i = 0; i < starCount; i++) {
@@ -232,7 +232,7 @@ export default class Environment {
     const tex = this._cloudTexture();
     const rand = seededRandom(64);
     this.cloudSprites = [];
-    const cloudCount = (this.settings.quality === "low" || (typeof window !== "undefined" && window.innerWidth < 760)) ? 10 : 22;
+    const cloudCount = this.qualityTier === "low" ? 10 : this.qualityTier === "medium" ? 16 : 22;
     for (let i = 0; i < cloudCount; i++) {
       const mat = new THREE.SpriteMaterial({
         map: tex,
@@ -1326,14 +1326,14 @@ export default class Environment {
   }
 
   _buildFallbackTrees() {
-    const count = 190;
+    const count = this.qualityTier === "low" ? 90 : this.qualityTier === "medium" ? 140 : 190;
     const trunkGeo = new THREE.CylinderGeometry(0.24, 0.34, 3.6, 5);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 });
     const leafGeo = new THREE.ConeGeometry(2.3, 6.6, 7);
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.95 });
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
     const leaves = new THREE.InstancedMesh(leafGeo, leafMat, count);
-    leaves.castShadow = true;
+    leaves.castShadow = this.qualityTier === "high";
     const dummy = new THREE.Object3D();
     const rand = seededRandom(31);
     let placed = 0;
@@ -1361,7 +1361,7 @@ export default class Environment {
   }
 
   _buildRain() {
-    const count = (this.settings.quality === "low" || (typeof window !== "undefined" && window.innerWidth < 760)) ? 700 : 2200;
+    const count = this.qualityTier === "low" ? 700 : this.qualityTier === "medium" ? 1300 : 2200;
     const positions = new Float32Array(count * 3);
     const rand = seededRandom(55);
     for (let i = 0; i < count; i++) {
