@@ -789,14 +789,18 @@ export default class Environment {
       }
     }
 
-    diodes.count = i * 12;
-    diodes.instanceMatrix.needsUpdate = true;
-    for (const mesh of [poles, arms, heads, lenses, diodes]) {
+    for (const mesh of [poles, arms, heads, lenses]) {
       mesh.count = i;
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.castShadow = this.qualityTier === "high" && mesh !== lenses && mesh !== diodes;
+      mesh.castShadow = this.qualityTier === "high" && mesh !== lenses;
       mesh.receiveShadow = this.qualityTier === "high";
     }
+    // Each lamp contributes twelve diode instances; do not collapse this batch
+    // to the per-lamp count in the shared setup loop above.
+    diodes.count = i * 12;
+    diodes.instanceMatrix.needsUpdate = true;
+    diodes.castShadow = false;
+    diodes.receiveShadow = false;
     this.group.add(poles, arms, heads, lenses, diodes);
   }
 
