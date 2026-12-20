@@ -60,21 +60,28 @@ export const RIVALS = [
 
 // Repodaki gerçek çevre dosyaları
 export const ENV_MODELS = {
+  // Yerel modeller: yarış ortamı harici CDN erişimine bağlı kalmaz.
   buildings: [
-    "https://cdn.mint.gg/owned-artifacts/771b8a98f2ed39ea5e6c3785952c02346407e775492f6d176d46326307cd42a3",
-    "https://cdn.mint.gg/owned-artifacts/3a7744c658fd2970101d362ab1579f3fb023b131e9f00c0312f52d43fc2a842d",
-    "https://cdn.mint.gg/owned-artifacts/dc9eb91b5df48312d60a1dbd2fb1105a8838f958b7a2be7b038fd2d1ed240b6e",
+    "/models/city/building-small-a.glb",
+    "/models/city/building-small-b.glb",
+    "/models/city/building-small-c.glb",
+    "/models/city/building-small-d.glb",
+    "/models/city/building-garage.glb",
   ],
   fallbackBuildings: [
-    `${CDN}/buildings/building-type-a.glb`,
-    `${CDN}/buildings/building-type-c.glb`,
-    `${CDN}/buildings/building-type-e.glb`,
+    "/models/city/building-small-a.glb",
+    "/models/city/building-small-c.glb",
+    "/models/city/building-garage.glb",
   ],
-  trees: [`${CDN}/buildings/tree-large.glb`, `${CDN}/buildings/tree-small.glb`],
+  trees: [
+    "/models/city/grass-trees-tall.glb",
+    "/models/city/grass-trees.glb",
+  ],
   props: [
-    `${CDN}/racing/track-tents.glb`,
-    `${CDN}/racing/decoration-tents.glb`,
-    `${CDN}/characters/flag.glb`,
+    "/models/city/pavement-fountain.glb",
+    "/models/racing/track-tents.glb",
+    "/models/racing/decoration-tents.glb",
+    "/models/characters/flag.glb",
   ],
 };
 
