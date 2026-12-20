@@ -299,6 +299,15 @@ export default class Track {
       color: 0xffffff, emissive: 0x252525, roughness: 0.42, metalness: 0.12,
     });
     const markers = new THREE.InstancedMesh(markerGeo, markerMat, total);
+    const reflectorGeo = new THREE.BoxGeometry(0.025, 0.12, 0.24);
+    const reflectorMat = new THREE.MeshStandardMaterial({
+      color: 0xffe4a0,
+      emissive: 0x8a6428,
+      emissiveIntensity: 0.28,
+      roughness: 0.3,
+      metalness: 0.08,
+    });
+    const reflectors = new THREE.InstancedMesh(reflectorGeo, reflectorMat, total);
 
     const dummy = new THREE.Object3D();
     let idx = 0;
@@ -345,6 +354,12 @@ export default class Track {
         );
         dummy.updateMatrix();
         markers.setMatrixAt(idx, dummy.matrix);
+
+        // A small amber retroreflective face catches headlights from either approach.
+        dummy.position.x += sample.right.x * sign * 0.045;
+        dummy.position.z += sample.right.z * sign * 0.045;
+        dummy.updateMatrix();
+        reflectors.setMatrixAt(idx, dummy.matrix);
         idx++;
       }
     }
@@ -354,7 +369,8 @@ export default class Track {
     posts.count = postIdx;
     posts.instanceMatrix.needsUpdate = true;
     markers.instanceMatrix.needsUpdate = true;
-    this.group.add(walls, strips, rails, posts, markers);
+    reflectors.instanceMatrix.needsUpdate = true;
+    this.group.add(walls, strips, rails, posts, markers, reflectors);
     this.barriers = walls;
   }
 
