@@ -510,6 +510,9 @@ export default class RaceEngine {
     if (!this.renderer) return;
     this._qualityChecks += 1;
     if (this.composer && this.fps < 34 && this._qualityChecks >= 2) {
+      // Release the composer render targets when bloom is dropped on a slow device.
+      this.bloom?.dispose?.();
+      this.composer.dispose?.();
       this.composer = null;
       this.bloom = null;
     }
