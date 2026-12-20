@@ -16,6 +16,7 @@ export default class CameraRig {
     this.look = new THREE.Vector3();
     this.fov = 60;
     this.shake = 0;
+    this.roll = 0;
     this.orbit = 0;
     this.initialized = false;
     this._target = new THREE.Vector3();
@@ -80,13 +81,19 @@ export default class CameraRig {
       this.look.y = damp(this.look.y, this._lookTarget.y, 18, dt);
       this.look.z = damp(this.look.z, this._lookTarget.z, 18, dt);
     } else {
-      this._target.copy(car.pos).addScaledVector(this._fwd, -p.dist);
+      const speedStretch = clamp(Math.abs(speed) / 72, 0, 1) * 1.45;
+      const lateralDrift = clamp((car.vSide || 0) * 0.035, -1.25, 1.25);
+      this._target.copy(car.pos).addScaledVector(this._fwd, -(p.dist + speedStretch));
+      this._target.x += Math.cos(car.yaw) * lateralDrift;
+      this._target.z -= Math.sin(car.yaw) * lateralDrift;
       this._target.y = p.height;
       const k = 4.6 + clamp(Math.abs(speed), 0, 72) * 0.09;
       this.pos.x = damp(this.pos.x, this._target.x, k, dt);
       this.pos.y = damp(this.pos.y, this._target.y, k * 0.8, dt);
       this.pos.z = damp(this.pos.z, this._target.z, k, dt);
       this._lookTarget.copy(car.pos).addScaledVector(this._fwd, p.look * 0.55);
+      this._lookTarget.x += Math.cos(car.yaw) * lateralDrift * 0.28;
+      this._lookTarget.z -= Math.sin(car.yaw) * lateralDrift * 0.28;
       this._lookTarget.y = p.lookH;
       this.look.x = damp(this.look.x, this._lookTarget.x, k * 1.4, dt);
       this.look.y = damp(this.look.y, this._lookTarget.y, k * 1.4, dt);
@@ -113,6 +120,9 @@ export default class CameraRig {
       this.pos.z + (Math.random() - 0.5) * shakeAmt
     );
     this.camera.lookAt(this.look.x, this.look.y, this.look.z);
+    const targetRoll = cinematic ? 0 : clamp(-(car.vSide || 0) * 0.0018, -0.035, 0.035);
+    this.roll = damp(this.roll, targetRoll, 5.5, dt);
+    this.camera.rotation.z += this.roll;
 
     const targetFov = p.fovBase + p.fovGain * clamp(Math.abs(speed) / 72, 0, 1);
     this.fov = damp(this.fov, targetFov, 3.2, dt);
