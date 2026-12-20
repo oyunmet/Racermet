@@ -872,7 +872,10 @@ export default class Environment {
         const box = new THREE.Box3().setFromObject(model);
         const size = box.getSize(new THREE.Vector3());
         if (size.x > 0.1 && size.y > 0.1 && size.z > 0.1) {
-          models.push({ model, size, minY: box.min.y });
+          // Yatay ayak izi, döndürme açısı ne olursa olsun çevresindeki
+          // en geniş daireyle yaklaşıklandığı için pist sınırı güvenli kalır.
+          const footprint = Math.hypot(size.x, size.z) * 0.5;
+          models.push({ model, size, minY: box.min.y, footprint });
         }
       } catch (error) {
         console.warn("[APEX] Pist kenarı GLB yüklenemedi:", error?.message || error);
@@ -882,23 +885,28 @@ export default class Environment {
 
     const rand = seededRandom(742);
     let placed = 0;
-    for (let i = 0; i < targetCount * 3 && placed < targetCount; i++) {
-      const entry = models[i % models.length];
-      const dist = (i + 0.5) * this.track.length / targetCount;
+    let attempts = 0;
+    const maxAttempts = targetCount * 24;
+    while (placed < targetCount && attempts < maxAttempts) {
+      const entry = models[attempts % models.length];
+      const dist = rand() * this.track.length;
       const sample = this.track.sampleAt(dist);
-      const side = i % 2 === 0 ? 1 : -1;
-      const lateral = this.track.margin + 22 + rand() * 9;
-      const x = sample.pos.x + sample.right.x * lateral * side;
-      const z = sample.pos.z + sample.right.z * lateral * side;
+      const side = rand() > 0.5 ? 1 : -1;
       const targetHeight = 4.5 + rand() * 3.5;
       const scale = targetHeight / entry.size.y;
-      const radius = Math.max(entry.size.x, entry.size.z) * scale * 0.5;
-      if (!this._fits(x, z, radius)) continue;
+      const radius = entry.footprint * scale;
+      // Sabit bir merkez mesafesi büyük modelleri bankete yaklaştırabiliyordu.
+      // Modelin gerçek yatay yarıçapına göre dışarı taşı ve iki metre ek pay bırak.
+      const lateral = this.track.margin + radius + 6 + rand() * 8;
+      const x = sample.pos.x + sample.right.x * lateral * side;
+      const z = sample.pos.z + sample.right.z * lateral * side;
+      attempts++;
+      if (!this._fits(x, z, radius + 1.5)) continue;
 
       const prop = entry.model.clone(true);
       prop.scale.setScalar(scale);
       prop.position.set(x, -entry.minY * scale, z);
-      prop.rotation.y = Math.atan2(sample.tan.x, sample.tan.z) + (rand() - 0.5) * 0.3;
+      prop.rotation.y = Math.atan2(sample.tan.x, sample.tan.z) + (rand() - 0.5) * 0.18;
       prop.traverse((obj) => {
         if (!obj.isMesh) return;
         obj.castShadow = !lowPower;
@@ -907,6 +915,9 @@ export default class Environment {
       });
       this.group.add(prop);
       placed++;
+    }
+    if (placed < targetCount) {
+      console.warn(`[APEX] Pist kenarı dekor yerleşimi: ${placed}/${targetCount}; güvenli boşluk korunarak bazı modeller atlandı.`);
     }
   }
 
