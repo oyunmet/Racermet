@@ -997,6 +997,31 @@ export default class Environment {
         strip.position.set(sign * 4.6, 6.7, 0);
         group.add(strip);
       }
+
+      // Duvar diplerinde yön hissi veren yansıtıcılar; instancing tabletlerde draw call sayısını düşük tutar.
+      const reflectorGeo = new THREE.BoxGeometry(0.12, 0.5, 0.16);
+      const reflectorMat = new THREE.MeshBasicMaterial({ color: 0xffc66e, toneMapped: false });
+      const reflectors = new THREE.InstancedMesh(reflectorGeo, reflectorMat, 6);
+      const reflectorDummy = new THREE.Object3D();
+      let reflectorIndex = 0;
+      for (const sign of [1, -1]) {
+        for (const z of [-2.8, 0, 2.8]) {
+          reflectorDummy.position.set(sign * (this.track.margin + 0.43), 1.15, z);
+          reflectorDummy.rotation.set(0, 0, 0);
+          reflectorDummy.updateMatrix();
+          reflectors.setMatrixAt(reflectorIndex++, reflectorDummy.matrix);
+        }
+      }
+      reflectors.instanceMatrix.needsUpdate = true;
+      group.add(reflectors);
+
+      const rib = new THREE.Mesh(
+        new THREE.BoxGeometry((this.track.margin + 0.9) * 2, 0.16, 0.22),
+        new THREE.MeshStandardMaterial({ color: 0x8d969f, roughness: 0.72, metalness: 0.18 })
+      );
+      rib.position.set(0, 6.72, -3.65);
+      group.add(rib);
+
       group.position.set(s.pos.x, 0, s.pos.z);
       group.rotation.y = yaw;
       this.group.add(group);
