@@ -864,6 +864,9 @@ export default class RaceEngine {
         tail.material.opacity = braking ? 1 : 0.6;
         tail.scale.setScalar(braking ? 1.7 : 1.05);
       });
+      lights.tailLenses?.forEach((lens) => {
+        lens.material.emissiveIntensity = braking ? 2.1 : 0.65;
+      });
     }
     this.nitroFx?.setActive(p.nitroActive, clamp(p.speed / 60, 0.2, 1), dt);
   }
