@@ -1015,25 +1015,29 @@ export default class AssetManager {
   }
 
   addGlbWheelDetails(root, wheels) {
-    // GLB teker pivotlarına 3B jant, fren diski ve kaliper katmanı ekle.
-    // Detaylar modelin kendi pivotlarına bağlanır; teker animasyonunu izler.
+    // GLB teker pivotlarına çok kollu jant, havalandırmalı disk ve kaliper katmanları ekle.
     if (!Array.isArray(wheels) || wheels.length === 0) return;
     root.updateMatrixWorld(true);
     const rootWorldQ = root.getWorldQuaternion(new THREE.Quaternion());
     const inverseRootQ = rootWorldQ.clone().invert();
     const unit = 1 / Math.max(Math.abs(root.scale.x), 0.0001);
-    const rotorMat = new THREE.MeshStandardMaterial({ color: 0x78838d, metalness: 0.9, roughness: 0.42 });
-    const caliperMat = new THREE.MeshStandardMaterial({ color: 0xb52b25, metalness: 0.38, roughness: 0.46 });
-    const spokeMat = new THREE.MeshStandardMaterial({ color: 0x9ba5ae, metalness: 0.88, roughness: 0.24 });
-    const ringMat = new THREE.MeshStandardMaterial({ color: 0x202832, metalness: 0.82, roughness: 0.3 });
-    const ringGeo = new THREE.TorusGeometry(0.178 * unit, 0.012 * unit, 6, 24);
+    const rotorMat = new THREE.MeshStandardMaterial({ color: 0x78838d, metalness: 0.92, roughness: 0.38 });
+    const caliperMat = new THREE.MeshStandardMaterial({ color: 0xb52b25, metalness: 0.42, roughness: 0.4 });
+    const spokeMat = new THREE.MeshStandardMaterial({ color: 0xaeb8c2, metalness: 0.9, roughness: 0.2 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x202832, metalness: 0.84, roughness: 0.28 });
+    const boltMat = new THREE.MeshStandardMaterial({ color: 0xc3cbd2, metalness: 0.94, roughness: 0.2 });
+    const ringGeo = new THREE.TorusGeometry(0.178 * unit, 0.012 * unit, 8, 32);
     ringGeo.rotateY(Math.PI / 2);
-    const discGeo = new THREE.CylinderGeometry(0.155 * unit, 0.155 * unit, 0.018 * unit, 20);
+    const discGeo = new THREE.CylinderGeometry(0.155 * unit, 0.155 * unit, 0.018 * unit, 32);
     discGeo.rotateZ(Math.PI / 2);
-    const hubGeo = new THREE.CylinderGeometry(0.047 * unit, 0.047 * unit, 0.035 * unit, 12);
+    const hubGeo = new THREE.CylinderGeometry(0.047 * unit, 0.047 * unit, 0.035 * unit, 16);
     hubGeo.rotateZ(Math.PI / 2);
-    const spokeGeo = new THREE.BoxGeometry(0.018 * unit, 0.132 * unit, 0.026 * unit);
-    const caliperGeo = new THREE.BoxGeometry(0.052 * unit, 0.105 * unit, 0.075 * unit);
+    const spokeGeo = new THREE.BoxGeometry(0.018 * unit, 0.142 * unit, 0.032 * unit);
+    const caliperGeo = new THREE.BoxGeometry(0.052 * unit, 0.112 * unit, 0.078 * unit);
+    const ventGeo = new THREE.CylinderGeometry(0.006 * unit, 0.006 * unit, 0.021 * unit, 8);
+    ventGeo.rotateZ(Math.PI / 2);
+    const boltGeo = new THREE.CylinderGeometry(0.008 * unit, 0.008 * unit, 0.012 * unit, 8);
+    boltGeo.rotateZ(Math.PI / 2);
 
     for (const wheel of wheels) {
       const pivot = wheel.mesh;
@@ -1053,19 +1057,32 @@ export default class AssetManager {
         const disc = new THREE.Mesh(discGeo, rotorMat);
         disc.position.x = -side * 0.018 * unit;
         face.add(disc);
-        const ring = new THREE.Mesh(ringGeo, ringMat);
+        const ring = new THREE.Mesh(ringGeo, darkMat);
         ring.position.x = side * 0.012 * unit;
         face.add(ring);
         const hub = new THREE.Mesh(hubGeo, spokeMat);
         hub.position.x = side * 0.018 * unit;
         face.add(hub);
-
-        for (let i = 0; i < 5; i++) {
-          const angle = (i / 5) * Math.PI * 2;
+        // Ten thin spokes create a denser forged-alloy face.
+        for (let i = 0; i < 10; i++) {
+          const angle = (i / 10) * Math.PI * 2;
           const spoke = new THREE.Mesh(spokeGeo, spokeMat);
-          spoke.position.set(side * 0.02 * unit, Math.cos(angle) * 0.075 * unit, Math.sin(angle) * 0.075 * unit);
+          spoke.position.set(side * 0.02 * unit, Math.cos(angle) * 0.091 * unit, Math.sin(angle) * 0.091 * unit);
           spoke.rotation.x = -angle;
           face.add(spoke);
+        }
+        // Rotor cooling perforations and five visible wheel fasteners.
+        for (let i = 0; i < 12; i++) {
+          const angle = (i / 12) * Math.PI * 2;
+          const vent = new THREE.Mesh(ventGeo, darkMat);
+          vent.position.set(-side * 0.018 * unit, Math.cos(angle) * 0.128 * unit, Math.sin(angle) * 0.128 * unit);
+          face.add(vent);
+        }
+        for (let i = 0; i < 5; i++) {
+          const angle = (i / 5) * Math.PI * 2;
+          const bolt = new THREE.Mesh(boltGeo, boltMat);
+          bolt.position.set(side * 0.024 * unit, Math.cos(angle) * 0.061 * unit, Math.sin(angle) * 0.061 * unit);
+          face.add(bolt);
         }
         const caliper = new THREE.Mesh(caliperGeo, caliperMat);
         caliper.position.set(-side * 0.025 * unit, 0.105 * unit, 0);
