@@ -71,11 +71,18 @@ export default class Environment {
     this._cityCullTimer += dt;
     if (this._cityCullTimer < 0.18) return;
     this._cityCullTimer = 0;
-    const rangeSq = this.cityCullRange * this.cityCullRange;
+
+    // Hücre merkezi tek başına ölçülürse, hücrenin uzak ucundaki binalar
+    // kamera hâlâ görünür mesafedeyken topluca kaybolabilir.
+    const cellRadius = this.cityCellSize * 0.5;
+    const baseRange = this.cityCullRange + cellRadius;
     for (const cell of this.cityCells.values()) {
       const dx = camera.position.x - cell.x;
       const dz = camera.position.z - cell.z;
-      cell.group.visible = dx * dx + dz * dz <= rangeSq;
+      const wasVisible = cell.group.visible;
+      // Görünür hücreyi 35 m daha geç gizle; sınırda aç/kapa titreşimini azalt.
+      const range = baseRange + (wasVisible ? 35 : 0);
+      cell.group.visible = dx * dx + dz * dz <= range * range;
     }
   }
 
