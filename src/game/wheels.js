@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 const tmpQ = new THREE.Quaternion();
 
-export function updateWheels(wheels, spin, steerAngle = 0, suspension = null) {
+export function updateWheels(wheels, spin, steerAngle = 0, suspension = null, dt = 1 / 60) {
   if (!wheels || !wheels.length) return;
   const spinWrapped = spin % (Math.PI * 2);
   for (let i = 0; i < wheels.length; i++) {
@@ -14,10 +14,13 @@ export function updateWheels(wheels, spin, steerAngle = 0, suspension = null) {
     if (!wheel.basePosition) wheel.basePosition = mesh.position.clone();
     if (suspension) {
       const frontRear = wheel.front ? suspension.front : suspension.rear;
-      const side = Math.sign(wheel.basePosition.x || 0);
+      const side = wheel.side ?? Math.sign(wheel.basePosition.x || 0);
       const lateral = side ? -Math.sign(suspension.lateral || 0) * side * Math.abs(suspension.lateral || 0) : 0;
+      const targetOffset = frontRear + lateral;
+      wheel.suspensionOffset = (wheel.suspensionOffset || 0) +
+        (targetOffset - (wheel.suspensionOffset || 0)) * (1 - Math.exp(-dt * 14));
       mesh.position.copy(wheel.basePosition);
-      mesh.position.y += frontRear + lateral;
+      mesh.position.y += wheel.suspensionOffset;
     }
     mesh.quaternion.copy(wheel.base);
     if (wheel.front && steerAngle) {
