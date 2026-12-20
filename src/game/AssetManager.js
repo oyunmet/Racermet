@@ -132,6 +132,8 @@ export default class AssetManager {
       });
     }
 
+    this.addGlbWheelDetails(root, wheels);
+
     const group = new THREE.Group();
     group.add(root);
     const lodProxy = this.createCarLodProxy(paint);
@@ -374,6 +376,72 @@ export default class AssetManager {
         mat.clearcoatRoughness = Math.min(mat.clearcoatRoughness ?? 0.2, 0.2);
       }
       mat.needsUpdate = true;
+    }
+  }
+
+  addGlbWheelDetails(root, wheels) {
+    // GLB teker pivotlarına 3B jant, fren diski ve kaliper katmanı ekle.
+    // Detaylar modelin kendi pivotlarına bağlanır; teker animasyonunu izler.
+    if (!Array.isArray(wheels) || wheels.length === 0) return;
+    root.updateMatrixWorld(true);
+    const rootWorldQ = root.getWorldQuaternion(new THREE.Quaternion());
+    const inverseRootQ = rootWorldQ.clone().invert();
+    const unit = 1 / Math.max(Math.abs(root.scale.x), 0.0001);
+    const rotorMat = new THREE.MeshStandardMaterial({ color: 0x78838d, metalness: 0.9, roughness: 0.42 });
+    const caliperMat = new THREE.MeshStandardMaterial({ color: 0xb52b25, metalness: 0.38, roughness: 0.46 });
+    const spokeMat = new THREE.MeshStandardMaterial({ color: 0x9ba5ae, metalness: 0.88, roughness: 0.24 });
+    const ringMat = new THREE.MeshStandardMaterial({ color: 0x202832, metalness: 0.82, roughness: 0.3 });
+    const ringGeo = new THREE.TorusGeometry(0.178 * unit, 0.012 * unit, 6, 24);
+    ringGeo.rotateY(Math.PI / 2);
+    const discGeo = new THREE.CylinderGeometry(0.155 * unit, 0.155 * unit, 0.018 * unit, 20);
+    discGeo.rotateZ(Math.PI / 2);
+    const hubGeo = new THREE.CylinderGeometry(0.047 * unit, 0.047 * unit, 0.035 * unit, 12);
+    hubGeo.rotateZ(Math.PI / 2);
+    const spokeGeo = new THREE.BoxGeometry(0.018 * unit, 0.132 * unit, 0.026 * unit);
+    const caliperGeo = new THREE.BoxGeometry(0.052 * unit, 0.105 * unit, 0.075 * unit);
+
+    for (const wheel of wheels) {
+      const pivot = wheel.mesh;
+      if (!pivot || !pivot.isObject3D) continue;
+      const worldPosition = pivot.getWorldPosition(new THREE.Vector3());
+      const worldQuaternion = pivot.getWorldQuaternion(new THREE.Quaternion());
+      const detail = new THREE.Group();
+      detail.name = "apex-glb-wheel-hardware";
+      detail.position.copy(root.worldToLocal(worldPosition.clone()));
+      detail.quaternion.copy(inverseRootQ.clone().multiply(worldQuaternion));
+      root.add(detail);
+
+      for (const side of [-1, 1]) {
+        const face = new THREE.Group();
+        face.position.x = side * 0.105 * unit;
+        detail.add(face);
+        const disc = new THREE.Mesh(discGeo, rotorMat);
+        disc.position.x = -side * 0.018 * unit;
+        face.add(disc);
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.x = side * 0.012 * unit;
+        face.add(ring);
+        const hub = new THREE.Mesh(hubGeo, spokeMat);
+        hub.position.x = side * 0.018 * unit;
+        face.add(hub);
+
+        for (let i = 0; i < 5; i++) {
+          const angle = (i / 5) * Math.PI * 2;
+          const spoke = new THREE.Mesh(spokeGeo, spokeMat);
+          spoke.position.set(side * 0.02 * unit, Math.cos(angle) * 0.075 * unit, Math.sin(angle) * 0.075 * unit);
+          spoke.rotation.x = -angle;
+          face.add(spoke);
+        }
+        const caliper = new THREE.Mesh(caliperGeo, caliperMat);
+        caliper.position.set(-side * 0.025 * unit, 0.105 * unit, 0);
+        face.add(caliper);
+      }
+      detail.traverse((object) => {
+        if (object.isMesh) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+        }
+      });
     }
   }
 
