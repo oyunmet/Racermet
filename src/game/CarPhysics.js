@@ -95,8 +95,11 @@ export default class CarPhysics {
     this.trackDist = info.dist;
     this.offTrack = Math.abs(info.lateral) > this.track.halfWidth + 0.15;
 
-    const throttle = clamp(input.throttle, 0, 1);
     const brake = clamp(input.brake, 0, 1);
+    // Brake has priority over throttle when both controls are held. This avoids
+    // opposing longitudinal forces cancelling each other and makes touch /
+    // keyboard combinations behave consistently.
+    const throttle = brake > 0.01 ? 0 : clamp(input.throttle, 0, 1);
     this.throttle = throttle;
     this.brakeInput = brake;
     this.braking = brake > 0.1 && vF > 0.6;
