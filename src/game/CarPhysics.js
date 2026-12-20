@@ -133,7 +133,7 @@ export default class CarPhysics {
     // Böylece araç yalnızca yön değiştirmek yerine ağırlığını dışarı taşır.
     const steeringLoad = clamp(Math.abs(this.steer) * speedAbs0 / 24, 0, 1);
     const cornerGrip = 1 - steeringLoad * 0.28;
-    const handbrakeGrip = input.handbrake ? 0.17 : 1;
+    const handbrakeGrip = input.handbrake ? 0.2 : 1;
     // Çok yüksek hızda lastik tutuşu hafifçe düşer; ıslak/zemin dışı yüzeyler
     // daha belirgin kaydırır. Katsayılar ani tutuş kaybı yaratmayacak aralıktadır.
     const speedGrip = 1 - clamp((speedAbs0 - 42) / 180, 0, 0.12);
