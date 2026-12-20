@@ -1551,25 +1551,32 @@ export default class Environment {
 
   _buildRain() {
     const count = this.qualityTier === "low" ? 700 : this.qualityTier === "medium" ? 1300 : 2200;
-    const positions = new Float32Array(count * 3);
+    // Each drop is a short slanted line segment rather than a round point.
+    const positions = new Float32Array(count * 2 * 3);
     const rand = seededRandom(55);
     for (let i = 0; i < count; i++) {
-      positions[i * 3] = (rand() - 0.5) * 80;
-      positions[i * 3 + 1] = rand() * 40;
-      positions[i * 3 + 2] = (rand() - 0.5) * 80;
+      const x = (rand() - 0.5) * 80;
+      const y = rand() * 40;
+      const z = (rand() - 0.5) * 80;
+      const offset = i * 6;
+      positions[offset] = x;
+      positions[offset + 1] = y;
+      positions[offset + 2] = z;
+      positions[offset + 3] = x - 0.12;
+      positions[offset + 4] = y - 0.82;
+      positions[offset + 5] = z - 0.04;
     }
     const geo = new THREE.BufferGeometry();
     const positionAttribute = new THREE.BufferAttribute(positions, 3);
     positionAttribute.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute("position", positionAttribute);
-    const mat = new THREE.PointsMaterial({
+    const mat = new THREE.LineBasicMaterial({
       color: 0xc8ddf2,
-      size: 0.24,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.48,
       depthWrite: false,
     });
-    this.rain = new THREE.Points(geo, mat);
+    this.rain = new THREE.LineSegments(geo, mat);
     this.rain.frustumCulled = false;
     this.rain.visible = false;
     this.group.add(this.rain);
@@ -1652,13 +1659,17 @@ export default class Environment {
       const pos = this._rainPositions;
       const cx = camera.position.x;
       const cz = camera.position.z;
-      for (let i = 0; i < pos.length / 3; i++) {
-        pos[i * 3 + 1] -= dt * 34;
-        if (pos[i * 3 + 1] < 0) {
-          pos[i * 3 + 1] = 34 + Math.random() * 8;
-          pos[i * 3] = (Math.random() - 0.5) * 80;
-          pos[i * 3 + 2] = (Math.random() - 0.5) * 80;
+      for (let i = 0; i < pos.length / 6; i++) {
+        const offset = i * 6;
+        pos[offset + 1] -= dt * 34;
+        if (pos[offset + 1] < 0) {
+          pos[offset] = (Math.random() - 0.5) * 80;
+          pos[offset + 1] = 34 + Math.random() * 8;
+          pos[offset + 2] = (Math.random() - 0.5) * 80;
         }
+        pos[offset + 3] = pos[offset] - 0.12;
+        pos[offset + 4] = pos[offset + 1] - 0.82;
+        pos[offset + 5] = pos[offset + 2] - 0.04;
       }
       this.rain.geometry.attributes.position.needsUpdate = true;
       this.rain.position.set(cx, 0, cz);
