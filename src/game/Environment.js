@@ -672,9 +672,16 @@ export default class Environment {
       metalness: 0.02,
     });
     const lenses = new THREE.InstancedMesh(lensGeo, lensMat, count);
+    const diodeGeo = new THREE.BoxGeometry(0.14, 0.018, 0.055);
+    const diodeMat = new THREE.MeshBasicMaterial({
+      color: 0xfff4d6,
+      toneMapped: false,
+    });
+    const diodes = new THREE.InstancedMesh(diodeGeo, diodeMat, count * 12);
 
     const dummy = new THREE.Object3D();
     const across = new THREE.Vector3();
+    const along = new THREE.Vector3();
     const lampAxis = new THREE.Vector3(1, 0, 0);
     let i = 0;
     const offset = this.track.halfWidth + this.track.shoulder + 1.9;
@@ -708,17 +715,35 @@ export default class Environment {
         dummy.position.set(headX, 8.365, headZ);
         dummy.updateMatrix();
         lenses.setMatrixAt(i, dummy.matrix);
+
+        // Individual LED emitters beneath the diffuser make the fixture read as a real panel.
+        along.set(s.tan.x, 0, s.tan.z).normalize();
+        for (let row = -1; row <= 1; row += 2) {
+          for (let col = 0; col < 6; col++) {
+            const lateral = (col - 2.5) * 0.17;
+            dummy.position.set(
+              headX + across.x * lateral + along.x * row * 0.14,
+              8.337,
+              headZ + across.z * lateral + along.z * row * 0.14
+            );
+            dummy.quaternion.setFromUnitVectors(lampAxis, across);
+            dummy.updateMatrix();
+            diodes.setMatrixAt(i * 12 + (row === -1 ? 0 : 6) + col, dummy.matrix);
+          }
+        }
         i++;
       }
     }
 
-    for (const mesh of [poles, arms, heads, lenses]) {
+    diodes.count = i * 12;
+    diodes.instanceMatrix.needsUpdate = true;
+    for (const mesh of [poles, arms, heads, lenses, diodes]) {
       mesh.count = i;
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.castShadow = this.qualityTier === "high" && mesh !== lenses;
+      mesh.castShadow = this.qualityTier === "high" && mesh !== lenses && mesh !== diodes;
       mesh.receiveShadow = this.qualityTier === "high";
     }
-    this.group.add(poles, arms, heads, lenses);
+    this.group.add(poles, arms, heads, lenses, diodes);
   }
 
   _buildRoadsideProps() {
