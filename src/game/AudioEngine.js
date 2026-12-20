@@ -213,9 +213,17 @@ export default class AudioEngine {
   }
 
   setPaused(paused) {
+    this._paused = !!paused;
     if (!this.ctx) return;
-    if (paused) this.ctx.suspend().catch(() => {});
-    else if (!this._hidden) this.ctx.resume().catch(() => {});
+    if (this._paused || this._hidden) this.ctx.suspend().catch(() => {});
+    else this.ctx.resume().catch(() => {});
+  }
+
+  setHidden(hidden) {
+    this._hidden = !!hidden;
+    if (!this.ctx) return;
+    if (this._hidden) this.ctx.suspend().catch(() => {});
+    else if (!this._paused) this.ctx.resume().catch(() => {});
   }
 
   update(dt, state = {}) {
