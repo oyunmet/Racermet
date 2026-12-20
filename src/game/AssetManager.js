@@ -115,7 +115,11 @@ export default class AssetManager {
 
     const group = new THREE.Group();
     group.add(root);
+    const lodProxy = this.createCarLodProxy(paint);
+    lodProxy.visible = false;
+    group.add(lodProxy);
     const lights = this.addCarLights(group);
+    group.userData.lod = { high: root, low: lodProxy, switchDistance: 155 };
     group.userData.wheels = wheels;
     group.userData.lights = lights;
     let triangleCount = 0;
@@ -132,6 +136,29 @@ export default class AssetManager {
     return group;
   }
 
+  createCarLodProxy(paint = 0xc8102e) {
+    // Uzak mesafede GLB yerine az poligonlu siluet kullanılır.
+    const proxy = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: paint, roughness: 0.48, metalness: 0.28 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x182532, roughness: 0.34, metalness: 0.12 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.92 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.52, 4.05), bodyMat);
+    body.position.y = 0.58;
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.48, 1.82), glassMat);
+    cabin.position.set(0, 1.02, -0.22);
+    proxy.add(body, cabin);
+    const wheelGeometry = new THREE.CylinderGeometry(0.29, 0.29, 0.2, 8);
+    wheelGeometry.rotateZ(Math.PI / 2);
+    for (const x of [-0.88, 0.88]) {
+      for (const z of [-1.35, 1.35]) {
+        const wheel = new THREE.Mesh(wheelGeometry, tireMat);
+        wheel.position.set(x, 0.32, z);
+        proxy.add(wheel);
+      }
+    }
+    proxy.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    return proxy;
+  }
   tuneGlbCarMaterial(source, meshName = "") {
     if (!source) return source;
     const mat = source.clone();
