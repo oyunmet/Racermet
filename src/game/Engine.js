@@ -239,7 +239,7 @@ export default class RaceEngine {
 
   async _loadModels() {
     try {
-      const playerModel = await this.assets.loadCarModel(this.carModelId, this.paintHex);
+      const playerModel = await this.assets.loadCarModel(this.carModelId, this.paintHex, { forcePaint: true });
       if (this.disposed) return;
       this.playerVisual.remove(this.playerModel);
       this._realism(playerModel);
