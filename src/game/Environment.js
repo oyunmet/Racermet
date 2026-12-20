@@ -1369,6 +1369,11 @@ export default class Environment {
 
     this.walkerBodies = new THREE.InstancedMesh(bodyGeo, bodyMat, count);
     this.walkerHeads = new THREE.InstancedMesh(headGeo, headMat, count);
+    const limbMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 });
+    const armGeo = new THREE.CapsuleGeometry(0.075, 0.38, 3, 6);
+    const legGeo = new THREE.CapsuleGeometry(0.09, 0.42, 3, 6);
+    this.walkerArms = new THREE.InstancedMesh(armGeo, limbMat, count * 2);
+    this.walkerLegs = new THREE.InstancedMesh(legGeo, limbMat, count * 2);
     // Reuse one transform helper across frames instead of allocating an Object3D per frame.
     this._walkerDummy = new THREE.Object3D();
     const colors = new Float32Array(count * 3);
@@ -1385,9 +1390,22 @@ export default class Environment {
         scale: 0.9 + rand() * 0.25,
       });
     }
+    const limbColors = new Float32Array(count * 2 * 3);
+    for (let i = 0; i < count; i++) {
+      for (let side = 0; side < 2; side++) {
+        const index = (i * 2 + side) * 3;
+        limbColors[index] = colors[i * 3];
+        limbColors[index + 1] = colors[i * 3 + 1];
+        limbColors[index + 2] = colors[i * 3 + 2];
+      }
+    }
     this.walkerBodies.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
+    this.walkerArms.instanceColor = new THREE.InstancedBufferAttribute(limbColors.slice(), 3);
+    this.walkerLegs.instanceColor = new THREE.InstancedBufferAttribute(limbColors.slice(), 3);
     this.walkerBodies.castShadow = this.qualityTier === "high";
-    this.group.add(this.walkerBodies, this.walkerHeads);
+    this.walkerArms.castShadow = this.qualityTier === "high";
+    this.walkerLegs.castShadow = this.qualityTier === "high";
+    this.group.add(this.walkerBodies, this.walkerHeads, this.walkerArms, this.walkerLegs);
     this._updateWalkers(0);
   }
 
@@ -1412,9 +1430,28 @@ export default class Environment {
       dummy.scale.setScalar(w.scale);
       dummy.updateMatrix();
       this.walkerHeads.setMatrixAt(i, dummy.matrix);
+
+      for (let side = 0; side < 2; side++) {
+        const sign = side === 0 ? -1 : 1;
+        const swing = Math.sin(w.phase + side * Math.PI) * 0.34;
+        const index = i * 2 + side;
+        dummy.position.set(x + s.right.x * sign * 0.2 * w.scale, 0.82 + bob, z + s.right.z * sign * 0.2 * w.scale);
+        dummy.rotation.set(swing, yaw, sign * -0.08);
+        dummy.scale.setScalar(w.scale);
+        dummy.updateMatrix();
+        this.walkerArms.setMatrixAt(index, dummy.matrix);
+
+        dummy.position.set(x + s.right.x * sign * 0.105 * w.scale, 0.28 + bob, z + s.right.z * sign * 0.105 * w.scale);
+        dummy.rotation.set(-swing * 0.8, yaw, 0);
+        dummy.scale.setScalar(w.scale);
+        dummy.updateMatrix();
+        this.walkerLegs.setMatrixAt(index, dummy.matrix);
+      }
     }
     this.walkerBodies.instanceMatrix.needsUpdate = true;
     this.walkerHeads.instanceMatrix.needsUpdate = true;
+    this.walkerArms.instanceMatrix.needsUpdate = true;
+    this.walkerLegs.instanceMatrix.needsUpdate = true;
   }
 
   _buildTrees() {
