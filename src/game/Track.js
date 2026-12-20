@@ -384,7 +384,8 @@ export default class Track {
     const offset = this.halfWidth + this.shoulder + 1.12;
     let postIndex = 0;
     let cableIndex = 0;
-    let latticeIndex = 0;
+    let latticeAIndex = 0;
+    let latticeBIndex = 0;
 
     for (let i = 0; i <= segments; i++) {
       const dist = Math.min(i * spacing, this.length - 0.01);
@@ -424,22 +425,22 @@ export default class Track {
             const px = panelSample.pos.x + panelSample.right.x * offset * sign;
             const pz = panelSample.pos.z + panelSample.right.z * offset * sign;
             const py = 2.0 + row * 1.5;
-            for (const [mesh, slope] of [[latticeA, Math.PI / 4], [latticeB, -Math.PI / 4]]) {
-              dummy.position.set(px, py, pz);
-              dummy.rotation.set(slope, yaw, 0);
-              dummy.scale.set(1, 1, 1);
-              dummy.updateMatrix();
-              mesh.setMatrixAt(latticeIndex, dummy.matrix);
-              latticeIndex++;
-            }
+            dummy.position.set(px, py, pz);
+            dummy.rotation.set(Math.PI / 4, yaw, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            latticeA.setMatrixAt(latticeAIndex++, dummy.matrix);
+            dummy.rotation.set(-Math.PI / 4, yaw, 0);
+            dummy.updateMatrix();
+            latticeB.setMatrixAt(latticeBIndex++, dummy.matrix);
           }
         }
       }
     }
     posts.count = postIndex;
     cables.count = cableIndex;
-    latticeA.count = latticeIndex / 2;
-    latticeB.count = latticeIndex / 2;
+    latticeA.count = latticeAIndex;
+    latticeB.count = latticeBIndex;
     posts.instanceMatrix.needsUpdate = true;
     cables.instanceMatrix.needsUpdate = true;
     latticeA.instanceMatrix.needsUpdate = true;
