@@ -1018,8 +1018,6 @@ export default class AssetManager {
     // GLB teker pivotlarına çok kollu jant, havalandırmalı disk ve kaliper katmanları ekle.
     if (!Array.isArray(wheels) || wheels.length === 0) return;
     root.updateMatrixWorld(true);
-    const rootWorldQ = root.getWorldQuaternion(new THREE.Quaternion());
-    const inverseRootQ = rootWorldQ.clone().invert();
     const unit = 1 / Math.max(Math.abs(root.scale.x), 0.0001);
     const rotorMat = new THREE.MeshStandardMaterial({ color: 0x78838d, metalness: 0.92, roughness: 0.38 });
     const caliperMat = new THREE.MeshStandardMaterial({ color: 0xb52b25, metalness: 0.42, roughness: 0.4 });
@@ -1042,13 +1040,13 @@ export default class AssetManager {
     for (const wheel of wheels) {
       const pivot = wheel.mesh;
       if (!pivot || !pivot.isObject3D) continue;
-      const worldPosition = pivot.getWorldPosition(new THREE.Vector3());
-      const worldQuaternion = pivot.getWorldQuaternion(new THREE.Quaternion());
+      // Parent hardware to the animated pivot so spokes, discs and calipers
+      // rotate with the wheel instead of remaining fixed in the vehicle root.
       const detail = new THREE.Group();
       detail.name = "apex-glb-wheel-hardware";
-      detail.position.copy(root.worldToLocal(worldPosition.clone()));
-      detail.quaternion.copy(inverseRootQ.clone().multiply(worldQuaternion));
-      root.add(detail);
+      detail.position.set(0, 0, 0);
+      detail.quaternion.identity();
+      pivot.add(detail);
 
       for (const side of [-1, 1]) {
         const face = new THREE.Group();
