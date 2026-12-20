@@ -219,44 +219,89 @@ export default class Track {
     const total = perSide * 2;
     const offset = this.halfWidth + this.shoulder + 0.55;
 
+    // Beton bloklar, yarış pisti standardında dönüşümlü renkli paneller ve metal üst korkuluk.
     const wallGeo = new THREE.BoxGeometry(0.42, 1.05, segLen + 0.1);
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xe4e7ec, roughness: 0.72, metalness: 0.08 });
     const walls = new THREE.InstancedMesh(wallGeo, wallMat, total);
     walls.receiveShadow = true;
+    walls.castShadow = true;
 
     const stripGeo = new THREE.BoxGeometry(0.46, 0.26, segLen);
-    const stripMat = new THREE.MeshStandardMaterial({ color: 0xd0141c, roughness: 0.55, metalness: 0.1 });
+    const stripMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.58, metalness: 0.06 });
     const strips = new THREE.InstancedMesh(stripGeo, stripMat, total);
 
     const railGeo = new THREE.BoxGeometry(0.12, 0.12, segLen);
     const railMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.8, roughness: 0.3 });
     const rails = new THREE.InstancedMesh(railGeo, railMat, total);
 
+    // Korkuluk arkasındaki dikey bağlantı ayakları, iki uçta bir tekrarlanır.
+    const postGeo = new THREE.BoxGeometry(0.16, 1.18, 0.2);
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x68727e, metalness: 0.72, roughness: 0.38 });
+    const posts = new THREE.InstancedMesh(postGeo, postMat, total * 2);
+    posts.castShadow = true;
+
+    // Gece sürüşünde farları yakalayan küçük reflektörler.
+    const markerGeo = new THREE.BoxGeometry(0.07, 0.16, 0.34);
+    const markerMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, emissive: 0x252525, roughness: 0.42, metalness: 0.12,
+    });
+    const markers = new THREE.InstancedMesh(markerGeo, markerMat, total);
+
     const dummy = new THREE.Object3D();
     let idx = 0;
+    let postIdx = 0;
+    const red = new THREE.Color(0xc91d28);
+    const white = new THREE.Color(0xf0f2f4);
     for (let i = 0; i < perSide; i++) {
       const sample = this.sampleAt(i * segLen);
       const yaw = Math.atan2(sample.tan.x, sample.tan.z);
       for (const sign of [1, -1]) {
         const px = sample.pos.x + sample.right.x * offset * sign;
         const pz = sample.pos.z + sample.right.z * offset * sign;
-        dummy.position.set(px, 0.52, pz);
         dummy.rotation.set(0, yaw, 0);
+
+        dummy.position.set(px, 0.52, pz);
         dummy.updateMatrix();
         walls.setMatrixAt(idx, dummy.matrix);
+
         dummy.position.y = 1.16;
         dummy.updateMatrix();
         strips.setMatrixAt(idx, dummy.matrix);
+        strips.setColorAt(idx, i % 2 === 0 ? red : white);
+
         dummy.position.y = 1.34;
         dummy.updateMatrix();
         rails.setMatrixAt(idx, dummy.matrix);
+
+        dummy.position.set(px + sample.right.x * sign * 0.27, 0.59, pz + sample.right.z * sign * 0.27);
+        dummy.scale.set(1, 1, 1);
+        for (const longitudinal of [-2.65, 2.65]) {
+          dummy.position.set(
+            px + sample.right.x * sign * 0.27 + sample.tan.x * longitudinal,
+            0.59,
+            pz + sample.right.z * sign * 0.27 + sample.tan.z * longitudinal
+          );
+          dummy.updateMatrix();
+          posts.setMatrixAt(postIdx++, dummy.matrix);
+        }
+
+        dummy.position.set(
+          px + sample.right.x * sign * 0.245,
+          0.94,
+          pz + sample.right.z * sign * 0.245
+        );
+        dummy.updateMatrix();
+        markers.setMatrixAt(idx, dummy.matrix);
         idx++;
       }
     }
     walls.instanceMatrix.needsUpdate = true;
     strips.instanceMatrix.needsUpdate = true;
     rails.instanceMatrix.needsUpdate = true;
-    this.group.add(walls, strips, rails);
+    posts.count = postIdx;
+    posts.instanceMatrix.needsUpdate = true;
+    markers.instanceMatrix.needsUpdate = true;
+    this.group.add(walls, strips, rails, posts, markers);
     this.barriers = walls;
   }
 
