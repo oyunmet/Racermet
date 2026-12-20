@@ -330,25 +330,42 @@ export default class Track {
     const texts = ["APEX ANADOLU", "MET PRODUCTION", "BOĞAZ GT", "NITRO", "İSTANBUL", "TURBO"];
     const spacing = 46;
     const perSide = Math.floor(this.length / spacing);
+    const capacity = perSide * 2;
     const geo = new THREE.PlaneGeometry(7.4, 1.0);
     const mats = texts.map(
       (text) => new THREE.MeshBasicMaterial({ map: bannerTexture(text), transparent: true, toneMapped: false })
     );
+
+    // Her tabela ayrı Mesh olduğunda uzun pistte yüzlerce draw call oluşuyordu.
+    // Metin dokusu başına tek InstancedMesh kullanarak aynı görseli az draw call ile koru.
+    const boards = mats.map((mat) => new THREE.InstancedMesh(geo, mat, capacity));
+    const counts = new Array(mats.length).fill(0);
+    const dummy = new THREE.Object3D();
+    const offset = this.halfWidth + this.shoulder + 0.75;
+
     for (let i = 0; i < perSide; i++) {
       const dist = i * spacing + 12;
       const s = this.sampleAt(dist);
       const yaw = Math.atan2(s.tan.x, s.tan.z);
       for (const sign of [1, -1]) {
-        const mat = mats[(i + (sign > 0 ? 0 : 3)) % texts.length];
-        const board = new THREE.Mesh(geo, mat);
-        board.position.set(
-          s.pos.x + s.right.x * (this.halfWidth + this.shoulder + 0.75) * sign,
+        const materialIndex = (i + (sign > 0 ? 0 : 3)) % texts.length;
+        dummy.position.set(
+          s.pos.x + s.right.x * offset * sign,
           0.62,
-          s.pos.z + s.right.z * (this.halfWidth + this.shoulder + 0.75) * sign
+          s.pos.z + s.right.z * offset * sign
         );
-        board.rotation.y = yaw + (sign > 0 ? Math.PI / 2 : -Math.PI / 2);
-        this.group.add(board);
+        dummy.rotation.set(0, yaw + (sign > 0 ? Math.PI / 2 : -Math.PI / 2), 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        boards[materialIndex].setMatrixAt(counts[materialIndex]++, dummy.matrix);
       }
+    }
+
+    for (let i = 0; i < boards.length; i++) {
+      boards[i].count = counts[i];
+      boards[i].instanceMatrix.needsUpdate = true;
+      boards[i].frustumCulled = true;
+      this.group.add(boards[i]);
     }
   }
 
