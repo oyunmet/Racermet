@@ -662,7 +662,10 @@ export default class Environment {
     crowd.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
     group.add(crowd);
 
-    const offset = this.track.margin + 11;
+    // Tribünün 34 m genişliği yolun enine bakar; merkezi yalnızca 11 m
+    // dışarı almak iç kenarı bankete taşıyordu. Yarı genişlik + güvenlik payı ekle.
+    const standHalfWidth = 17;
+    const offset = this.track.margin + standHalfWidth + 4.5;
     group.position.set(s.pos.x + s.right.x * offset * side, 0, s.pos.z + s.right.z * offset * side);
     group.rotation.y = yaw + (side > 0 ? 0 : Math.PI);
     this.group.add(group);
