@@ -16,6 +16,7 @@ export default class CarPhysics {
     this.steer = 0;
     this.speed = 0;
     this.vSide = 0;
+    this.lateralAccel = 0;
     this.drifting = false;
     this.driftAmount = 0;
     this.driftAngle = 0;
@@ -95,6 +96,7 @@ export default class CarPhysics {
     // 2) Hız bileşenleri
     vF = this.vel.dot(this.forward);
     let vS = this.vel.dot(this.side);
+    const previousSideSpeed = this.vSide;
 
     const info = this.track.query(this.pos.x, this.pos.z, this.hint);
     this.hint = info.index;
@@ -193,6 +195,8 @@ export default class CarPhysics {
     // 7) Ölçümler
     this.speed = this.vel.dot(this.forward);
     this.vSide = this.vel.dot(this.side);
+    // Approximate lateral acceleration from the change in side velocity.
+    this.lateralAccel = clamp((this.vSide - previousSideSpeed) / Math.max(dt, 0.001), -24, 24);
     const sp = Math.max(0, this.speed);
     this.driftAngle = Math.atan2(this.vSide, Math.max(Math.abs(this.speed), 1));
     this.driftAmount = clamp(Math.abs(this.driftAngle) / 0.48, 0, 1);
