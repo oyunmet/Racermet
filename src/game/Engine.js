@@ -845,7 +845,7 @@ export default class RaceEngine {
     g.rotation.y = p.yaw;
     if (this.playerShadow) {
       this.playerShadow.position.set(p.pos.x, 0.018, p.pos.z);
-      this.playerShadow.rotation.z = -p.yaw;
+      this.playerShadow.rotation.y = p.yaw;
       this.playerShadow.material.opacity = p.speed > 2 ? 0.72 : 0.48;
     }
 
