@@ -474,7 +474,9 @@ export default class Environment {
         model.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(model);
         const size = box.getSize(new THREE.Vector3());
-        if (size.y > 0.1 && size.x > 0.1 && size.z > 0.1) models.push({ model, size });
+        if (size.y > 0.1 && size.x > 0.1 && size.z > 0.1) {
+          models.push({ model, size, minY: box.min.y });
+        }
       }
     }
     if (!this.group || !models.length) return;
@@ -707,7 +709,7 @@ export default class Environment {
     );
     panel.position.set(0, 6.9, 0);
     group.add(panel);
-    const offset = this.track.margin + 8;
+    const offset = this.track.margin + 11;
     group.position.set(s.pos.x + s.right.x * offset * side, 0, s.pos.z + s.right.z * offset * side);
     group.rotation.y = yaw + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
     this.group.add(group);
@@ -716,7 +718,7 @@ export default class Environment {
   _buildTent(dist) {
     const s = this.track.sampleAt(dist);
     const side = Math.floor(dist / 96) % 2 === 0 ? 1 : -1;
-    const offset = this.track.margin + 9;
+    const offset = this.track.margin + 13;
     const group = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.85 });
     const roof = new THREE.Mesh(new THREE.ConeGeometry(6, 2.8, 4), mat);
@@ -740,7 +742,7 @@ export default class Environment {
 
   _buildFlags(dist) {
     const s = this.track.sampleAt(dist);
-    const offset = this.track.margin + 3.4;
+    const offset = this.track.margin + 5.5;
     const mat = new THREE.MeshStandardMaterial({ color: 0xd0141c, side: THREE.DoubleSide, roughness: 0.8 });
     for (const sign of [1, -1]) {
       const pole = new THREE.Mesh(
@@ -792,7 +794,7 @@ export default class Environment {
     if (this._bridgePillarBuilt) return;
     this._bridgePillarBuilt = true;
     const s = this.track.sampleAt(dist);
-    const offset = this.track.margin + 18;
+    const offset = this.track.margin + 22;
     const mat = new THREE.MeshStandardMaterial({ color: 0xb0b7c1, roughness: 0.7, metalness: 0.35 });
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.4, 26, 10), mat);
     pillar.position.set(s.pos.x + s.right.x * offset, 13, s.pos.z + s.right.z * offset);
@@ -858,14 +860,18 @@ export default class Environment {
     const targetCount = lowPower ? 6 : 12;
     const models = [];
     for (const url of ENV_MODELS.props || []) {
-      const model = await this.assets.loadProp(url);
-      if (!this.group) return;
-      if (!model) continue;
-      model.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(model);
-      const size = box.getSize(new THREE.Vector3());
-      if (size.x > 0.1 && size.y > 0.1 && size.z > 0.1) {
-        models.push({ model, size, minY: box.min.y });
+      try {
+        const model = await this.assets.loadProp(url);
+        if (!this.group) return;
+        if (!model) continue;
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        if (size.x > 0.1 && size.y > 0.1 && size.z > 0.1) {
+          models.push({ model, size, minY: box.min.y });
+        }
+      } catch (error) {
+        console.warn("[APEX] Pist kenarı GLB yüklenemedi:", error?.message || error);
       }
     }
     if (!this.group || !models.length) return;
@@ -877,7 +883,7 @@ export default class Environment {
       const dist = (i + 0.5) * this.track.length / targetCount;
       const sample = this.track.sampleAt(dist);
       const side = i % 2 === 0 ? 1 : -1;
-      const lateral = this.track.margin + 17 + rand() * 7;
+      const lateral = this.track.margin + 22 + rand() * 9;
       const x = sample.pos.x + sample.right.x * lateral * side;
       const z = sample.pos.z + sample.right.z * lateral * side;
       const targetHeight = 4.5 + rand() * 3.5;
@@ -918,7 +924,7 @@ export default class Environment {
       colors[i * 3 + 2] = 0.2 + rand() * 0.8;
       this.walkers.push({
         dist: rand() * this.track.length,
-        lateral: (this.track.margin + 1.6 + rand() * 2.4) * (rand() > 0.5 ? 1 : -1),
+        lateral: (this.track.margin + 3.8 + rand() * 2.8) * (rand() > 0.5 ? 1 : -1),
         speed: (rand() > 0.5 ? 1 : -1) * (0.6 + rand() * 1.4),
         phase: rand() * Math.PI * 2,
         scale: 0.9 + rand() * 0.25,
@@ -967,14 +973,18 @@ export default class Environment {
     const targetCount = lowPower ? 34 : 76;
     const models = [];
     for (const url of ENV_MODELS.trees || []) {
-      const model = await this.assets.loadProp(url);
-      if (!this.group) return;
-      if (!model) continue;
-      model.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(model);
-      const size = box.getSize(new THREE.Vector3());
-      if (size.x > 0.1 && size.y > 0.1 && size.z > 0.1) {
-        models.push({ model, size, minY: box.min.y });
+      try {
+        const model = await this.assets.loadProp(url);
+        if (!this.group) return;
+        if (!model) continue;
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        if (size.x > 0.1 && size.y > 0.1 && size.z > 0.1) {
+          models.push({ model, size, minY: box.min.y });
+        }
+      } catch (error) {
+        console.warn("[APEX] Ağaç GLB yüklenemedi:", error?.message || error);
       }
     }
     if (!this.group) return;
@@ -989,7 +999,7 @@ export default class Environment {
     while (placed < targetCount && attempts < targetCount * 18) {
       attempts++;
       const entry = models[placed % models.length];
-      const spot = this._spot(this.track.margin + 5, 96);
+      const spot = this._spot(this.track.margin + 10, 112);
       const targetHeight = 8.5 + rand() * 7.5;
       const scale = targetHeight / entry.size.y;
       const radius = Math.max(entry.size.x, entry.size.z) * scale * 0.42;
