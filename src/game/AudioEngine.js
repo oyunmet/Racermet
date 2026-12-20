@@ -1,6 +1,6 @@
 export default class AudioEngine {
   constructor(settings = {}) {
-    this.settings = { volume: 0.7, musicVolume: 0.42, sfxVolume: 0.8, muted: false, ...settings };
+    this.settings = { volume: 0.7, musicVolume: 0.58, sfxVolume: 0.8, muted: false, ...settings };
     this.ctx = null;
     this.started = false;
     this.musicTimer = null;
