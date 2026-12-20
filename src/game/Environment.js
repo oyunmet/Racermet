@@ -835,9 +835,20 @@ export default class Environment {
     group.add(deck);
 
     // Twin longitudinal girders and cross members make the bridge read as a structure.
-    const girder = new THREE.Mesh(new THREE.BoxGeometry(span, 0.42, 0.34), rail);
-    girder.position.y = 8.02;
-    group.add(girder);
+    const girders = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(span, 0.42, 0.34),
+      rail,
+      2
+    );
+    for (let i = 0; i < 2; i++) {
+      dummy.position.set(0, 8.02, i === 0 ? -1.42 : 1.42);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      girders.setMatrixAt(i, dummy.matrix);
+    }
+    girders.instanceMatrix.needsUpdate = true;
+    group.add(girders);
     const crossCount = Math.max(4, Math.floor(span / 5));
     const crossGeo = new THREE.BoxGeometry(0.22, 0.28, 3.45);
     const crossMembers = new THREE.InstancedMesh(crossGeo, rail, crossCount);
