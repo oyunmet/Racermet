@@ -31,6 +31,7 @@ export default class CarPhysics {
     this.trackDist = 0;
     this.throttle = 0;
     this.braking = false;
+    this.brakeInput = 0;
     this.wrongWay = false;
     this.rain = false;
   }
@@ -57,6 +58,7 @@ export default class CarPhysics {
     this.trackDist = 0;
     this.throttle = 0;
     this.braking = false;
+    this.brakeInput = 0;
     this.wrongWay = false;
     this.forward.set(Math.sin(yaw), 0, Math.cos(yaw));
     this.side.set(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -96,6 +98,7 @@ export default class CarPhysics {
     const throttle = clamp(input.throttle, 0, 1);
     const brake = clamp(input.brake, 0, 1);
     this.throttle = throttle;
+    this.brakeInput = brake;
     this.braking = brake > 0.1 && vF > 0.6;
 
     const maxSpeed =
