@@ -23,6 +23,7 @@ export default class Track {
     this._buildRoad();
     this._buildMarkings();
     this._buildBarriers();
+    this._buildSafetyFence();
     this._buildSponsors();
     this._buildGate();
     this._buildMinimap();
@@ -355,6 +356,67 @@ export default class Track {
     markers.instanceMatrix.needsUpdate = true;
     this.group.add(walls, strips, rails, posts, markers);
     this.barriers = walls;
+  }
+
+  _buildSafetyFence() {
+    // Catch fencing behind the concrete wall: instanced posts and three continuous cable tiers.
+    const spacing = 12;
+    const segments = Math.ceil(this.length / spacing);
+    const sides = 2;
+    const postGeo = new THREE.BoxGeometry(0.09, 4.6, 0.09);
+    const postMat = new THREE.MeshStandardMaterial({
+      color: 0x59636d, metalness: 0.82, roughness: 0.34,
+    });
+    const cableGeo = new THREE.BoxGeometry(0.035, 0.035, spacing + 0.18);
+    const cableMat = new THREE.MeshStandardMaterial({
+      color: 0x9ba6b0, metalness: 0.9, roughness: 0.28,
+    });
+    const posts = new THREE.InstancedMesh(postGeo, postMat, (segments + 1) * sides);
+    const cables = new THREE.InstancedMesh(cableGeo, cableMat, segments * sides * 3);
+    const dummy = new THREE.Object3D();
+    const offset = this.halfWidth + this.shoulder + 1.12;
+    let postIndex = 0;
+    let cableIndex = 0;
+
+    for (let i = 0; i <= segments; i++) {
+      const dist = Math.min(i * spacing, this.length - 0.01);
+      const sample = this.sampleAt(dist);
+      const yaw = Math.atan2(sample.tan.x, sample.tan.z);
+      for (const sign of [1, -1]) {
+        const x = sample.pos.x + sample.right.x * offset * sign;
+        const z = sample.pos.z + sample.right.z * offset * sign;
+        dummy.position.set(x, 3.45, z);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        posts.setMatrixAt(postIndex++, dummy.matrix);
+      }
+    }
+
+    for (let i = 0; i < segments; i++) {
+      const dist = i * spacing + spacing * 0.5;
+      const sample = this.sampleAt(dist);
+      const yaw = Math.atan2(sample.tan.x, sample.tan.z);
+      for (const sign of [1, -1]) {
+        const x = sample.pos.x + sample.right.x * offset * sign;
+        const z = sample.pos.z + sample.right.z * offset * sign;
+        for (const y of [1.65, 2.9, 4.15]) {
+          dummy.position.set(x, y, z);
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          cables.setMatrixAt(cableIndex++, dummy.matrix);
+        }
+      }
+    }
+    posts.count = postIndex;
+    cables.count = cableIndex;
+    posts.instanceMatrix.needsUpdate = true;
+    cables.instanceMatrix.needsUpdate = true;
+    posts.castShadow = this.qualityTier !== "low";
+    cables.castShadow = false;
+    this.group.add(posts, cables);
+    this.safetyFence = { posts, cables };
   }
 
   _buildSponsors() {
