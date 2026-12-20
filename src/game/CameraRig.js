@@ -96,7 +96,7 @@ export default class CameraRig {
       this._lookTarget.z -= Math.sin(car.yaw) * lateralDrift * 0.28;
       // Anticipate the corner from steering input so the camera reveals more
       // of the exit instead of waiting for the chassis to yaw into the turn.
-      const steeringLook = clamp(car.steer || 0, -1, 1) * clamp(Math.abs(speed) / 45, 0, 1) * 0.9;
+      const steeringLook = -clamp(car.steer || 0, -1, 1) * clamp(Math.abs(speed) / 45, 0, 1) * 0.9;
       this._lookTarget.x += Math.cos(car.yaw) * steeringLook;
       this._lookTarget.z -= Math.sin(car.yaw) * steeringLook;
       this._lookTarget.y = p.lookH;
