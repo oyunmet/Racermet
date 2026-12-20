@@ -899,6 +899,13 @@ export default class RaceEngine {
       lights.tailLenses?.forEach((lens) => {
         lens.material.emissiveIntensity = braking ? 2.1 : 0.65;
       });
+      // Physical LED bars brighten with the brake lamps instead of relying only on glow sprites.
+      lights.tailLeds?.forEach((led) => {
+        led.material.color.setHex(braking ? 0xff8178 : 0xff251c);
+      });
+      if (lights.centerBrake) {
+        lights.centerBrake.material.color.setHex(braking ? 0xff8178 : 0xff251c);
+      }
     }
     this.nitroFx?.setActive(p.nitroActive, clamp(p.speed / 60, 0.2, 1), dt);
   }
