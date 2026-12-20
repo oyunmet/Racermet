@@ -398,7 +398,7 @@ export default class Track {
         reflectors.setMatrixAt(idx, dummy.matrix);
 
         // Two fasteners at the top and bottom of each exposed wall panel.
-        let fastenerIndex = idx * 2;
+        let fastenerIndex = idx * 4;
         for (const longitudinal of [-2.25, 2.25]) {
           for (const height of [0.28, 0.76]) {
             dummy.position.set(
