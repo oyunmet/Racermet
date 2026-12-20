@@ -330,6 +330,21 @@ export default class Track {
     });
     const reflectors = new THREE.InstancedMesh(reflectorGeo, reflectorMat, total);
 
+    // Recessed-looking panel fasteners add scale cues to the concrete barrier.
+    // Both batches are instanced across the full circuit to keep draw calls flat.
+    const washerGeo = new THREE.CylinderGeometry(0.072, 0.072, 0.026, 10);
+    washerGeo.rotateZ(Math.PI / 2);
+    const washerMat = new THREE.MeshStandardMaterial({
+      color: 0x59636d, metalness: 0.78, roughness: 0.42,
+    });
+    const washers = new THREE.InstancedMesh(washerGeo, washerMat, total * 4);
+    const boltGeo = new THREE.CylinderGeometry(0.043, 0.043, 0.034, 6);
+    boltGeo.rotateZ(Math.PI / 2);
+    const boltMat = new THREE.MeshStandardMaterial({
+      color: 0xc1c8cf, metalness: 0.88, roughness: 0.3,
+    });
+    const bolts = new THREE.InstancedMesh(boltGeo, boltMat, total * 4);
+
     const dummy = new THREE.Object3D();
     let idx = 0;
     let postIdx = 0;
@@ -381,6 +396,27 @@ export default class Track {
         dummy.position.z += sample.right.z * sign * 0.045;
         dummy.updateMatrix();
         reflectors.setMatrixAt(idx, dummy.matrix);
+
+        // Two fasteners at the top and bottom of each exposed wall panel.
+        let fastenerIndex = idx * 2;
+        for (const longitudinal of [-2.25, 2.25]) {
+          for (const height of [0.28, 0.76]) {
+            dummy.position.set(
+              px + sample.right.x * sign * 0.218 + sample.tan.x * longitudinal,
+              height,
+              pz + sample.right.z * sign * 0.218 + sample.tan.z * longitudinal
+            );
+            dummy.rotation.set(0, yaw, 0);
+            dummy.updateMatrix();
+            washers.setMatrixAt(fastenerIndex, dummy.matrix);
+
+            dummy.position.x += sample.right.x * sign * 0.018;
+            dummy.position.z += sample.right.z * sign * 0.018;
+            dummy.updateMatrix();
+            bolts.setMatrixAt(fastenerIndex, dummy.matrix);
+            fastenerIndex++;
+          }
+        }
         idx++;
       }
     }
@@ -391,7 +427,9 @@ export default class Track {
     posts.instanceMatrix.needsUpdate = true;
     markers.instanceMatrix.needsUpdate = true;
     reflectors.instanceMatrix.needsUpdate = true;
-    this.group.add(walls, strips, rails, posts, markers, reflectors);
+    washers.instanceMatrix.needsUpdate = true;
+    bolts.instanceMatrix.needsUpdate = true;
+    this.group.add(walls, strips, rails, posts, markers, reflectors, washers, bolts);
     this.barriers = walls;
   }
 
