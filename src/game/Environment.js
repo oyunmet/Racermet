@@ -408,6 +408,12 @@ export default class Environment {
     const balconyFloorGeo = new THREE.BoxGeometry(1, 1, 1);
     const balconyRailGeo = new THREE.BoxGeometry(1, 1, 1);
     const balconySideGeo = new THREE.BoxGeometry(1, 1, 1);
+    const rooftopUnitGeo = new THREE.BoxGeometry(1, 1, 1);
+    const rooftopVentGeo = new THREE.BoxGeometry(1, 1, 1);
+    const rooftopMat = new THREE.MeshStandardMaterial({
+      color: 0x59636d, metalness: 0.62, roughness: 0.58,
+    });
+    this.houseMats.push(rooftopMat);
     const dummy = new THREE.Object3D();
     const batches = new Map();
     const spacing = this.track.length / count;
@@ -440,6 +446,28 @@ export default class Environment {
 
       // Balconies face the circuit, not along the street tangent.
       // Their local depth axis is rotated onto the inward track normal.
+      // Rooftop HVAC condensers and exhaust stacks add believable apartment services.
+      const rooftopUnits = [];
+      const rooftopVents = [];
+      for (const unitSide of [-1, 1]) {
+        const localX = unitSide * w * 0.22;
+        const localZ = d * 0.12;
+        const unitX = x + Math.cos(yaw) * localX + Math.sin(yaw) * localZ;
+        const unitZ = z - Math.sin(yaw) * localX + Math.cos(yaw) * localZ;
+        dummy.position.set(unitX, h + 0.62, unitZ);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.set(1.25, 0.72, 0.92);
+        dummy.updateMatrix();
+        rooftopUnits.push(dummy.matrix.clone());
+
+        const ventX = x - Math.sin(yaw) * unitSide * (w * 0.31);
+        const ventZ = z + Math.cos(yaw) * unitSide * (w * 0.31);
+        dummy.position.set(ventX, h + 0.66, ventZ);
+        dummy.scale.set(0.3, 0.8, 0.3);
+        dummy.updateMatrix();
+        rooftopVents.push(dummy.matrix.clone());
+      }
+
       const balconyFloors = [];
       const balconyFronts = [];
       const balconySides = [];
@@ -479,11 +507,13 @@ export default class Environment {
       const cellIndex = Math.floor(normalized / this.cityCellSize);
       let batch = batches.get(cellIndex);
       if (!batch) {
-        batch = { bodies: [], roofs: [], balconyFloors: [], balconyFronts: [], balconySides: [] };
+        batch = { bodies: [], roofs: [], rooftopUnits: [], rooftopVents: [], balconyFloors: [], balconyFronts: [], balconySides: [] };
         batches.set(cellIndex, batch);
       }
       batch.bodies.push(bodyMatrix);
       batch.roofs.push(roofMatrix);
+      batch.rooftopUnits.push(...rooftopUnits);
+      batch.rooftopVents.push(...rooftopVents);
       batch.balconyFloors.push(...balconyFloors);
       batch.balconyFronts.push(...balconyFronts);
       batch.balconySides.push(...balconySides);
@@ -493,6 +523,8 @@ export default class Environment {
       const cell = this._getCityCell(cellIndex * this.cityCellSize + 0.01);
       const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, batch.bodies.length);
       const roofs = new THREE.InstancedMesh(roofGeo, roofMat, batch.roofs.length);
+      const rooftopUnitsMesh = new THREE.InstancedMesh(rooftopUnitGeo, rooftopMat, batch.rooftopUnits.length);
+      const rooftopVentsMesh = new THREE.InstancedMesh(rooftopVentGeo, rooftopMat, batch.rooftopVents.length);
       const floors = new THREE.InstancedMesh(balconyFloorGeo, balconyMat, batch.balconyFloors.length);
       const fronts = new THREE.InstancedMesh(balconyRailGeo, balconyMat, batch.balconyFronts.length);
       const sides = new THREE.InstancedMesh(balconySideGeo, balconyMat, batch.balconySides.length);
@@ -500,16 +532,20 @@ export default class Environment {
       bodies.castShadow = cast;
       bodies.receiveShadow = cast;
       roofs.castShadow = cast;
+      rooftopUnitsMesh.castShadow = cast;
+      rooftopVentsMesh.castShadow = cast;
       floors.castShadow = cast;
       fronts.castShadow = cast;
       sides.castShadow = cast;
       batch.bodies.forEach((matrix, index) => bodies.setMatrixAt(index, matrix));
       batch.roofs.forEach((matrix, index) => roofs.setMatrixAt(index, matrix));
+      batch.rooftopUnits.forEach((matrix, index) => rooftopUnitsMesh.setMatrixAt(index, matrix));
+      batch.rooftopVents.forEach((matrix, index) => rooftopVentsMesh.setMatrixAt(index, matrix));
       batch.balconyFloors.forEach((matrix, index) => floors.setMatrixAt(index, matrix));
       batch.balconyFronts.forEach((matrix, index) => fronts.setMatrixAt(index, matrix));
       batch.balconySides.forEach((matrix, index) => sides.setMatrixAt(index, matrix));
-      for (const mesh of [bodies, roofs, floors, fronts, sides]) mesh.instanceMatrix.needsUpdate = true;
-      cell.add(bodies, roofs, floors, fronts, sides);
+      for (const mesh of [bodies, roofs, rooftopUnitsMesh, rooftopVentsMesh, floors, fronts, sides]) mesh.instanceMatrix.needsUpdate = true;
+      cell.add(bodies, roofs, rooftopUnitsMesh, rooftopVentsMesh, floors, fronts, sides);
     }
   }
 
