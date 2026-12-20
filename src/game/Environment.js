@@ -1496,12 +1496,26 @@ export default class Environment {
   }
 
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    const geometries = new Set();
+    const materials = new Set();
+    const textures = new Set();
     this.group.traverse((obj) => {
-      if (obj.geometry) obj.geometry.dispose();
+      if (obj.geometry && !geometries.has(obj.geometry)) {
+        geometries.add(obj.geometry);
+        obj.geometry.dispose();
+      }
       const mats = obj.material ? (Array.isArray(obj.material) ? obj.material : [obj.material]) : [];
       mats.forEach((m) => {
+        if (!m || materials.has(m)) return;
+        materials.add(m);
         Object.keys(m).forEach((k) => {
-          if (m[k] && m[k].isTexture) m[k].dispose();
+          const value = m[k];
+          if (value?.isTexture && !textures.has(value)) {
+            textures.add(value);
+            value.dispose();
+          }
         });
         m.dispose();
       });
