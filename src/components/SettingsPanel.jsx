@@ -105,11 +105,11 @@ export default function SettingsPanel({ settings, onChange, musicInfo, onNextTra
         </label>
         <label className="block space-y-1.5">
           <span className="flex justify-between text-[11px] text-muted-foreground">
-            <span>Müzik</span><span>{Math.round((settings.musicVolume ?? 0.42) * 100)}%</span>
+            <span>Müzik</span><span>{Math.round((settings.musicVolume ?? 0.58) * 100)}%</span>
           </span>
           <input
             type="range" min="0" max="100"
-            value={Math.round((settings.musicVolume ?? 0.42) * 100)}
+            value={Math.round((settings.musicVolume ?? 0.58) * 100)}
             onChange={(event) => onChange({ musicVolume: Number(event.target.value) / 100, muted: false })}
             aria-label="Müzik seviyesi"
             className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-accent"
