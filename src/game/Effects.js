@@ -23,9 +23,15 @@ class ParticlePool {
       positions[i * 3 + 1] = -9999;
     }
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
-    geo.setAttribute("aAlpha", new THREE.BufferAttribute(alphas, 1));
+    const positionAttribute = new THREE.BufferAttribute(positions, 3);
+    const sizeAttribute = new THREE.BufferAttribute(sizes, 1);
+    const alphaAttribute = new THREE.BufferAttribute(alphas, 1);
+    positionAttribute.setUsage(THREE.DynamicDrawUsage);
+    sizeAttribute.setUsage(THREE.DynamicDrawUsage);
+    alphaAttribute.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute("position", positionAttribute);
+    geo.setAttribute("aSize", sizeAttribute);
+    geo.setAttribute("aAlpha", alphaAttribute);
 
     const mat = new THREE.ShaderMaterial({
       uniforms: {
