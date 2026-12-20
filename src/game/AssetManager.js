@@ -147,7 +147,7 @@ export default class AssetManager {
     lodProxy.visible = false;
     group.add(lodProxy);
     const lights = this.addCarLights(group);
-    const aeroDetails = this.addCarAeroDetails(group);
+    const aeroDetails = this.addCarAeroDetails(group, root);
     group.userData.aeroDetails = aeroDetails;
     group.userData.lod = { high: root, low: lodProxy, switchDistance: 155 };
     group.userData.wheels = wheels;
@@ -1080,7 +1080,7 @@ export default class AssetManager {
     }
   }
 
-  addCarAeroDetails(group) {
+  addCarAeroDetails(group, referenceRoot = null) {
     // Shared low-poly aero kit adds readable racing-car details to every loaded GLB.
     const carbon = new THREE.MeshStandardMaterial({
       color: 0x111820, metalness: 0.62, roughness: 0.38,
@@ -1206,6 +1206,24 @@ export default class AssetManager {
       );
       rearVent.position.set(side * 0.48, 0.42, -2.105);
       details.add(rearVent);
+    }
+    // GLB modellerinin ölçüleri aynı değil. Sabit ölçülü aero parçalarını
+    // gerçek model sınırlarına uydur; böylece kanat/etek/aynalarda havada kalma
+    // ve gövde dışına taşma riski azalır.
+    if (referenceRoot?.isObject3D) {
+      referenceRoot.updateWorldMatrix(true, true);
+      const bounds = new THREE.Box3().setFromObject(referenceRoot);
+      const size = bounds.getSize(new THREE.Vector3());
+      const center = bounds.getCenter(new THREE.Vector3());
+      if (Number.isFinite(size.x + size.y + size.z) && size.x > 0 && size.y > 0 && size.z > 0) {
+        const fit = (value) => THREE.MathUtils.clamp(value, 0.55, 1.45);
+        details.scale.set(
+          fit(size.x / 2.2),
+          fit(size.y / 1.1),
+          fit(size.z / 4.4)
+        );
+        details.position.set(center.x, bounds.min.y, center.z);
+      }
     }
     details.traverse((object) => {
       if (object.isMesh) {
