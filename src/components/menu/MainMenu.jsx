@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Coins, Cog, Diamond, Flag, Play, ShoppingBag, Wrench, Gauge, Trophy } from "lucide-react";
+import { ChevronRight, Coins, Cog, Diamond, Flag, Play, ShoppingBag, Wrench, Gauge, Trophy, ArrowUpRight } from "lucide-react";
 import MenuStats from "@/components/menu/MenuStats";
 import MenuCarShowcase from "@/components/menu/MenuCarShowcase";
 import ModePicker from "@/components/menu/ModePicker";
@@ -50,18 +50,29 @@ export default function MainMenu() {
             <button type="button" onClick={() => setShowSettings(v => !v)} aria-label="Ayarlar" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/40 hover:border-red-400"><Cog className="h-4 w-4"/></button>
           </div>
         </header>
-        <main className="grid flex-1 items-center gap-7 py-7 lg:grid-cols-[1.2fr_.8fr] lg:gap-12">
+        <main className="grid flex-1 items-center gap-7 py-7 lg:grid-cols-[1.05fr_.95fr] lg:gap-12">
           <section className="animate-rise">
             <div className="mb-4 flex items-center gap-3"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500 shadow-[0_0_14px_#ef4444]"/><p className="text-[10px] font-bold uppercase tracking-[.42em] text-red-400">Season 01 · Bosphorus Grand Prix</p></div>
-            <h1 className="font-display text-[19vw] font-black leading-[.76] tracking-[-.055em] sm:text-[8rem] xl:text-[10rem]">APEX<span className="block text-red-500">ANADOLU</span></h1>
+            <h1 className="font-display text-[15vw] font-black leading-[.78] tracking-[-.055em] sm:text-[6.8rem] xl:text-[8rem]">APEX<span className="block text-red-500">ANADOLU</span></h1>
             <div className="mt-6 flex items-center gap-3"><span className="h-[2px] w-16 bg-red-500"/><p className="text-[10px] font-bold uppercase tracking-[.28em] text-white/55">Drive beyond limits</p></div>
             <p className="mt-5 max-w-lg text-sm leading-relaxed text-white/65">Boğaz'ın kıyısında hız, rekabet ve saf yarış heyecanı. Garajını hazırla, pistte iz bırak ve şampiyonluğa uzan.</p>
             <div className="mt-7 max-w-2xl rounded-2xl border border-white/10 bg-black/35 p-4 backdrop-blur-xl"><ModePicker mode={save.settings.mode} onMode={next => patchSettings({mode:next})} difficulty={save.settings.difficulty} onDifficulty={difficulty => patchSettings({difficulty})}/><p className="mt-3 text-[11px] text-white/50"><span className="font-bold text-white">{mode.name}:</span> {mode.detail}</p></div>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button type="button" onClick={() => navigate({to:"/race"})} className="apex-btn group relative overflow-hidden rounded-lg bg-red-600 px-7 py-4 text-sm text-white shadow-[0_12px_45px_-12px_rgba(239,68,68,.7)] hover:bg-red-500"><span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full"/><Play className="h-4 w-4 fill-current"/>Start Race</button>
-              <Link to="/garage" className="apex-btn rounded-lg border border-white/20 bg-white/5 px-5 py-4 text-sm text-white hover:border-red-400"><Wrench className="h-4 w-4"/>Garage</Link>
-              <Link to="/shop" className="apex-btn rounded-lg border border-white/15 bg-white/5 px-5 py-4 text-sm text-white hover:border-red-400"><ShoppingBag className="h-4 w-4"/>Shop</Link>
-              <Link to="/race" search={{quick:true}} className="apex-btn px-2 py-3 text-xs text-white/55 hover:text-white"><Flag className="h-3.5 w-3.5"/>Quick lap<ChevronRight className="h-3.5 w-3.5"/></Link>
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => navigate({to:"/race"})} className="group relative col-span-2 flex min-h-[112px] items-end justify-between overflow-hidden rounded-2xl border border-red-400/60 bg-gradient-to-r from-red-800 via-red-600 to-orange-500 p-4 text-left shadow-[0_18px_55px_-24px_rgba(239,68,68,.8)] transition-transform hover:-translate-y-1 sm:min-h-[126px] sm:p-5">
+                <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,transparent_20%,rgba(255,255,255,.16)_48%,transparent_65%)] opacity-70 transition-transform duration-700 group-hover:translate-x-8"/>
+                <span className="relative"><span className="mb-2 flex items-center gap-2 text-[9px] font-bold uppercase tracking-[.3em] text-white/70"><span className="h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_12px_white]"/> Yarışa hazır</span><span className="block font-display text-4xl font-black uppercase leading-none sm:text-5xl">PİSTE ÇIK</span><span className="mt-1 block text-[10px] font-semibold uppercase tracking-[.2em] text-white/75">Motorları çalıştır · Şampiyonluğa sür</span></span>
+                <span className="relative flex h-12 w-12 items-center justify-center rounded-full border border-white/40 bg-black/15 transition-transform group-hover:scale-110"><Play className="h-5 w-5 fill-current"/></span>
+              </button>
+              <Link to="/garage" className="group relative flex min-h-[104px] flex-col justify-between overflow-hidden rounded-2xl border border-white/20 bg-[#172333]/90 p-3 shadow-xl transition-all hover:-translate-y-1 hover:border-red-400 sm:p-4">
+                <span className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-30 transition-transform duration-700 group-hover:scale-110" style={{backgroundImage:`url(${HERO})`}}/>
+                <span className="relative flex items-center justify-between"><Wrench className="h-5 w-5 text-red-300"/><ArrowUpRight className="h-4 w-4 text-white/50"/></span>
+                <span className="relative"><span className="block font-display text-2xl font-black uppercase">GARAJ</span><span className="text-[9px] font-semibold uppercase tracking-[.16em] text-white/55">Aracını geliştir & tamir et</span></span>
+              </Link>
+              <Link to="/shop" className="group relative flex min-h-[104px] flex-col justify-between overflow-hidden rounded-2xl border border-amber-200/25 bg-gradient-to-br from-[#34302a] to-[#12161d] p-3 shadow-xl transition-all hover:-translate-y-1 hover:border-amber-300 sm:p-4">
+                <span className="pointer-events-none absolute -right-5 -top-7 h-28 w-28 rounded-full border-[14px] border-amber-300/10 transition-transform duration-700 group-hover:scale-125"/>
+                <span className="relative flex items-center justify-between"><ShoppingBag className="h-5 w-5 text-amber-300"/><ArrowUpRight className="h-4 w-4 text-white/50"/></span>
+                <span className="relative"><span className="block font-display text-2xl font-black uppercase">SHOWROOM</span><span className="text-[9px] font-semibold uppercase tracking-[.16em] text-white/55">Yeni araçları keşfet</span></span>
+              </Link>
             </div>
             <p className="mt-5 text-[9px] font-semibold uppercase tracking-[.2em] text-white/35">WASD / ARROWS · SPACE HANDBRAKE · SHIFT NITRO · C CAMERA · ESC PAUSE</p>
           </section>

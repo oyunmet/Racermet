@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Coins, Diamond, Gauge, Play, ShoppingBag, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, Coins, Diamond, Gauge, Play, ShoppingBag, Sparkles, Zap, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import GarageViewer from "@/game/GarageViewer";
 import { CARS, MAX_UPGRADE_LEVEL, UPGRADES, UPGRADE_COST, carStats } from "@/game/config";
@@ -53,6 +53,15 @@ export default function GarageScreen() {
   const stats = carStats(save.upgrades, save.carId);
   const paint = PAINTS[save.paint] || PAINTS[0];
   const car = CARS.find((c) => c.id === save.carId) || CARS[0];
+  const condition = Math.max(0, Math.min(100, Number(save.vehicleCondition ?? 100)));
+  const repairCost = Math.ceil((100 - condition) * 120);
+  const repairVehicle = () => {
+    if (condition >= 100) { toast("Aracın zaten kusursuz durumda."); return; }
+    if ((save.money || 0) < repairCost) { toast.error(`Tamir için ${formatGold(repairCost - save.money)} daha gerekli.`); return; }
+    const next = writeSave({ money: save.money - repairCost, vehicleCondition: 100 });
+    setSave(next);
+    toast.success("Araç tamamen tamir edildi. Pistte görüşürüz!");
+  };
 
   const selectPaint = (index) => {
     const next = writeSave({ paint: index });
@@ -165,6 +174,15 @@ export default function GarageScreen() {
                   );
                 })}
               </div>
+            </div>
+
+            <div className="menu-card rounded-2xl border border-menu-border p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div><p className="apex-eyebrow text-menu-muted">Araç kondisyonu</p><p className="mt-1 font-display text-2xl font-black uppercase">{condition}% <span className="text-xs font-semibold tracking-widest text-menu-muted">GÖVDE SAĞLIĞI</span></p></div>
+                <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${condition < 45 ? "bg-red-500/15 text-red-500" : "bg-emerald-500/10 text-emerald-600"}`}><Wrench className="h-5 w-5"/></div>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-menu-border"><div className={`h-full rounded-full transition-all ${condition < 45 ? "bg-red-500" : condition < 75 ? "bg-amber-500" : "bg-emerald-500"}`} style={{width:`${condition}%`}}/></div>
+              <div className="mt-3 flex items-center justify-between gap-3"><p className="text-[10px] leading-relaxed text-menu-muted">{condition === 100 ? "Araç yarışa hazır." : "Çarpışmalar aracına hasar verir. Yarış öncesi serviste tamir et."}</p><button type="button" onClick={repairVehicle} disabled={condition >= 100} className={`apex-btn shrink-0 rounded-lg px-3 py-2.5 text-[11px] ${condition >= 100 ? "cursor-default border border-menu-border text-menu-muted" : "bg-menu-ink text-gold-soft hover:bg-menu-ink/90"}`}>{condition >= 100 ? "SAĞLAM" : `TAMİR · ${formatGold(repairCost)}`}</button></div>
             </div>
 
             <div className="menu-card rounded-2xl p-4">

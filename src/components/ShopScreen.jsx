@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, Coins, Diamond, Gauge, ShoppingBag, Sparkles, Wrench, Zap } from "lucide-react";
+import { ArrowLeft, Check, Coins, Diamond, Gauge, ShoppingBag, Sparkles, Wrench, Zap, ArrowUpRight } from "lucide-react";
 import { toast } from "sonner";
 import { ACCESSORIES, CARS, MAX_UPGRADE_LEVEL, UPGRADES, UPGRADE_COST } from "@/game/config";
-import { formatGold, loadSave, writeSave } from "@/lib/gameStore";
+import GarageViewer from "@/game/GarageViewer";
+import { PAINTS, formatGold, loadSave, writeSave } from "@/lib/gameStore";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -24,18 +25,30 @@ function Price({ price, currency, afford }) {
 export default function ShopScreen() {
   const [save, setSave] = useState(null);
   const [tab, setTab] = useState("cars");
+  const [previewCarId, setPreviewCarId] = useState("sedan-sports");
+  const previewRef = useRef(null);
 
   useEffect(() => {
-    setSave(loadSave());
+    const initial = loadSave();
+    setSave(initial);
+    setPreviewCarId(initial.carId);
     const onSave = (event) => setSave(event.detail);
     window.addEventListener("apex-save", onSave);
     return () => window.removeEventListener("apex-save", onSave);
   }, []);
 
+  useEffect(() => {
+    if (!save || tab !== "cars" || !previewRef.current) return undefined;
+    const viewer = new GarageViewer(previewRef.current, PAINTS[save.paint]?.hex ?? 0xc8102e, previewCarId);
+    viewer.init().catch((error) => console.warn("[APEX] Showroom aracı yüklenemedi:", error));
+    return () => viewer.dispose();
+  }, [save?.paint, previewCarId, tab, !!save]);
+
   if (!save) return <div className="min-h-[100dvh] bg-menu-bg" />;
 
   const buyCar = (car) => {
     if (save.ownedCars.includes(car.id)) {
+      setPreviewCarId(car.id);
       setSave(writeSave({ carId: car.id }));
       toast.success(`${car.name} seçildi`);
       return;
@@ -44,6 +57,7 @@ export default function ShopScreen() {
       toast.error(`Yetersiz para — ${formatGold(car.price - save.money)} daha gerekli.`);
       return;
     }
+    setPreviewCarId(car.id);
     setSave(writeSave({ money: save.money - car.price, ownedCars: [...save.ownedCars, car.id], carId: car.id }));
     toast.success(`${car.name} satın alındı`);
   };
@@ -111,6 +125,22 @@ export default function ShopScreen() {
           </div>
         </header>
 
+        {tab === "cars" && (
+          <section className="relative mt-5 overflow-hidden rounded-3xl border border-white/10 bg-[#080d15] text-white shadow-[0_28px_80px_-35px_rgba(0,0,0,.9)]">
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_72%_35%,rgba(220,38,38,.22),transparent_42%),linear-gradient(115deg,#101a29,#080d15_62%,#1a1013)]"/>
+            <div className="relative grid min-h-[250px] items-center gap-2 md:grid-cols-[.8fr_1.2fr]">
+              <div className="relative z-10 p-5 sm:p-7">
+                <p className="text-[9px] font-bold uppercase tracking-[.34em] text-red-300">APEX MOTORSPORT · OFFICIAL DEALERSHIP</p>
+                <p className="mt-3 font-display text-4xl font-black uppercase leading-[.88] sm:text-5xl">{CARS.find((car) => car.id === previewCarId)?.name || "SHOWROOM"}</p>
+                <p className="mt-2 max-w-xs text-[11px] leading-relaxed text-white/55">Aracı döndür, detaylarını incele ve koleksiyonuna ekle.</p>
+                <div className="mt-5 flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-red-500 shadow-[0_0_12px_#ef4444]"/><span className="text-[9px] font-bold uppercase tracking-[.22em] text-white/65">Canlı 3D araç inceleme</span></div>
+              </div>
+              <div className="relative h-[230px] min-w-0 sm:h-[300px]"><div ref={previewRef} className="absolute inset-0"/><div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#080d15] to-transparent"/></div>
+            </div>
+            <div className="absolute right-3 top-3 rounded-full border border-white/15 bg-black/35 px-3 py-1 text-[8px] font-bold uppercase tracking-[.22em] text-white/55">3D showroom</div>
+          </section>
+        )}
+
         <div className="mt-5 flex gap-1 rounded-xl border border-menu-border bg-menu-surface p-1">
           {TABS.map((item) => {
             const Icon = item.icon;
@@ -141,11 +171,13 @@ export default function ShopScreen() {
               return (
                 <article
                   key={car.id}
+                  onMouseEnter={() => setPreviewCarId(car.id)}
                   className={cn(
                     "menu-card relative overflow-hidden rounded-2xl p-4",
                     selected && "border-gold ring-1 ring-gold/40"
                   )}
                 >
+                  <button type="button" onClick={() => setPreviewCarId(car.id)} className="mb-3 flex h-20 w-full items-center justify-between overflow-hidden rounded-xl border border-menu-border/70 bg-[radial-gradient(ellipse_at_70%_30%,rgba(220,38,38,.18),transparent_55%),linear-gradient(120deg,#18202b,#090d13)] px-3 text-left text-white transition-colors hover:border-red-400/60" aria-label={car.name + " aracını incele"}><span className="font-display text-[10px] font-bold uppercase tracking-[.2em] text-white/55">APEX MOTORSPORT</span><span className="relative flex h-12 w-20 items-center justify-center"><span className="absolute h-4 w-16 rounded-[60%] bg-red-500/20 blur-md"/><span className="relative h-3 w-16 -skew-x-12 rounded-full border border-white/60 bg-gradient-to-b from-white/70 via-red-600 to-red-950 shadow-[0_5px_12px_rgba(0,0,0,.8)]"/><span className="absolute bottom-1 left-3 h-3 w-3 rounded-full border-2 border-zinc-300 bg-zinc-950"/><span className="absolute bottom-1 right-3 h-3 w-3 rounded-full border-2 border-zinc-300 bg-zinc-950"/></span><ArrowUpRight className="h-4 w-4 text-white/45"/></button>
                   <div className="flex items-start justify-between">
                     <div>
                       <p className="text-[9px] uppercase tracking-[0.22em] text-menu-muted">{car.tier}</p>

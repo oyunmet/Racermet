@@ -12,7 +12,7 @@ import Rival, { PERSONALITIES } from "./Rival";
 import Obstacles from "./Obstacles";
 import { updateWheels } from "./wheels";
 import { TRACK, PHYSICS, RIVALS, CARS, REWARD, carStats } from "./config";
-import { DIFFICULTIES, MODES } from "@/lib/gameStore";
+import { DIFFICULTIES, MODES, writeSave } from "@/lib/gameStore";
 import { clamp, damp } from "./utils";
 
 const STEP = PHYSICS.step;
@@ -74,6 +74,7 @@ export default class RaceEngine {
     this.currentLapSamples = [];
     this.pendingGhost = null;
     this._lastHit = 0;
+    this._nextDamageAt = 0;
     this.visualLateralAccel = 0;
   }
 
@@ -757,6 +758,15 @@ export default class RaceEngine {
       this.effects.emitSparks(p.pos, { x: p.side.x * sgn, z: p.side.z * sgn }, 14);
       this.rig.addShake(p.impact);
       this.audio.crash(p.impact);
+      const collisionTime = performance.now();
+      if (collisionTime >= this._nextDamageAt) {
+        const currentCondition = Number(this.save.vehicleCondition ?? 100);
+        const collisionDamage = Math.max(1, Math.round(2 + p.impact * 8));
+        const vehicleCondition = Math.max(0, currentCondition - collisionDamage);
+        this.save = { ...this.save, vehicleCondition };
+        writeSave({ vehicleCondition });
+        this._nextDamageAt = collisionTime + 1800;
+      }
       p.impact = 0;
     }
 
