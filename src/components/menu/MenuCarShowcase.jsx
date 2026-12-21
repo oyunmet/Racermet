@@ -20,8 +20,8 @@ export default function MenuCarShowcase() {
     let frame = 0;
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-    camera.position.set(0, 5.1, 17.5);
-    camera.lookAt(0, 0.65, 0);
+    camera.position.set(0, 3.9, 13.2);
+    camera.lookAt(0, 0.58, 0);
 
     let renderer;
     try {
@@ -40,20 +40,38 @@ export default function MenuCarShowcase() {
     renderer.domElement.style.display = "block";
     host.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xc8d9ee, 0x151923, 2.0));
+    scene.add(new THREE.HemisphereLight(0xdce9ff, 0x151923, 2.15));
     const key = new THREE.DirectionalLight(0xffffff, 3.2);
-    key.position.set(-4, 8, 7);
+    key.position.set(-4, 7, 6);
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0xe52b38, 2.1);
-    rim.position.set(5, 3, -5);
+    const rim = new THREE.DirectionalLight(0xe52b38, 2.7);
+    rim.position.set(5, 3.5, -5);
     scene.add(rim);
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(18, 9),
-      new THREE.MeshStandardMaterial({ color: 0x111720, metalness: 0.42, roughness: 0.58 })
+      new THREE.MeshStandardMaterial({ color: 0x111720, metalness: 0.52, roughness: 0.42 })
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -0.04;
     scene.add(floor);
+
+    const stage = new THREE.Group();
+    scene.add(stage);
+    for (const x of [-3.15, 0, 3.15]) {
+      const pad = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.28, 1.34, 0.055, 48),
+        new THREE.MeshStandardMaterial({ color: 0x202a36, metalness: 0.72, roughness: 0.34 })
+      );
+      pad.position.set(x, 0.015, 0);
+      stage.add(pad);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.18, 0.012, 8, 64),
+        new THREE.MeshBasicMaterial({ color: 0xb92a38, transparent: true, opacity: 0.8 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(x, 0.055, 0);
+      stage.add(ring);
+    }
 
     const cars = new THREE.Group();
     scene.add(cars);
@@ -131,7 +149,7 @@ export default function MenuCarShowcase() {
       <div ref={hostRef} className="absolute inset-0" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#070a10] to-transparent" />
       <div className="pointer-events-none absolute bottom-2 left-3 right-3 flex items-end justify-between">
-        <div><p className="text-[8px] font-bold uppercase tracking-[.2em] text-red-300">Live 3D collection</p><p className="font-display text-xs font-black uppercase text-white">GT · Formula · Hyper</p></div>
+        <div><p className="text-[8px] font-bold uppercase tracking-[.2em] text-red-300">Live 3D collection</p><p className="font-display text-sm font-black uppercase tracking-wide text-white">GT · Formula · Hyper</p></div>
         <span className="text-[8px] font-semibold uppercase tracking-[.18em] text-white/45">APEX garage</span>
       </div>
     </div>
