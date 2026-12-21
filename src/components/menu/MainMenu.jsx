@@ -28,7 +28,10 @@ export default function MainMenu() {
   return (
     <div className="apex-menu relative min-h-[100dvh] w-full overflow-hidden bg-[#080b10] text-white">
       {intro && <IntroSplash onDone={() => setIntro(false)} />}
-      <div className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-45" style={{ backgroundImage: `url(${HERO})` }} />
+      <div className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-45 animate-intro-pan" style={{ backgroundImage: `url(${HERO})` }} />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_72%_42%,rgba(220,38,38,.2),transparent_38%)]" />
+      <div className="pointer-events-none absolute -left-1/4 top-[42%] h-px w-[150%] rotate-[-12deg] bg-gradient-to-r from-transparent via-red-500/35 to-transparent blur-[1px] animate-pulse" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#080b10] to-transparent" />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#080b10] via-[#080b10]/90 to-[#080b10]/45" />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#080b10]/55 via-transparent to-[#080b10]" />
       <div className="apex-menu-grid pointer-events-none absolute inset-0 opacity-30" />
@@ -68,9 +71,22 @@ export default function MainMenu() {
               <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-5"><div className="flex items-center justify-between"><span className="text-[9px] font-bold uppercase tracking-[.3em] text-red-300">Featured machine</span><span className="flex items-center gap-1 text-[10px] text-white/70"><Gauge className="h-3 w-3"/> APEX GT</span></div><p className="mt-1 font-display text-3xl font-black uppercase tracking-wide">Built to dominate</p></div>
               <div className="absolute right-3 top-3 rounded-full border border-white/20 bg-black/45 px-3 py-1 text-[9px] uppercase tracking-[.22em] backdrop-blur">01 / 08 · Race collection</div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="relative overflow-hidden rounded-xl border border-white/10 bg-black/35 p-3 backdrop-blur"><div className="mb-2 flex items-center gap-2 text-red-300"><Trophy className="h-4 w-4"/><span className="text-[9px] font-bold uppercase tracking-[.2em]">Career</span></div><div className="text-lg font-display font-black uppercase">Chase glory</div><div className="mt-1 text-[10px] text-white/45">Every lap tells a story.</div></div>
-              <div className="relative overflow-hidden rounded-xl border border-white/10 bg-black/35 p-3 backdrop-blur"><div className="mb-2 flex items-center gap-2 text-amber-300"><Flag className="h-4 w-4"/><span className="text-[9px] font-bold uppercase tracking-[.2em]">Track</span></div><div className="text-lg font-display font-black uppercase">Bosphorus</div><div className="mt-1 text-[10px] text-white/45">Own every corner.</div></div>
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="group relative overflow-hidden rounded-xl border border-white/15 bg-black/40 shadow-xl">
+                <div className="h-24 overflow-hidden sm:h-28"><img src={HERO} alt="GT yarış otomobili" className="h-full w-full scale-[1.55] object-cover object-[58%_48%] transition-transform duration-700 group-hover:scale-[1.72]"/></div>
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/15 to-transparent"/>
+                <div className="absolute bottom-2 left-2"><p className="text-[8px] font-bold uppercase tracking-[.18em] text-red-300">01 / GT</p><p className="font-display text-xs font-black uppercase">GT Race</p></div>
+              </div>
+              <div className="group relative overflow-hidden rounded-xl border border-white/15 bg-black/40 shadow-xl">
+                <div className="h-24 overflow-hidden sm:h-28"><img src={HERO} alt="Formula yarış otomobili" className="h-full w-full scale-[1.8] object-cover object-[78%_52%] transition-transform duration-700 group-hover:scale-[1.95]"/></div>
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/15 to-transparent"/>
+                <div className="absolute bottom-2 left-2"><p className="text-[8px] font-bold uppercase tracking-[.18em] text-amber-300">02 / FORMULA</p><p className="font-display text-xs font-black uppercase">Apex GP</p></div>
+              </div>
+              <div className="group relative overflow-hidden rounded-xl border border-white/15 bg-black/40 shadow-xl">
+                <div className="h-24 overflow-hidden sm:h-28"><img src={HERO} alt="Hiper otomobil" className="h-full w-full scale-[1.95] object-cover object-[35%_55%] transition-transform duration-700 group-hover:scale-[2.1]"/></div>
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/15 to-transparent"/>
+                <div className="absolute bottom-2 left-2"><p className="text-[8px] font-bold uppercase tracking-[.18em] text-cyan-300">03 / HYPER</p><p className="font-display text-xs font-black uppercase">Hypercar</p></div>
+              </div>
             </div>
             {showSettings ? <div className="rounded-2xl border border-white/10 bg-black/65 p-4 backdrop-blur-xl"><div className="mb-3 flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-widest text-red-300">Settings</p><button type="button" onClick={() => setShowSettings(false)} className="text-[10px] uppercase tracking-widest text-white/50">Close</button></div><SettingsPanel settings={save.settings} onChange={patchSettings}/></div> : <div className="rounded-2xl border border-white/10 bg-black/50 p-3 backdrop-blur-xl"><MenuStats save={save}/></div>}
           </section>
