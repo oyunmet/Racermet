@@ -279,7 +279,7 @@ export default class RaceEngine {
 
   async _loadModels() {
     try {
-      const playerModel = await this.assets.loadCarModel(this.carModelId, this.paintHex, { forcePaint: true });
+      const playerModel = await this.assets.loadCarModel(this.carModelId, this.paintHex, { forcePaint: false });
       if (this.disposed) return;
       this.playerVisual.remove(this.playerModel);
       this._realism(playerModel);
@@ -293,7 +293,7 @@ export default class RaceEngine {
     // Tablet ve masaüstünde rakip GLB modellerini yükle; dış grup fizik/konum için sabit kalır.
     await Promise.all(this.rivals.map(async (rival) => {
       try {
-        const model = await this.assets.loadCarModel(rival.modelId, rival.color, { forcePaint: true });
+        const model = await this.assets.loadCarModel(rival.modelId, rival.color, { forcePaint: false });
         if (this.disposed) return;
         this._realism(model);
         const oldChildren = [...rival.group.children];
