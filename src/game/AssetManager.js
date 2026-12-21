@@ -1017,6 +1017,78 @@ export default class AssetManager {
       aero.add(support);
     }
 
+    // Sculpted wheel-arch lips follow the actual GLB wheel pivots instead of
+    // using square fender blocks. Rounded tube profiles create a continuous
+    // shoulder highlight and visually connect the body to each wheel opening.
+    const archMat = new THREE.MeshPhysicalMaterial({
+      color: 0x252d36, metalness: 0.72, roughness: 0.28,
+      clearcoat: 0.82, clearcoatRoughness: 0.2,
+    });
+    const shoulderMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa6b1, metalness: 0.82, roughness: 0.3,
+    });
+    const wheelPivots = [];
+    root.traverse((object) => {
+      if (!object.name || !/(?:wheel|tyre|tire)(?:[_ .-]|$)/i.test(object.name)) return;
+      let parent = object.parent;
+      while (parent && parent !== root) {
+        if (/(?:wheel|tyre|tire)(?:[_ .-]|$)/i.test(parent.name || "")) return;
+        parent = parent.parent;
+      }
+      const center = object.getWorldPosition(new THREE.Vector3());
+      const wheelBounds = new THREE.Box3().setFromObject(object);
+      const wheelSize = wheelBounds.getSize(new THREE.Vector3());
+      const radius = Math.max(0.22, Math.min(0.48, Math.max(wheelSize.y, wheelSize.z) * 0.53));
+      wheelPivots.push({ center, radius });
+    });
+    for (const wheel of wheelPivots) {
+      const points = [];
+      // Upper half of the wheel opening, from rear shoulder to front shoulder.
+      for (let step = 0; step <= 24; step++) {
+        const angle = Math.PI * (step / 24);
+        points.push(new THREE.Vector3(
+          wheel.center.x + Math.sign(wheel.center.x || 1) * 0.045,
+          wheel.center.y + Math.cos(angle) * (wheel.radius + 0.055),
+          wheel.center.z + Math.sin(angle) * (wheel.radius + 0.055)
+        ));
+      }
+      const archCurve = new THREE.CatmullRomCurve3(points);
+      const archLip = new THREE.Mesh(
+        new THREE.TubeGeometry(archCurve, 36, Math.max(0.018, size.x * 0.006), 8, false),
+        archMat
+      );
+      archLip.name = "apex-gt-rounded-wheel-arch";
+      aero.add(archLip);
+    }
+
+    // Longitudinal side character lines and hood creases break the flat,
+    // toy-like read of large panels while remaining close to the factory skin.
+    for (const side of [-1, 1]) {
+      const shoulderCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * halfWidth * 0.91, floor + size.y * 0.48, rear + size.z * 0.2),
+        new THREE.Vector3(side * halfWidth * 0.98, floor + size.y * 0.55, rear + size.z * 0.48),
+        new THREE.Vector3(side * halfWidth * 0.99, floor + size.y * 0.56, front - size.z * 0.28),
+        new THREE.Vector3(side * halfWidth * 0.88, floor + size.y * 0.52, front - size.z * 0.08),
+      ]);
+      const shoulder = new THREE.Mesh(
+        new THREE.TubeGeometry(shoulderCurve, 40, Math.max(0.012, size.x * 0.0025), 6, false),
+        shoulderMat
+      );
+      shoulder.name = "apex-gt-side-shoulder-crease";
+      aero.add(shoulder);
+    }
+    for (const side of [-1, 1]) {
+      const hoodCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * halfWidth * 0.1, bounds.max.y * 0.91, front - size.z * 0.36),
+        new THREE.Vector3(side * halfWidth * 0.22, bounds.max.y * 0.94, front - size.z * 0.24),
+        new THREE.Vector3(side * halfWidth * 0.29, bounds.max.y * 0.92, front - size.z * 0.08),
+      ]);
+      aero.add(new THREE.Mesh(
+        new THREE.TubeGeometry(hoodCurve, 18, Math.max(0.01, size.x * 0.002), 6, false),
+        shoulderMat
+      ));
+    }
+
     aero.traverse((object) => {
       if (!object.isMesh) return;
       object.castShadow = true;
