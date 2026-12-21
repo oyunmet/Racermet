@@ -17,6 +17,7 @@ export default class CameraRig {
     this.fov = 60;
     this.shake = 0;
     this.roll = 0;
+    this.shakePhase = 0;
     this.orbit = 0;
     this.initialized = false;
     this._target = new THREE.Vector3();
@@ -118,12 +119,14 @@ export default class CameraRig {
     }
 
     this.shake *= Math.exp(-5.5 * dt);
-    const shakeAmt = this.shake * 0.32;
-    this.camera.position.set(
-      this.pos.x + (Math.random() - 0.5) * shakeAmt,
-      this.pos.y + (Math.random() - 0.5) * shakeAmt * 0.7,
-      this.pos.z + (Math.random() - 0.5) * shakeAmt
-    );
+    this.shakePhase += dt * (8 + Math.abs(speed) * 0.12);
+    const shakeAmt = this.shake * 0.11;
+    // Smooth, deterministic micro-vibration: random per-frame offsets look like
+    // a broken camera and make the entire car appear to flicker/jitter.
+    const shakeX = Math.sin(this.shakePhase * 1.13) * shakeAmt;
+    const shakeY = Math.sin(this.shakePhase * 1.71 + 0.8) * shakeAmt * 0.42;
+    const shakeZ = Math.cos(this.shakePhase * 0.87) * shakeAmt;
+    this.camera.position.set(this.pos.x + shakeX, this.pos.y + shakeY, this.pos.z + shakeZ);
     this.camera.lookAt(this.look.x, this.look.y, this.look.z);
     const targetRoll = cinematic ? 0 : clamp(-(car.vSide || 0) * 0.0018, -0.035, 0.035);
     this.roll = damp(this.roll, targetRoll, 5.5, dt);
