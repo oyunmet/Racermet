@@ -72,7 +72,7 @@ export default class CarPhysics {
 
   step(dt, input) {
     const P = PHYSICS;
-    this.steer = damp(this.steer, input.steer, 9, dt);
+    this.steer = damp(this.steer, input.steer, 15, dt);
 
     // 1) Direksiyon: +1 sağa, -1 sola. Three.js +Y yaw, +Z ileri yönünde sağa döner.
     this.forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
