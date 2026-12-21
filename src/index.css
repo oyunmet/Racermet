@@ -222,3 +222,11 @@
 .animate-pulse-soft {
   animation: apex-pulse 2.6s ease-in-out infinite;
 }
+@keyframes apex-menu-drift { 0%,100% { transform: translate3d(0,0,0) scale(1); } 50% { transform: translate3d(-2%,1.5%,0) scale(1.04); } }
+@keyframes apex-intro-pan { from { transform: scale(1.12) translateX(1%); } to { transform: scale(1.02) translateX(-1%); } }
+@keyframes apex-intro-load { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.apex-menu-grid { background-image: linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px); background-size: 52px 52px; mask-image: linear-gradient(to bottom,black,transparent 85%); }
+.apex-menu-glow { animation: apex-menu-drift 12s ease-in-out infinite; }
+.animate-intro-pan { animation: apex-intro-pan 3.4s ease-out both; }
+.animate-intro-load { animation: apex-intro-load 2.6s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .apex-menu-glow,.animate-intro-pan,.animate-intro-load { animation: none !important; } }
