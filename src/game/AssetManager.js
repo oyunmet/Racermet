@@ -52,8 +52,10 @@ export default class AssetManager {
       return built;
     } catch (error) {
       if (this.disposed) throw error;
+      console.error(`[APEX] ${cfg.id} GLB yüklenemedi; basit yedek araç kullanılıyor. Dosya: ${cfg.url}`, error);
       const fallback = this.createFallbackCar(paint);
       fallback.modelId = "fallback";
+      fallback.userData.loadError = String(error?.message || error);
       return fallback;
     }
   }
