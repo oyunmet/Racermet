@@ -26,6 +26,7 @@ export default function RaceScreen() {
   useEffect(() => {
     if (!containerRef.current) return;
     let engine;
+    let active = true;
     try {
       engine = new RaceEngine({
         container: containerRef.current,
@@ -59,15 +60,26 @@ export default function RaceScreen() {
       });
       engineRef.current = engine;
       if (typeof window !== "undefined") window.__apex = engine;
-      engine.init().then(() => {
-        engine.audio?.start?.().catch?.(() => {});
-      });
+      // init() contains asynchronous WebGL, post-processing and scene setup.
+      // Catch failures here as well as synchronous constructor errors; otherwise a
+      // rejected init promise leaves the loading spinner on screen indefinitely.
+      Promise.resolve(engine.init())
+        .then(() => {
+          if (!active || engineRef.current !== engine || engine.disposed) return;
+          return Promise.resolve(engine.audio?.start?.()).catch(() => {});
+        })
+        .catch((err) => {
+          if (!active || engine.disposed) return;
+          console.error("[APEX] Engine async init hatası:", err);
+          setError("Yarış yüklenirken bir hata oluştu. Tekrar deneyebilir veya menüye dönebilirsin.");
+        });
     } catch (err) {
       setError("Yarış motoru başlatılamadı. Sayfayı yenileyip tekrar dene.");
       console.warn("[APEX] Engine init hatası:", err);
     }
 
     return () => {
+      active = false;
       engineRef.current = null;
       try {
         engine?.dispose();
