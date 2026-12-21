@@ -17,7 +17,7 @@ export default function IntroSplash({ onDone }) {
       <div className="absolute inset-0 bg-gradient-to-r from-[#080b10] via-[#080b10]/65 to-[#080b10]/20" />
       <div className="absolute inset-0 bg-gradient-to-t from-[#080b10] via-transparent to-[#080b10]/45" />
       <div className="absolute inset-0 apex-vignette" />
-      <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "linear-gradient(115deg,transparent 0%,rgba(255,255,255,.08) 48%,transparent 52%)", backgroundSize: "220% 100%", animation: "apexIntroSweep 4.2s ease-in-out infinite" }} />
+      <div className="absolute inset-0 animate-pulse opacity-30" style={{ backgroundImage: "linear-gradient(115deg,transparent 0%,rgba(255,255,255,.08) 48%,transparent 52%)", backgroundSize: "220% 100%" }} />
       <div className="absolute left-0 top-[31%] h-px w-full origin-left bg-gradient-to-r from-transparent via-red-500/70 to-transparent transition-transform duration-[1800ms]" style={{ transform: phase >= 1 ? "scaleX(1)" : "scaleX(0)" }} />
       <div className="absolute bottom-[22%] left-0 h-px w-full origin-right bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform delay-300 duration-[2200ms]" style={{ transform: phase >= 1 ? "scaleX(1)" : "scaleX(0)" }} />
       <div className="absolute right-6 top-1/2 hidden -translate-y-1/2 rotate-90 items-center gap-3 text-[9px] font-bold uppercase tracking-[.45em] text-white/40 sm:flex"><span className="h-px w-12 bg-red-500/70"/> Racing is in our DNA <span className="h-px w-12 bg-white/25"/></div>
