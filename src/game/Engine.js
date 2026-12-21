@@ -74,6 +74,7 @@ export default class RaceEngine {
     this.currentLapSamples = [];
     this.pendingGhost = null;
     this._lastHit = 0;
+    this.visualLateralAccel = 0;
   }
 
   async init() {
@@ -898,9 +899,12 @@ export default class RaceEngine {
     }
 
     const speedLoad = clamp(Math.abs(p.speed) / 35, 0, 1);
-    // Roll follows measured lateral load, with a small steering anticipation at speed.
-    const lateralLoadRoll = -p.lateralAccel * 0.0019;
-    const steeringAnticipation = -p.steer * speedLoad * 0.012;
+    // Smooth high-frequency tire-force spikes before they reach the rendered chassis.
+    // This keeps the suspension readable without transmitting fixed-step noise as vibration.
+    this.visualLateralAccel = damp(this.visualLateralAccel, p.lateralAccel, 4.2, dt);
+    // Roll follows filtered lateral load, with a small steering anticipation at speed.
+    const lateralLoadRoll = -this.visualLateralAccel * 0.00125;
+    const steeringAnticipation = -p.steer * speedLoad * 0.014;
     const roll = clamp(lateralLoadRoll + steeringAnticipation, -0.065, 0.065);
     g.rotation.z = damp(g.rotation.z, roll, 6, dt);
     // Chassis pitch follows pedal intensity and speed, rather than a fixed brake pose.
@@ -913,9 +917,9 @@ export default class RaceEngine {
       const suspension = {
         front: p.brakeInput * speedLoad * 0.055 - p.throttle * speedLoad * 0.018,
         rear: -p.brakeInput * speedLoad * 0.025 + p.throttle * speedLoad * 0.03,
-        lateral: clamp(Math.abs(p.lateralAccel) * 0.0015, 0, 0.045) * Math.sign(p.lateralAccel || 0),
+        lateral: clamp(Math.abs(this.visualLateralAccel) * 0.0011, 0, 0.032) * Math.sign(this.visualLateralAccel || 0),
       };
-      updateWheels(wheels, p.wheelSpin, p.steer * 0.42, suspension, dt);
+      updateWheels(wheels, p.wheelSpin, p.steer * 0.62, suspension, dt);
     }
 
     const lights = this.playerModel?.userData?.lights;
