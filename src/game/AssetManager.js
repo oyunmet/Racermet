@@ -1137,11 +1137,13 @@ export default class AssetManager {
     });
     geometry.translate(0, 0, -width / 2);
     geometry.rotateY(Math.PI / 2);
+    // Keep the cockpit visually dark and solid: transparent canopy overlays
+    // expose the model's internal geometry and make the whole car read as hollow.
     const material = new THREE.MeshPhysicalMaterial({
-      color: 0x142536, metalness: 0.28, roughness: 0.16,
-      transparent: true, opacity: 0.76, transmission: 0.12,
-      thickness: 0.035, clearcoat: 0.96, clearcoatRoughness: 0.12,
-      side: THREE.DoubleSide, depthWrite: false,
+      color: 0x091522, metalness: 0.42, roughness: 0.2,
+      transparent: false, opacity: 1, transmission: 0,
+      thickness: 0, clearcoat: 1, clearcoatRoughness: 0.1,
+      side: THREE.DoubleSide, depthWrite: true,
     });
     const glazing = new THREE.Mesh(geometry, material);
     glazing.name = "apex-glb-cabin-glazing";
