@@ -20,7 +20,7 @@ export default function MainMenu() {
     setSave(loadSave());
     const onSave = (event) => setSave(event.detail);
     window.addEventListener("apex-save", onSave);
-    try { if (!window.sessionStorage.getItem("apex_intro_seen")) { setIntro(true); window.sessionStorage.setItem("apex_intro_seen", "1"); } } catch {}
+    try { if (!window.sessionStorage.getItem("apex_intro_seen")) { setIntro(true); window.sessionStorage.setItem("apex_intro_seen", "1"); } } catch (error) { console.warn("[APEX] Intro durumu saklanamadı:", error); }
     return () => window.removeEventListener("apex-save", onSave);
   }, []);
   const patchSettings = (patch) => setSave(writeSave({ settings: { ...save.settings, ...patch } }));

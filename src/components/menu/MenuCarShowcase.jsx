@@ -145,7 +145,7 @@ export default function MenuCarShowcase() {
   }, []);
 
   return (
-    <div className="relative h-32 overflow-hidden rounded-xl border border-white/10 bg-gradient-to-b from-[#18202b]/80 to-[#070a10]/90 sm:h-40">
+    <div className="relative h-48 overflow-hidden rounded-xl border border-white/10 bg-gradient-to-b from-[#18202b]/80 to-[#070a10]/90 sm:h-56">
       <div ref={hostRef} className="absolute inset-0" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#070a10] to-transparent" />
       <div className="pointer-events-none absolute bottom-2 left-3 right-3 flex items-end justify-between">
