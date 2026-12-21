@@ -1187,13 +1187,18 @@ export default class AssetManager {
     });
     geometry.translate(0, 0, -width / 2);
     geometry.rotateY(Math.PI / 2);
-    // Keep the cockpit visually dark and solid: transparent canopy overlays
-    // expose the model's internal geometry and make the whole car read as hollow.
+    // Keep the canopy smoked, but let authored seats and cockpit hardware
+    // remain visible through it. The hatchback has no detailed cabin meshes yet,
+    // so retain its original opaque treatment until its interior is built.
+    const hasDetailedInterior = ["sedan-sports", "sedan", "van", "race-future"].includes(modelId);
     const material = new THREE.MeshPhysicalMaterial({
       color: 0x091522, metalness: 0.42, roughness: 0.2,
-      transparent: false, opacity: 1, transmission: 0,
-      thickness: 0, clearcoat: 1, clearcoatRoughness: 0.1,
-      side: THREE.DoubleSide, depthWrite: true,
+      transparent: hasDetailedInterior,
+      opacity: hasDetailedInterior ? 0.46 : 1,
+      transmission: hasDetailedInterior ? 0.12 : 0,
+      thickness: hasDetailedInterior ? 0.08 : 0,
+      clearcoat: 1, clearcoatRoughness: 0.1,
+      side: THREE.DoubleSide, depthWrite: !hasDetailedInterior,
     });
     const glazing = new THREE.Mesh(geometry, material);
     glazing.name = "apex-glb-cabin-glazing";
