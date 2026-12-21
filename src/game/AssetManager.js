@@ -117,7 +117,7 @@ export default class AssetManager {
       wheelNode.getWorldQuaternion(q);
       inv.copy(q).invert();
       const axle = new THREE.Vector3(1, 0, 0).applyQuaternion(inv).normalize();
-      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(inv).normalize();
+      const up = new THREE.Vector3(0, 1, 0);
       wheelNode.getWorldPosition(worldPos);
       const isFront = /front/i.test(label)
         ? true
