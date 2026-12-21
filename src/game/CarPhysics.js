@@ -74,7 +74,7 @@ export default class CarPhysics {
     const P = PHYSICS;
     this.steer = damp(this.steer, input.steer, 9, dt);
 
-    // 1) Direksiyon: yaw -= steer * donusHizi * dt  (steer = +1 → ekranda sağ)
+    // 1) Direksiyon: +1 sağa, -1 sola. Three.js +Y yaw, +Z ileri yönünde sağa döner.
     this.forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     let vF = this.vel.dot(this.forward);
     const speedAbs0 = Math.abs(vF);
@@ -89,7 +89,7 @@ export default class CarPhysics {
     // El freni, hız yeterliyken arka tarafın kontrollü biçimde açılmasına yardım eder.
     const handbrakeBlend = input.handbrake ? clamp((speedAbs0 - 4) / 12, 0, 1) : 0;
     const handbrakeYaw = 1 + handbrakeBlend * 0.14;
-    this.yaw -= this.steer * P.maxTurnRate * authority * handbrakeYaw * dt * dir;
+    this.yaw += this.steer * P.maxTurnRate * authority * handbrakeYaw * dt * dir;
     this.forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     this.side.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
