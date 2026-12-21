@@ -158,7 +158,7 @@ export default class AssetManager {
     const lights = this.addCarLights(group, root);
     const aeroDetails = this.addCarAeroDetails(group, root);
     group.userData.aeroDetails = aeroDetails;
-    group.userData.lod = { high: root, low: lodProxy, switchDistance: 155 };
+    group.userData.lod = { high: root, low: lodProxy, switchDistance: 215 };
     group.userData.wheels = wheels;
     group.userData.lights = lights;
     let triangleCount = 0;
@@ -1195,6 +1195,15 @@ export default class AssetManager {
       pivot.add(detail);
 
       const treadCount = 48;
+      // Read the authored tyre radius from this GLB pivot so tread sits on the
+      // actual rubber surface instead of a fixed radius that may be buried.
+      const wheelBounds = new THREE.Box3().setFromObject(pivot);
+      const wheelSize = wheelBounds.getSize(new THREE.Vector3());
+      const treadRadius = Math.max(wheelSize.y, wheelSize.z) /
+        (2 * Math.max(Math.abs(root.scale.x), 0.0001)) * 0.92;
+      const hasAuthoredHardware =
+        !!pivot.getObjectByName("Forged alloy lip") &&
+        !!pivot.getObjectByName("Centre lock hub");
       const treadInstances = new THREE.InstancedMesh(treadGeo, treadMat, treadCount);
       treadInstances.name = "apex-tyre-tread";
       treadInstances.castShadow = true;
@@ -1202,7 +1211,7 @@ export default class AssetManager {
       const treadDummy = new THREE.Object3D();
       for (let i = 0; i < treadCount; i++) {
         const angle = (i / treadCount) * Math.PI * 2;
-        treadDummy.position.set(0, Math.cos(angle) * 0.188 * unit, Math.sin(angle) * 0.188 * unit);
+        treadDummy.position.set(0, Math.cos(angle) * treadRadius, Math.sin(angle) * treadRadius);
         treadDummy.rotation.set(angle, 0, i % 2 ? 0.16 : -0.16);
         treadDummy.scale.set(1, 1, 1);
         treadDummy.updateMatrix();
@@ -1215,21 +1224,25 @@ export default class AssetManager {
         const face = new THREE.Group();
         face.position.x = side * 0.105 * unit;
         detail.add(face);
-        const barrel = new THREE.Mesh(barrelGeo, darkMat);
-        barrel.position.x = -side * 0.012 * unit;
-        face.add(barrel);
-        const lip = new THREE.Mesh(lipGeo, spokeMat);
-        lip.position.x = side * 0.025 * unit;
-        face.add(lip);
-        const disc = new THREE.Mesh(discGeo, rotorMat);
-        disc.position.x = -side * 0.018 * unit;
-        face.add(disc);
-        const ring = new THREE.Mesh(ringGeo, darkMat);
-        ring.position.x = side * 0.012 * unit;
-        face.add(ring);
-        const hub = new THREE.Mesh(hubGeo, spokeMat);
-        hub.position.x = side * 0.018 * unit;
-        face.add(hub);
+        // The new GT GLB already contains its own forged lip, hub and rotor.
+        // Keep those authored parts and add only the missing spoke/vent details.
+        if (!hasAuthoredHardware) {
+          const barrel = new THREE.Mesh(barrelGeo, darkMat);
+          barrel.position.x = -side * 0.012 * unit;
+          face.add(barrel);
+          const lip = new THREE.Mesh(lipGeo, spokeMat);
+          lip.position.x = side * 0.025 * unit;
+          face.add(lip);
+          const disc = new THREE.Mesh(discGeo, rotorMat);
+          disc.position.x = -side * 0.018 * unit;
+          face.add(disc);
+          const ring = new THREE.Mesh(ringGeo, darkMat);
+          ring.position.x = side * 0.012 * unit;
+          face.add(ring);
+          const hub = new THREE.Mesh(hubGeo, spokeMat);
+          hub.position.x = side * 0.018 * unit;
+          face.add(hub);
+        }
         // Ten thin spokes create a denser forged-alloy face.
         for (let i = 0; i < 10; i++) {
           const angle = (i / 10) * Math.PI * 2;
