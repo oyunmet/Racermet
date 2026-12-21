@@ -1048,8 +1048,8 @@ export default class AssetManager {
         const angle = Math.PI * (step / 24);
         points.push(new THREE.Vector3(
           wheel.center.x + Math.sign(wheel.center.x || 1) * 0.045,
-          wheel.center.y + Math.cos(angle) * (wheel.radius + 0.055),
-          wheel.center.z + Math.sin(angle) * (wheel.radius + 0.055)
+          wheel.center.y + Math.sin(angle) * (wheel.radius + 0.055),
+          wheel.center.z + Math.cos(angle) * (wheel.radius + 0.055)
         ));
       }
       const archCurve = new THREE.CatmullRomCurve3(points);
