@@ -1035,10 +1035,11 @@ export default class AssetManager {
         if (/(?:wheel|tyre|tire)(?:[_ .-]|$)/i.test(parent.name || "")) return;
         parent = parent.parent;
       }
-      const center = object.getWorldPosition(new THREE.Vector3());
+      const center = root.worldToLocal(object.getWorldPosition(new THREE.Vector3()));
       const wheelBounds = new THREE.Box3().setFromObject(object);
       const wheelSize = wheelBounds.getSize(new THREE.Vector3());
-      const radius = Math.max(0.22, Math.min(0.48, Math.max(wheelSize.y, wheelSize.z) * 0.53));
+      const rootScale = Math.max(Math.abs(root.scale.y), 0.0001);
+      const radius = Math.max(0.22, Math.min(0.48, Math.max(wheelSize.y, wheelSize.z) * 0.53 / rootScale));
       wheelPivots.push({ center, radius });
     });
     for (const wheel of wheelPivots) {
