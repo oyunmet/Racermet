@@ -25,7 +25,9 @@ export function updateWheels(wheels, spin, steerAngle = 0, suspension = null, dt
     mesh.quaternion.copy(wheel.base);
     if (wheel.front && steerAngle) {
       tmpQ.setFromAxisAngle(wheel.up, steerAngle);
-      mesh.quaternion.multiply(tmpQ);
+      // Steering is a chassis-space rotation; premultiply the local wheel
+      // orientation so the pivot turns around the actual vehicle vertical axis.
+      mesh.quaternion.premultiply(tmpQ);
     }
     tmpQ.setFromAxisAngle(wheel.axle, spinWrapped);
     mesh.quaternion.multiply(tmpQ);
