@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Coins, Cog, Diamond, Flag, Play, ShoppingBag, Wrench } from "lucide-react";
+import { ChevronRight, Coins, Cog, Diamond, Flag, Play, ShoppingBag, Wrench, Gauge, Trophy } from "lucide-react";
 import MenuStats from "@/components/menu/MenuStats";
 import ModePicker from "@/components/menu/ModePicker";
 import SettingsPanel from "@/components/SettingsPanel";
@@ -8,182 +8,71 @@ import IntroSplash from "@/components/IntroSplash";
 import { modeConfig } from "@/lib/gameStore";
 import { DEFAULT_SAVE, formatGold, loadSave, writeSave } from "@/lib/gameStore";
 
-const HERO =
-  "https://media.base44.com/images/public/6b1f916187d734c98ba7dc70/cf205dd49028f4d9deae6f14017b8fb4_generated_image.png";
+const HERO = "https://media.base44.com/images/public/6b1f916187d734c98ba7dc70/cf205dd49028f4d9deae6f14017b8fb4_generated_image.png";
 
 export default function MainMenu() {
   const navigate = useNavigate();
   const [save, setSave] = useState(DEFAULT_SAVE);
   const [showSettings, setShowSettings] = useState(false);
   const [intro, setIntro] = useState(false);
-
   useEffect(() => {
     setSave(loadSave());
     const onSave = (event) => setSave(event.detail);
     window.addEventListener("apex-save", onSave);
-    try {
-      if (!window.sessionStorage.getItem("apex_intro_seen")) {
-        setIntro(true);
-        window.sessionStorage.setItem("apex_intro_seen", "1");
-      }
-    } catch {
-      /* yoksay */
-    }
+    try { if (!window.sessionStorage.getItem("apex_intro_seen")) { setIntro(true); window.sessionStorage.setItem("apex_intro_seen", "1"); } } catch {}
     return () => window.removeEventListener("apex-save", onSave);
   }, []);
-
-  const patchSettings = (patch) => {
-    setSave(writeSave({ settings: { ...save.settings, ...patch } }));
-  };
-
+  const patchSettings = (patch) => setSave(writeSave({ settings: { ...save.settings, ...patch } }));
   const mode = modeConfig(save.settings.mode);
 
   return (
-    <div className="relative min-h-[100dvh] w-full overflow-hidden bg-menu-bg text-menu-ink">
+    <div className="apex-menu relative min-h-[100dvh] w-full overflow-hidden bg-[#080b10] text-white">
       {intro && <IntroSplash onDone={() => setIntro(false)} />}
-
-      {/* Arka plan */}
-      <div
-        className="absolute inset-0 bg-cover bg-center opacity-25"
-        style={{ backgroundImage: `url(${HERO})` }}
-        aria-hidden="true"
-      />
-      <div className="absolute inset-0 bg-gradient-to-b from-menu-bg/85 via-menu-bg/92 to-menu-bg" />
-      <div className="absolute inset-x-0 top-0 h-[3px] menu-gold-rule" />
-
-      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-[1360px] flex-col px-4 pb-8 pt-4 sm:px-8 lg:px-12">
-        {/* Üst bar */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
+      <div className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-45" style={{ backgroundImage: `url(${HERO})` }} />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#080b10] via-[#080b10]/90 to-[#080b10]/45" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#080b10]/55 via-transparent to-[#080b10]" />
+      <div className="apex-menu-grid pointer-events-none absolute inset-0 opacity-30" />
+      <div className="apex-menu-glow pointer-events-none absolute -right-40 top-10 h-[32rem] w-[32rem] rounded-full bg-red-600/20 blur-[100px]" />
+      <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-red-500 to-transparent" />
+      <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-[1440px] flex-col px-4 pb-7 pt-4 sm:px-8 lg:px-12">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-menu-ink shadow-[0_14px_30px_-18px_hsl(var(--menu-ink))]">
-              <span className="font-display text-lg font-extrabold leading-none text-gold-soft">A</span>
-            </div>
-            <div className="leading-tight">
-              <p className="font-display text-[15px] font-extrabold uppercase tracking-[0.2em] text-menu-ink">Apex Anadolu</p>
-              <p className="text-[9px] uppercase tracking-[0.3em] text-menu-muted">MET Production</p>
-            </div>
+            <div className="flex h-11 w-11 items-center justify-center border border-red-500/70 bg-red-600/15 shadow-[0_0_35px_-12px_rgba(239,68,68,.8)]"><span className="font-display text-2xl font-black text-white">A</span></div>
+            <div className="leading-tight"><p className="font-display text-lg font-black uppercase tracking-[0.22em]">APEX ANADOLU</p><p className="text-[9px] uppercase tracking-[0.34em] text-white/45">MET PRODUCTION · RACING DIVISION</p></div>
           </div>
-
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-full border border-menu-border bg-menu-surface px-3 py-1.5">
-              <Coins className="h-3.5 w-3.5 text-gold" />
-              <span className="font-mono text-[12px] font-semibold text-menu-ink">{formatGold(save.money)}</span>
-            </div>
-            <div className="flex items-center gap-1.5 rounded-full border border-menu-border bg-menu-surface px-3 py-1.5">
-              <Diamond className="h-3.5 w-3.5 text-gold" />
-              <span className="font-mono text-[12px] font-semibold text-menu-ink">{formatGold(save.diamonds)}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowSettings((v) => !v)}
-              aria-label="Ayarlar"
-              className="apex-btn h-9 w-9 rounded-full border border-menu-border bg-menu-surface text-menu-ink hover:border-gold"
-            >
-              <Cog className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-black/35 px-3 py-2"><Coins className="h-3.5 w-3.5 text-amber-400"/><span className="font-mono text-xs">{formatGold(save.money)}</span></div>
+            <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-black/35 px-3 py-2"><Diamond className="h-3.5 w-3.5 text-cyan-300"/><span className="font-mono text-xs">{formatGold(save.diamonds)}</span></div>
+            <button type="button" onClick={() => setShowSettings(v => !v)} aria-label="Ayarlar" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/40 hover:border-red-400"><Cog className="h-4 w-4"/></button>
           </div>
         </header>
-
-        <main className="mt-6 grid flex-1 items-start gap-6 pb-6 lg:grid-cols-[1.4fr_0.85fr] lg:gap-10 lg:pt-6">
+        <main className="grid flex-1 items-center gap-7 py-7 lg:grid-cols-[1.2fr_.8fr] lg:gap-12">
           <section className="animate-rise">
-            <p className="apex-eyebrow flex items-center gap-2 text-gold">
-              <span className="h-1.5 w-1.5 rounded-full bg-gold animate-pulse-soft" />
-              Sezon 01 · Boğaz Pisti
-            </p>
-
-            <h1 className="apex-display mt-2 text-[17vw] leading-[0.8] text-menu-ink sm:text-[7rem] xl:text-[8.5rem]">
-              APEX
-              <span className="block text-gold">ANADOLU</span>
-            </h1>
-
-            <div className="mt-3 h-[1px] w-24 menu-gold-rule" />
-
-            <p className="mt-4 max-w-md text-[13px] leading-relaxed text-menu-muted sm:text-sm">
-              İstanbul'da gün ışığında 8 araç, 4 mod, tek şampiyon. Koniler, neon kapılar, kontrol
-              kemerleri ve yuvarlanan variller — her modda pist bambaşka.
-            </p>
-
-            <div className="mt-6 max-w-2xl">
-              <ModePicker
-                mode={save.settings.mode}
-                onMode={(next) => patchSettings({ mode: next })}
-                difficulty={save.settings.difficulty}
-                onDifficulty={(difficulty) => patchSettings({ difficulty })}
-              />
+            <div className="mb-4 flex items-center gap-3"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500 shadow-[0_0_14px_#ef4444]"/><p className="text-[10px] font-bold uppercase tracking-[.42em] text-red-400">Season 01 · Bosphorus Grand Prix</p></div>
+            <h1 className="font-display text-[19vw] font-black leading-[.76] tracking-[-.055em] sm:text-[8rem] xl:text-[10rem]">APEX<span className="block text-red-500">ANADOLU</span></h1>
+            <div className="mt-6 flex items-center gap-3"><span className="h-[2px] w-16 bg-red-500"/><p className="text-[10px] font-bold uppercase tracking-[.28em] text-white/55">Drive beyond limits</p></div>
+            <p className="mt-5 max-w-lg text-sm leading-relaxed text-white/65">Boğaz'ın kıyısında hız, rekabet ve saf yarış heyecanı. Garajını hazırla, pistte iz bırak ve şampiyonluğa uzan.</p>
+            <div className="mt-7 max-w-2xl rounded-2xl border border-white/10 bg-black/35 p-4 backdrop-blur-xl"><ModePicker mode={save.settings.mode} onMode={next => patchSettings({mode:next})} difficulty={save.settings.difficulty} onDifficulty={difficulty => patchSettings({difficulty})}/><p className="mt-3 text-[11px] text-white/50"><span className="font-bold text-white">{mode.name}:</span> {mode.detail}</p></div>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <button type="button" onClick={() => navigate({to:"/race"})} className="apex-btn group relative overflow-hidden rounded-lg bg-red-600 px-7 py-4 text-sm text-white shadow-[0_12px_45px_-12px_rgba(239,68,68,.7)] hover:bg-red-500"><span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full"/><Play className="h-4 w-4 fill-current"/>Start Race</button>
+              <Link to="/garage" className="apex-btn rounded-lg border border-white/20 bg-white/5 px-5 py-4 text-sm text-white hover:border-red-400"><Wrench className="h-4 w-4"/>Garage</Link>
+              <Link to="/shop" className="apex-btn rounded-lg border border-white/15 bg-white/5 px-5 py-4 text-sm text-white hover:border-red-400"><ShoppingBag className="h-4 w-4"/>Shop</Link>
+              <Link to="/race" search={{quick:true}} className="apex-btn px-2 py-3 text-xs text-white/55 hover:text-white"><Flag className="h-3.5 w-3.5"/>Quick lap<ChevronRight className="h-3.5 w-3.5"/></Link>
             </div>
-
-            <p className="mt-4 rounded-xl border border-menu-border bg-menu-surface/70 px-3 py-2 text-[11px] text-menu-muted">
-              <span className="font-semibold text-menu-ink">{mode.name}:</span> {mode.detail}
-            </p>
-
-            <div className="mt-5 flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => navigate({ to: "/race" })}
-                className="apex-btn group relative overflow-hidden rounded-xl bg-menu-ink px-7 py-3.5 text-[14px] text-gold-soft shadow-[0_18px_44px_-22px_hsl(var(--menu-ink))] hover:bg-menu-ink/90"
-              >
-                <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-gold/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-                <Play className="h-4 w-4 fill-current" /> Yarışa Başla
-              </button>
-              <Link
-                to="/garage"
-                className="apex-btn rounded-xl border border-menu-border bg-menu-surface px-5 py-3.5 text-[13px] text-menu-ink hover:border-gold"
-              >
-                <Wrench className="h-4 w-4" /> Garaj
-              </Link>
-              <Link
-                to="/shop"
-                className="apex-btn rounded-xl border border-gold/60 bg-gold-soft px-5 py-3.5 text-[13px] text-menu-ink hover:bg-gold/25"
-              >
-                <ShoppingBag className="h-4 w-4" /> Mağaza
-              </Link>
-              <Link
-                to="/race"
-                search={{ quick: true }}
-                className="apex-btn rounded-xl px-2 py-3.5 text-[12px] text-menu-muted hover:text-menu-ink"
-              >
-                <Flag className="h-3.5 w-3.5" /> Hızlı tur
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
-            <p className="mt-5 hidden text-[10px] uppercase tracking-[0.16em] text-menu-muted/80 sm:block">
-              WASD / OKLAR · SPACE EL FRENİ · SHIFT NİTRO · C KAMERA · ESC DURAKLAT
-            </p>
+            <p className="mt-5 text-[9px] font-semibold uppercase tracking-[.2em] text-white/35">WASD / ARROWS · SPACE HANDBRAKE · SHIFT NITRO · C CAMERA · ESC PAUSE</p>
           </section>
-
-          <section className="animate-rise space-y-3 [animation-delay:120ms]">
-            {showSettings ? (
-              <div className="rounded-2xl bg-secondary p-4 text-secondary-foreground">
-                <div className="mb-3 flex items-center justify-between">
-                  <p className="apex-eyebrow text-accent">Ayarlar</p>
-                  <button
-                    type="button"
-                    onClick={() => setShowSettings(false)}
-                    className="text-[10px] uppercase tracking-widest text-muted-foreground hover:text-foreground"
-                  >
-                    Kapat
-                  </button>
-                </div>
-                <SettingsPanel settings={save.settings} onChange={patchSettings} />
-              </div>
-            ) : (
-              <MenuStats save={save} />
-            )}
-
-            <div className="menu-card rounded-2xl p-4">
-              <p className="apex-eyebrow text-menu-muted">Kontroller</p>
-              <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px] text-menu-ink/80">
-                <span>Gaz / Fren</span>
-                <span className="text-right font-mono text-menu-muted">W · S</span>
-                <span>Direksiyon</span>
-                <span className="text-right font-mono text-menu-muted">A · D</span>
-                <span>El freni / Drift</span>
-                <span className="text-right font-mono text-menu-muted">SPACE</span>
-                <span>Nitro</span>
-                <span className="text-right font-mono text-menu-muted">SHIFT</span>
-              </div>
+          <section className="animate-rise space-y-4 [animation-delay:120ms]">
+            <div className="group relative overflow-hidden rounded-2xl border border-white/15 bg-black/30 shadow-2xl">
+              <div className="aspect-[16/10] overflow-hidden"><img src={HERO} alt="Apex Anadolu yarış aracı" className="h-full w-full object-cover transition-transform duration-[1800ms] group-hover:scale-105" /></div>
+              <div className="absolute inset-0 bg-gradient-to-t from-[#080b10] via-transparent to-black/10"/>
+              <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-5"><div className="flex items-center justify-between"><span className="text-[9px] font-bold uppercase tracking-[.3em] text-red-300">Featured machine</span><span className="flex items-center gap-1 text-[10px] text-white/70"><Gauge className="h-3 w-3"/> APEX GT</span></div><p className="mt-1 font-display text-3xl font-black uppercase tracking-wide">Built to dominate</p></div>
+              <div className="absolute right-3 top-3 rounded-full border border-white/20 bg-black/45 px-3 py-1 text-[9px] uppercase tracking-[.22em] backdrop-blur">01 / 08 · Race collection</div>
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="relative overflow-hidden rounded-xl border border-white/10 bg-black/35 p-3 backdrop-blur"><div className="mb-2 flex items-center gap-2 text-red-300"><Trophy className="h-4 w-4"/><span className="text-[9px] font-bold uppercase tracking-[.2em]">Career</span></div><div className="text-lg font-display font-black uppercase">Chase glory</div><div className="mt-1 text-[10px] text-white/45">Every lap tells a story.</div></div>
+              <div className="relative overflow-hidden rounded-xl border border-white/10 bg-black/35 p-3 backdrop-blur"><div className="mb-2 flex items-center gap-2 text-amber-300"><Flag className="h-4 w-4"/><span className="text-[9px] font-bold uppercase tracking-[.2em]">Track</span></div><div className="text-lg font-display font-black uppercase">Bosphorus</div><div className="mt-1 text-[10px] text-white/45">Own every corner.</div></div>
+            </div>
+            {showSettings ? <div className="rounded-2xl border border-white/10 bg-black/65 p-4 backdrop-blur-xl"><div className="mb-3 flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-widest text-red-300">Settings</p><button type="button" onClick={() => setShowSettings(false)} className="text-[10px] uppercase tracking-widest text-white/50">Close</button></div><SettingsPanel settings={save.settings} onChange={patchSettings}/></div> : <div className="rounded-2xl border border-white/10 bg-black/50 p-3 backdrop-blur-xl"><MenuStats save={save}/></div>}
           </section>
         </main>
       </div>
