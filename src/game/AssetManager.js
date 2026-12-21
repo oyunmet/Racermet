@@ -935,7 +935,11 @@ export default class AssetManager {
     // GT Race Pro için yüksek detaylı, gerçek GLB gövdesine bağlı aero parçaları.
     if (modelId !== "sedan-sports") return null;
     root.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(root);
+    const worldBounds = new THREE.Box3().setFromObject(root);
+    // Geometry is parented to root, so authored positions must use root-local space.
+    const localMin = root.worldToLocal(worldBounds.min.clone());
+    const localMax = root.worldToLocal(worldBounds.max.clone());
+    const bounds = new THREE.Box3(localMin, localMax);
     const size = bounds.getSize(new THREE.Vector3());
     const halfWidth = size.x * 0.5;
     const front = bounds.max.z;
@@ -952,6 +956,52 @@ export default class AssetManager {
     });
     const aero = new THREE.Group();
     aero.name = "apex-gt-race-pro-bodywork";
+
+    // Close the open underside of the source shell; without this pan the track
+    // remains visible through the large gap between the elevated body and tyres.
+    const undertrayShape = new THREE.Shape();
+    const trayHalfWidth = Math.min(halfWidth * 0.86, 0.76);
+    const trayFront = front - size.z * 0.055;
+    const trayRear = rear + size.z * 0.055;
+    undertrayShape.moveTo(-trayHalfWidth * 0.82, trayRear);
+    undertrayShape.quadraticCurveTo(-trayHalfWidth, trayRear, -trayHalfWidth, trayRear + size.z * 0.12);
+    undertrayShape.lineTo(-trayHalfWidth, trayFront - size.z * 0.12);
+    undertrayShape.quadraticCurveTo(-trayHalfWidth, trayFront, -trayHalfWidth * 0.78, trayFront);
+    undertrayShape.lineTo(trayHalfWidth * 0.78, trayFront);
+    undertrayShape.quadraticCurveTo(trayHalfWidth, trayFront, trayHalfWidth, trayFront - size.z * 0.12);
+    undertrayShape.lineTo(trayHalfWidth, trayRear + size.z * 0.12);
+    undertrayShape.quadraticCurveTo(trayHalfWidth, trayRear, trayHalfWidth * 0.82, trayRear);
+    undertrayShape.closePath();
+    const undertrayGeometry = new THREE.ExtrudeGeometry(undertrayShape, {
+      depth: 0.12, bevelEnabled: true, bevelSegments: 2,
+      bevelSize: 0.025, bevelThickness: 0.018, curveSegments: 8,
+    });
+    undertrayGeometry.translate(0, 0, -0.12);
+    undertrayGeometry.rotateX(Math.PI / 2);
+    const undertray = new THREE.Mesh(undertrayGeometry, darkCarbon);
+    undertray.name = "apex-gt-full-length-carbon-undertray";
+    undertray.position.y = floor + 0.285;
+    aero.add(undertray);
+
+    // Longitudinal chassis rails and cross-members add real depth to the underside.
+    for (const side of [-1, 1]) {
+      const rail = new THREE.Mesh(
+        new THREE.BoxGeometry(0.075, 0.105, size.z * 0.66),
+        graphite
+      );
+      rail.position.set(side * trayHalfWidth * 0.56, floor + 0.245, (front + rear) * 0.5);
+      rail.name = "apex-gt-underbody-longitudinal-rail";
+      aero.add(rail);
+    }
+    for (const zFactor of [-0.24, 0.24]) {
+      const crossMember = new THREE.Mesh(
+        new THREE.BoxGeometry(trayHalfWidth * 1.72, 0.055, 0.095),
+        graphite
+      );
+      crossMember.position.set(0, floor + 0.225, zFactor * size.z);
+      crossMember.name = "apex-gt-underbody-crossmember";
+      aero.add(crossMember);
+    }
 
     const splitter = new THREE.Mesh(
       new THREE.BoxGeometry(size.x * 0.88, 0.075, size.z * 0.105),
