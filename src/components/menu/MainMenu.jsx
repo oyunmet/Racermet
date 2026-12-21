@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, Coins, Cog, Diamond, Flag, Play, ShoppingBag, Wrench, Gauge, Trophy, ArrowUpRight } from "lucide-react";
+import { Coins, Cog, Diamond, Play, ShoppingBag, Wrench, Gauge, ArrowUpRight } from "lucide-react";
 import MenuStats from "@/components/menu/MenuStats";
 import MenuCarShowcase from "@/components/menu/MenuCarShowcase";
 import ModePicker from "@/components/menu/ModePicker";

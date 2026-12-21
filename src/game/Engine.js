@@ -61,7 +61,14 @@ export default class RaceEngine {
     this.resultsSent = false;
     this.elimTimer = 0;
     this.rivals = [];
-    this.stats = carStats(this.save.upgrades, this.carId);
+    const baseStats = carStats(this.save.upgrades, this.carId);
+    const conditionRatio = clamp(Number(this.save.vehicleCondition ?? 100) / 100, 0, 1);
+    this.stats = {
+      ...baseStats,
+      accel: baseStats.accel * (0.72 + conditionRatio * 0.28),
+      maxSpeed: baseStats.maxSpeed * (0.84 + conditionRatio * 0.16),
+      grip: baseStats.grip * (0.75 + conditionRatio * 0.25),
+    };
     this.assets = new AssetManager();
     this.fps = 60;
     this._fpsAccum = 0;
@@ -673,6 +680,17 @@ export default class RaceEngine {
     this.position = ahead + 1;
   }
 
+  _applyVehicleDamage(impact) {
+    const collisionTime = performance.now();
+    if (collisionTime < this._nextDamageAt) return;
+    const currentCondition = Number(this.save.vehicleCondition ?? 100);
+    const collisionDamage = Math.max(1, Math.round(2 + clamp(impact, 0, 1) * 8));
+    const vehicleCondition = Math.max(0, currentCondition - collisionDamage);
+    this.save = { ...this.save, vehicleCondition };
+    writeSave({ vehicleCondition });
+    this._nextDamageAt = collisionTime + 1800;
+  }
+
   _handleCollisions() {
     const p = this.player;
     for (const rival of this.rivals) {
@@ -697,6 +715,7 @@ export default class RaceEngine {
           this._lastHit = this.raceTime;
           this.rig.addShake(0.35);
           this.audio.crash(0.35);
+          this._applyVehicleDamage(0.35);
           this.effects.emitSparks(p.pos, { x: nx, z: nz }, 8);
         }
       }
@@ -758,15 +777,7 @@ export default class RaceEngine {
       this.effects.emitSparks(p.pos, { x: p.side.x * sgn, z: p.side.z * sgn }, 14);
       this.rig.addShake(p.impact);
       this.audio.crash(p.impact);
-      const collisionTime = performance.now();
-      if (collisionTime >= this._nextDamageAt) {
-        const currentCondition = Number(this.save.vehicleCondition ?? 100);
-        const collisionDamage = Math.max(1, Math.round(2 + p.impact * 8));
-        const vehicleCondition = Math.max(0, currentCondition - collisionDamage);
-        this.save = { ...this.save, vehicleCondition };
-        writeSave({ vehicleCondition });
-        this._nextDamageAt = collisionTime + 1800;
-      }
+      this._applyVehicleDamage(p.impact);
       p.impact = 0;
     }
 
