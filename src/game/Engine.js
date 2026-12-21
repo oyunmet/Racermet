@@ -919,7 +919,7 @@ export default class RaceEngine {
         rear: -p.brakeInput * speedLoad * 0.025 + p.throttle * speedLoad * 0.03,
         lateral: clamp(Math.abs(this.visualLateralAccel) * 0.0011, 0, 0.032) * Math.sign(this.visualLateralAccel || 0),
       };
-      updateWheels(wheels, p.wheelSpin, p.steer * 0.62, suspension, dt);
+      updateWheels(wheels, p.wheelSpin, p.steer * 0.82, suspension, dt);
     }
 
     const lights = this.playerModel?.userData?.lights;
