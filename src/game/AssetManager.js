@@ -96,6 +96,8 @@ export default class AssetManager {
     const wheels = [];
     const q = new THREE.Quaternion();
     const inv = new THREE.Quaternion();
+    const parentInv = new THREE.Quaternion();
+    const worldUp = new THREE.Vector3(0, 1, 0);
     const worldPos = new THREE.Vector3();
     const wheelName = /(?:wheel|tyre|tire)(?:[_ .-]|$)/i;
     const wheelNodes = [];
@@ -116,10 +118,15 @@ export default class AssetManager {
         label += " " + (ancestor.name || "");
         ancestor = ancestor.parent;
       }
+      // Spin is expressed in the wheel pivot's own local coordinates.
       wheelNode.getWorldQuaternion(q);
       inv.copy(q).invert();
       const axle = new THREE.Vector3(1, 0, 0).applyQuaternion(inv).normalize();
-      const up = new THREE.Vector3(0, 1, 0);
+      // Steering is premultiplied, so its axis must be expressed in the
+      // pivot parent's local coordinates (not world space and not wheel space).
+      if (wheelNode.parent) wheelNode.parent.getWorldQuaternion(parentInv).invert();
+      else parentInv.identity();
+      const steerAxis = worldUp.clone().applyQuaternion(parentInv).normalize();
       wheelNode.getWorldPosition(worldPos);
       const isFront = /front/i.test(label)
         ? true
@@ -128,7 +135,7 @@ export default class AssetManager {
         mesh: wheelNode,
         base: wheelNode.quaternion.clone(),
         axle,
-        up,
+        steerAxis,
         side: Math.sign(worldPos.x),
         front: isFront,
       });
