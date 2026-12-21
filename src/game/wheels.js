@@ -24,7 +24,9 @@ export function updateWheels(wheels, spin, steerAngle = 0, suspension = null, dt
     }
     mesh.quaternion.copy(wheel.base);
     if (wheel.front && steerAngle) {
-      tmpQ.setFromAxisAngle(wheel.up, steerAngle);
+      // Physics yaw uses the opposite sign convention to the visual +Z wheel axis.
+      // Keep the tyre heading aligned with the actual chassis turn, not mirrored.
+      tmpQ.setFromAxisAngle(wheel.up, -steerAngle);
       // Steering is a chassis-space rotation; premultiply the local wheel
       // orientation so the pivot turns around the actual vehicle vertical axis.
       mesh.quaternion.premultiply(tmpQ);
