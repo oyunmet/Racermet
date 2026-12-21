@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Coins, Cog, Diamond, Flag, Play, ShoppingBag, Wrench, Gauge, Trophy } from "lucide-react";
 import MenuStats from "@/components/menu/MenuStats";
+import MenuCarShowcase from "@/components/menu/MenuCarShowcase";
 import ModePicker from "@/components/menu/ModePicker";
 import SettingsPanel from "@/components/SettingsPanel";
 import IntroSplash from "@/components/IntroSplash";
@@ -71,23 +72,7 @@ export default function MainMenu() {
               <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-5"><div className="flex items-center justify-between"><span className="text-[9px] font-bold uppercase tracking-[.3em] text-red-300">Featured machine</span><span className="flex items-center gap-1 text-[10px] text-white/70"><Gauge className="h-3 w-3"/> APEX GT</span></div><p className="mt-1 font-display text-3xl font-black uppercase tracking-wide">Built to dominate</p></div>
               <div className="absolute right-3 top-3 rounded-full border border-white/20 bg-black/45 px-3 py-1 text-[9px] uppercase tracking-[.22em] backdrop-blur">01 / 08 · Race collection</div>
             </div>
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="group relative overflow-hidden rounded-xl border border-white/15 bg-black/40 shadow-xl">
-                <div className="h-24 overflow-hidden sm:h-28"><img src={HERO} alt="GT yarış otomobili" className="h-full w-full scale-[1.55] object-cover object-[58%_48%] transition-transform duration-700 group-hover:scale-[1.72]"/></div>
-                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/15 to-transparent"/>
-                <div className="absolute bottom-2 left-2"><p className="text-[8px] font-bold uppercase tracking-[.18em] text-red-300">01 / GT</p><p className="font-display text-xs font-black uppercase">GT Race</p></div>
-              </div>
-              <div className="group relative overflow-hidden rounded-xl border border-white/15 bg-black/40 shadow-xl">
-                <div className="h-24 overflow-hidden sm:h-28"><img src={HERO} alt="Formula yarış otomobili" className="h-full w-full scale-[1.8] object-cover object-[78%_52%] transition-transform duration-700 group-hover:scale-[1.95]"/></div>
-                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/15 to-transparent"/>
-                <div className="absolute bottom-2 left-2"><p className="text-[8px] font-bold uppercase tracking-[.18em] text-amber-300">02 / FORMULA</p><p className="font-display text-xs font-black uppercase">Apex GP</p></div>
-              </div>
-              <div className="group relative overflow-hidden rounded-xl border border-white/15 bg-black/40 shadow-xl">
-                <div className="h-24 overflow-hidden sm:h-28"><img src={HERO} alt="Hiper otomobil" className="h-full w-full scale-[1.95] object-cover object-[35%_55%] transition-transform duration-700 group-hover:scale-[2.1]"/></div>
-                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/15 to-transparent"/>
-                <div className="absolute bottom-2 left-2"><p className="text-[8px] font-bold uppercase tracking-[.18em] text-cyan-300">03 / HYPER</p><p className="font-display text-xs font-black uppercase">Hypercar</p></div>
-              </div>
-            </div>
+            <MenuCarShowcase />
             {showSettings ? <div className="rounded-2xl border border-white/10 bg-black/65 p-4 backdrop-blur-xl"><div className="mb-3 flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-widest text-red-300">Settings</p><button type="button" onClick={() => setShowSettings(false)} className="text-[10px] uppercase tracking-widest text-white/50">Close</button></div><SettingsPanel settings={save.settings} onChange={patchSettings}/></div> : <div className="rounded-2xl border border-white/10 bg-black/50 p-3 backdrop-blur-xl"><MenuStats save={save}/></div>}
           </section>
         </main>
